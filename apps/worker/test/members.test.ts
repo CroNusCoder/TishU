@@ -16,13 +16,9 @@ import {
   pushSubscriptions,
   sessions,
 } from "../src/db/schema";
-import app from "../src/index";
-import { call, db, makeTeam, type Options } from "./helpers";
+import { as, call, db, makeTeam, type Options, signIn } from "./helpers";
 
 const HOUR = 60 * 60 * 1000;
-
-const as = (memberId: string, path: string, options: Options = {}) =>
-  call(path, { ...options, headers: { ...options.headers, "x-dev-member-id": memberId } });
 
 async function addMember(adminId: string, body: Record<string, unknown>) {
   const res = await as(adminId, "/api/members", {
@@ -226,19 +222,6 @@ describe("permissions", () => {
       expect(res.status, path).toBe(403);
     }
   });
-
-  it("the dev sign-in refuses to run outside local", async () => {
-    const team = await makeTeam();
-    for (const ENVIRONMENT of ["staging", "production", "", "LOCAL"]) {
-      const res = await app.fetch(
-        new Request("https://tishu.test/api/members", {
-          headers: { "x-dev-member-id": team.adminId },
-        }),
-        { ...env, ENVIRONMENT },
-      );
-      expect(res.status, ENVIRONMENT).toBe(401);
-    }
-  });
 });
 
 describe("other teams", () => {
@@ -354,9 +337,10 @@ describe("add member", () => {
 
   it("rejects invalid JSON", async () => {
     const team = await makeTeam();
+    const { token } = await signIn(team.adminId);
     const res = await call("/api/members", {
       method: "POST",
-      headers: { "x-dev-member-id": team.adminId, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "bad_json" });

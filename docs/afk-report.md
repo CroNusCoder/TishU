@@ -98,7 +98,7 @@
 - Owner checks: after the setup below, watch the Action go green, open the staging URL, try Quick Send there.
 - Waiting on owner: everything in `docs/deploy-setup.md`: Cloudflare resources, API token, GitHub repo, secrets, push.
 
-### Step 06 · Members and member codes (COMMIT06)
+### Step 06 · Members and member codes (879927a)
 
 - Built: admin-only `GET/POST /api/members`, `GET /api/members/options`, `POST /api/members/:id/code`,
   `POST /api/members/:id/revoke`; codes stored only as HMAC-SHA-256 with `CODE_PEPPER`; the Members page with Add member
@@ -116,3 +116,25 @@
   - `pnpm e2e` now re-seeds the local database first, which wipes local data.
 - Owner checks: add a test member locally at `/admin`, then confirm the database holds a hash and not the code:
   `pnpm --filter @tishu/worker exec wrangler d1 execute DB --local --command "SELECT code_hash FROM member_codes"`.
+
+### Step 07 · Join, sessions and the first admin (COMMIT07)
+
+- Built: `POST /api/join`, `GET /api/me`, `POST /api/logout`; sessions per §6 (cookie or Bearer, only SHA-256 stored, 90-day
+  sliding, capped at end date); auth on every `/api` route except the four public ones; D1 join throttle; Origin and JSON
+  checks on writes; `/join` and welcome screens; route guard; `pnpm admin:bootstrap`. Dev sign-in removed.
+- Evidence: 168 worker tests (one for each rule, including team A gets 404 on team B's task and project, in
+  `test/access.test.ts`), 23 Playwright tests including joining on the built app under the CSP. I never ran
+  `pnpm admin:bootstrap`, as you asked. Its logic is unit-tested, including that an admin it creates can really join.
+  Screenshots: `tmp/join-390-light.png`, `tmp/welcome-390-light.png`.
+- Decisions I made:
+  - Added minimal `GET /api/projects/:id` and `GET /api/tasks/:id`, because the guide's test needs them before Steps 09 and 10.
+  - Left out the design's live "✓ Kovaan team" check: it would let anyone test team codes without being throttled. A
+    failed join gives one message whichever code was wrong.
+  - A join never returns the token in its body. Bearer is accepted, and the phone app step needs to add a way to get one.
+  - `admin:bootstrap` needs `CODE_PEPPER` in your environment, since a Worker secret can't be read back. Keep each
+    environment's value somewhere safe. `--reissue` issues a new admin code if you ever lose every device.
+  - `pnpm db:seed` prints a one-time local admin code, since dev sign-in is gone. Also writes it to a gitignored file for
+    Playwright. Local seed admin is now `invited` until it joins.
+  - Added `tsx` to run the two scripts, and `/api/logout`, which the guide doesn't list but Revoke's sibling needs.
+  - Session expiry slides at most once an hour, to save D1 writes.
+- Owner checks: run `pnpm db:seed`, join with the printed code in a private window, confirm the same code fails again.

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { buildSeedStatements } from "../src/db/seed";
+import { buildSeed } from "../src/db/seed";
 
 const names = async (type: "table" | "index") => {
   const { results } = await env.DB.prepare(
@@ -9,6 +9,11 @@ const names = async (type: "table" | "index") => {
     .bind(type)
     .all<{ name: string }>();
   return results.map((r) => r.name);
+};
+
+const seed = async () => {
+  const { statements } = await buildSeed(Date.now(), env.CODE_PEPPER);
+  await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
 };
 
 const TREE_QUERY = `
@@ -88,7 +93,7 @@ describe("schema", () => {
 
 describe("seed", () => {
   beforeEach(async () => {
-    await env.DB.batch(buildSeedStatements(Date.now()).map((s) => env.DB.prepare(s)));
+    await seed();
   });
 
   it("creates the KovaanOS project tree", async () => {
@@ -107,7 +112,7 @@ describe("seed", () => {
   });
 
   it("creates the admin, 3 interns and 5 tasks, and can run twice", async () => {
-    await env.DB.batch(buildSeedStatements(Date.now()).map((s) => env.DB.prepare(s)));
+    await seed();
     const count = async (sql: string) =>
       (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? -1;
     expect(await count("SELECT count(*) n FROM teams")).toBe(1);
@@ -143,7 +148,7 @@ describe("seed", () => {
     )
       .bind(member?.team_id, member?.id, project?.id)
       .run();
-    await env.DB.batch(buildSeedStatements(Date.now()).map((s) => env.DB.prepare(s)));
+    await seed();
     const checkin = await env.DB.prepare("SELECT id FROM checkins WHERE id = 'c'").first();
     expect(checkin).toBeNull();
   });

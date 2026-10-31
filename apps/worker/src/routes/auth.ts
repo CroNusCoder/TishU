@@ -1,0 +1,114 @@
+import {
+  joinRequestSchema,
+  type JoinResponse,
+  type MeResponse,
+  normalizeMemberCode,
+  normalizeTeamCode,
+} from "@tishu/shared";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { Hono } from "hono";
+import { ulid } from "ulid";
+import { loadAllowedProjectIds } from "../auth/access";
+import { consumeMemberCode } from "../auth/member-codes";
+import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
+import { ipRule, isThrottled, recordFailure, teamRule } from "../auth/throttle";
+import { type Db, getDb } from "../db/client";
+import { auditLog, members, projects, sessions, teams } from "../db/schema";
+import { apiError, parseJson } from "../lib/http";
+import type { AppEnv } from "../types";
+
+async function projectNames(db: Db, teamId: string, ids: string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(and(eq(projects.teamId, teamId), inArray(projects.id, ids)))
+    .orderBy(asc(projects.sort));
+}
+
+// The same answer for a wrong team code, wrong member code, expired code or used code.
+const INVALID_CODES = "invalid_codes";
+
+export const join = new Hono<AppEnv>();
+
+join.post("/", async (c) => {
+  const db = getDb(c.env);
+  const now = Date.now();
+  const ip = ipRule("join", c.req.header("cf-connecting-ip") ?? "unknown");
+
+  if (await isThrottled(db, ip, now)) throw apiError(429, "too_many_attempts");
+
+  const body = await parseJson(c, joinRequestSchema);
+  const memberCode = normalizeMemberCode(body.memberCode);
+  const [team] = await db
+    .select()
+    .from(teams)
+    .where(eq(teams.teamCode, normalizeTeamCode(body.teamCode)));
+
+  if (!team || !memberCode) {
+    await recordFailure(db, [ip], now);
+    throw apiError(401, INVALID_CODES);
+  }
+
+  const teamThrottle = teamRule(team.id);
+  if (await isThrottled(db, teamThrottle, now)) throw apiError(429, "too_many_attempts");
+
+  const memberId = await consumeMemberCode(db, c.env.CODE_PEPPER, team.id, memberCode, now);
+  const [member] = memberId
+    ? await db
+        .select()
+        .from(members)
+        .where(and(eq(members.id, memberId), eq(members.teamId, team.id)))
+    : [];
+
+  const ended = member?.endsOn != null && member.endsOn <= now;
+  if (!member || member.status === "revoked" || ended) {
+    await recordFailure(db, [ip, teamThrottle], now);
+    throw apiError(401, INVALID_CODES);
+  }
+
+  const session = await newSession(
+    { teamId: team.id, memberId: member.id },
+    member.endsOn,
+    now,
+    body.deviceName ?? null,
+  );
+  await db.batch([
+    db.update(members).set({ status: "active" }).where(eq(members.id, member.id)),
+    db.insert(sessions).values(session.row),
+    db.insert(auditLog).values({
+      id: ulid(now),
+      teamId: team.id,
+      actorId: member.id,
+      action: "member.joined",
+      target: member.id,
+      at: now,
+    }),
+  ]);
+
+  setSessionCookie(c, session.token, session.expiresAt, now);
+  return c.json<JoinResponse>({
+    member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
+    team: { name: team.name },
+    projects: await projectNames(db, team.id, await loadAllowedProjectIds(db, member, team.id)),
+  });
+});
+
+export const me = new Hono<AppEnv>();
+
+me.get("/", async (c) => {
+  const { member, team, allowedProjectIds } = c.var.auth;
+  return c.json<MeResponse>({
+    member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
+    team: { name: team.name },
+    projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
+  });
+});
+
+export const logout = new Hono<AppEnv>();
+
+logout.post("/", async (c) => {
+  await getDb(c.env).delete(sessions).where(eq(sessions.id, c.var.auth.sessionId));
+  clearSessionCookie(c);
+  return c.json({ ok: true });
+});

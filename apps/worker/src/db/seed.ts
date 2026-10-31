@@ -1,24 +1,13 @@
 import { ulid } from "ulid";
+import { adminCodeStatements, insert } from "./bootstrap";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
-
-type SqlValue = string | number | null;
-
-const literal = (value: SqlValue) =>
-  value === null
-    ? "NULL"
-    : typeof value === "number"
-      ? String(value)
-      : `'${value.replaceAll("'", "''")}'`;
-
-const insert = (table: string, row: Record<string, SqlValue>) =>
-  `INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(literal).join(", ")});`;
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export const SEED_TEAM_CODE = "KOVAAN-4821";
 
-export function buildSeedStatements(now: number): string[] {
+export async function buildSeed(now: number, pepper: string) {
   const statements = [
     // Every team-owned row cascades from teams, so one delete empties them all.
     "DELETE FROM teams;",
@@ -39,7 +28,12 @@ export function buildSeedStatements(now: number): string[] {
     }),
   );
 
-  const addMember = (name: string, role: "admin" | "intern", endsOn: number | null) => {
+  const addMember = (
+    name: string,
+    role: "admin" | "intern",
+    status: "invited" | "active",
+    endsOn: number | null,
+  ) => {
     const id = ulid(now);
     statements.push(
       insert("members", {
@@ -49,19 +43,23 @@ export function buildSeedStatements(now: number): string[] {
         email: null,
         role,
         ends_on: endsOn,
-        status: "active",
+        status,
         created_at: now,
       }),
     );
     return id;
   };
 
-  const owner = addMember("Owner", "admin", null);
+  const owner = addMember("Owner", "admin", "invited", null);
   const interns = {
-    asha: addMember("Asha Rao", "intern", now + 90 * DAY),
-    bilal: addMember("Bilal Khan", "intern", now + 90 * DAY),
-    chitra: addMember("Chitra Menon", "intern", now + 60 * DAY),
+    asha: addMember("Asha Rao", "intern", "active", now + 90 * DAY),
+    bilal: addMember("Bilal Khan", "intern", "active", now + 90 * DAY),
+    chitra: addMember("Chitra Menon", "intern", "active", now + 60 * DAY),
   };
+
+  // Join locally as the owner with this code. Step 07 removed the dev sign-in.
+  const adminCode = await adminCodeStatements({ teamId, adminId: owner }, pepper, now);
+  statements.push(...adminCode.statements);
 
   let sort = 0;
   const addProject = (
@@ -133,5 +131,5 @@ export function buildSeedStatements(now: number): string[] {
   addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing");
   addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done");
 
-  return statements;
+  return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
 }

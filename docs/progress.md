@@ -11,7 +11,7 @@
 
 ## Week 2 — Sign-in and team
 - [x] 06 Members and member codes
-- [ ] 07 Join, sessions and the first admin
+- [x] 07 Join, sessions and the first admin
 - [ ] 08 Devices, revoke, roles and project access
 - [ ] 09 The project tree
 - [ ] A  Gate A · Before interns get codes
@@ -50,3 +50,4 @@
 - 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.
 - 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.
 - 06: last admin cannot be revoked; project chips offer leaf projects only; `pnpm e2e` re-seeds local data.
+- 07: no live team-code check on /join (it would be an unthrottled oracle); minimal task and project reads added early for the cross-team test; `pnpm db:seed` prints a local admin code.

@@ -16,7 +16,8 @@
     "db:generate": "pnpm --filter @tishu/worker db:generate",
     "db:migrate": "pnpm --filter @tishu/worker db:migrate",
     "db:seed": "pnpm --filter @tishu/worker db:seed",
-    "e2e": "pnpm --filter @tishu/web build && pnpm db:migrate && pnpm db:seed && playwright test"
+    "e2e": "pnpm --filter @tishu/web build && pnpm db:migrate && pnpm db:seed && playwright test",
+    "admin:bootstrap": "pnpm --filter @tishu/worker admin:bootstrap"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

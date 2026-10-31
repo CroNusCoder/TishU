@@ -1,8 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["@cloudflare/vitest-plugin/types", "./worker-configuration.d.ts", "node"],
-    "allowImportingTsExtensions": true
+    "types": ["@cloudflare/vitest-plugin/types", "./worker-configuration.d.ts", "node"]
   },
   "include": [
     "src",

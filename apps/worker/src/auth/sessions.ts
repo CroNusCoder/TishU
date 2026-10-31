@@ -1,0 +1,113 @@
+import { and, eq } from "drizzle-orm";
+import type { Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { createMiddleware } from "hono/factory";
+import { ulid } from "ulid";
+import { getDb } from "../db/client";
+import { members, sessions, teams } from "../db/schema";
+import { sha256Hex } from "../lib/crypto";
+import { apiError } from "../lib/http";
+import type { AppEnv } from "../types";
+import { loadAllowedProjectIds } from "./access";
+
+const HOUR_MS = 60 * 60 * 1000;
+export const SESSION_DAYS = 90;
+const SESSION_MS = SESSION_DAYS * 24 * HOUR_MS;
+export const SESSION_COOKIE = "tishu_session";
+
+// Sliding the expiry on every request would be a D1 write per request; once an hour is plenty over 90 days.
+const SLIDE_AFTER_MS = HOUR_MS;
+
+export const sessionExpiry = (now: number, endsOn: number | null) =>
+  endsOn === null ? now + SESSION_MS : Math.min(now + SESSION_MS, endsOn);
+
+/** 256 random bits, base64url. */
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function newSession(
+  ids: { teamId: string; memberId: string },
+  endsOn: number | null,
+  now: number,
+  deviceName: string | null = null,
+) {
+  const token = randomToken();
+  const expiresAt = sessionExpiry(now, endsOn);
+  return {
+    token,
+    expiresAt,
+    row: {
+      id: ulid(now),
+      teamId: ids.teamId,
+      memberId: ids.memberId,
+      tokenHash: await sha256Hex(token),
+      deviceName,
+      lastSeenAt: now,
+      expiresAt,
+      createdAt: now,
+    },
+  };
+}
+
+export function setSessionCookie(c: Context, token: string, expiresAt: number, now: number) {
+  setCookie(c, SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: Math.floor((expiresAt - now) / 1000),
+  });
+}
+
+export function clearSessionCookie(c: Context) {
+  deleteCookie(c, SESSION_COOKIE, { path: "/", secure: true });
+}
+
+function readToken(c: Context) {
+  const header = c.req.header("authorization");
+  if (header?.startsWith("Bearer ")) return header.slice("Bearer ".length);
+  return getCookie(c, SESSION_COOKIE);
+}
+
+export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
+  const token = readToken(c);
+  if (!token) throw apiError(401, "unauthorized");
+
+  const db = getDb(c.env);
+  const now = Date.now();
+  const [row] = await db
+    .select({ session: sessions, member: members, team: teams })
+    .from(sessions)
+    .innerJoin(members, eq(sessions.memberId, members.id))
+    .innerJoin(teams, eq(sessions.teamId, teams.id))
+    .where(and(eq(sessions.tokenHash, await sha256Hex(token)), eq(members.teamId, teams.id)));
+
+  const ended = row?.member.endsOn != null && row.member.endsOn <= now;
+  if (!row || row.session.expiresAt <= now || row.member.status !== "active" || ended) {
+    if (row) await db.delete(sessions).where(eq(sessions.id, row.session.id));
+    clearSessionCookie(c);
+    throw apiError(401, "unauthorized");
+  }
+
+  if (now - row.session.lastSeenAt >= SLIDE_AFTER_MS) {
+    const expiresAt = sessionExpiry(now, row.member.endsOn);
+    await db
+      .update(sessions)
+      .set({ lastSeenAt: now, expiresAt })
+      .where(eq(sessions.id, row.session.id));
+    if (getCookie(c, SESSION_COOKIE) === token) setSessionCookie(c, token, expiresAt, now);
+  }
+
+  let allowed: Promise<string[]> | undefined;
+  c.set("auth", {
+    sessionId: row.session.id,
+    member: row.member,
+    team: row.team,
+    allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, row.member, row.team.id)),
+  });
+  await next();
+});

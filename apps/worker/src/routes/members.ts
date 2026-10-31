@@ -9,7 +9,6 @@ import {
 import { and, asc, count, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { devAuth } from "../auth/dev";
 import { createMemberCode } from "../auth/member-codes";
 import { requireAdmin } from "../auth/require";
 import { type Db, getDb } from "../db/client";
@@ -87,7 +86,7 @@ async function findTeamMember(db: Db, teamId: string, rawId: string) {
 
 export const members = new Hono<AppEnv>();
 
-members.use("*", devAuth, requireAdmin);
+members.use("*", requireAdmin);
 
 members.get("/", async (c) => {
   const { member, team } = c.var.auth;

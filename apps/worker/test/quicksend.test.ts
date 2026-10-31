@@ -129,7 +129,10 @@ describe("/api/clip routing", () => {
   });
 
   it("is 405 for other methods", async () => {
-    const res = await exports.default.fetch(url(newId()), { method: "POST" });
+    const res = await exports.default.fetch(url(newId()), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+    });
     expect(res.status).toBe(405);
     expect(await res.json()).toEqual({ error: "method" });
   });

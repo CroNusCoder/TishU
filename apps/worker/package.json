@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply DB --local",
-    "db:seed": "node scripts/ensure-dev-vars.mjs && node scripts/seed.ts"
+    "db:seed": "node scripts/ensure-dev-vars.mjs && tsx scripts/seed.ts",
+    "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
   },
   "dependencies": {
     "@tishu/shared": "workspace:*",
@@ -24,6 +25,7 @@
     "@cloudflare/vitest-plugin": "^1.4.11",
     "@types/node": "^22.20.5",
     "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5",
     "wrangler": "^4.156.0"
