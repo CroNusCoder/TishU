@@ -21,3 +21,26 @@
 - Owner checks: run `pnpm dev`, open http://localhost:5173, expect "API ok: true".
 - Waiting on owner: to run anything yourself, install Node 22 (`winget install OpenJS.NodeJS.22`, then
   `corepack enable`, in an admin PowerShell), or in Git Bash run `. .tools/env.sh` for the portable copy.
+
+### Step 02 · Database, schema and seed data (`[~]`, COMMIT02)
+
+- Built: Drizzle schema for every §5 table except `search_index`, first migration (applied locally only), bindings
+  `DB`/`FILES`/`CLIPS` locally and for `staging` with placeholder IDs, `pnpm db:generate|migrate|seed`.
+- Evidence: 10 tests pass. Local recursive query lists all 9 projects (see Owner checks). Re-seed gives 9 projects,
+  5 tasks, 4 members.
+- Departures from §5, and why:
+  - `team_id` on every table except `cron_runs` and `join_attempts`. §5 only lists it on some, but §2 says every
+    table carries a team, and it lets every query filter on the team directly.
+  - `teams.settings` is two boolean columns rather than JSON: the API reads them on permission checks.
+  - `id` and `created_at` added wherever §5 omits them; `updated_at` on tasks and prompt_answers. Composite primary
+    keys on `project_access`, `mentions`, `prompt_answers`, `join_attempts`.
+  - `members.status` is `invited | active | revoked`; `quiet_hours` is nullable JSON (null means the 10 PM–7 AM default).
+  - `push_subscriptions` splits "web endpoint + keys" into `endpoint`, `p256dh`, `auth`, `expo_token`.
+  - Extra indexes beyond the guide's list, for foreign keys used by list queries.
+- Decisions I made: Seed status for "Labs" and "Website & content" is `building`, and KovaanOS is `live` (the guide
+  doesn't say). Migration filename is drizzle-kit's generated name.
+- Owner checks: read `apps/worker/src/db/schema.ts` once.
+- Waiting on owner (needs Cloudflare login, not needed until Step 05 deploys). In `apps/worker`:
+  `npx wrangler login`, `npx wrangler d1 create tishu-staging`, `npx wrangler r2 bucket create tishu-staging-files`,
+  `npx wrangler kv namespace create tishu-staging-clips`. Then paste the D1 and KV IDs over the placeholders under
+  `env.staging` in `apps/worker/wrangler.jsonc`.

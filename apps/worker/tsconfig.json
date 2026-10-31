@@ -1,7 +1,15 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["@cloudflare/vitest-plugin/types", "./worker-configuration.d.ts"]
+    "types": ["@cloudflare/vitest-plugin/types", "./worker-configuration.d.ts", "node"],
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "vitest.config.ts", "worker-configuration.d.ts"]
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "vitest.config.ts",
+    "drizzle.config.ts",
+    "worker-configuration.d.ts"
+  ]
 }

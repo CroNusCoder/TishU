@@ -9,4 +9,31 @@
     "run_worker_first": ["/api/*"],
   },
   "observability": { "enabled": true },
+  // Local development. These IDs are placeholders: local storage only needs them to be consistent.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tishu-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-local-files" }],
+  "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000000" }],
+  "env": {
+    "staging": {
+      "name": "tishu-staging",
+      // PLACEHOLDERS: replace with the real IDs after creating the staging resources.
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tishu-staging",
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-staging-files" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000001" }],
+    },
+  },
 }

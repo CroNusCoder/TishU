@@ -13,9 +13,9 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",
-    "db:generate": "node -e \"console.log('db:generate arrives in Step 02')\"",
-    "db:migrate": "node -e \"console.log('db:migrate arrives in Step 02')\"",
-    "db:seed": "node -e \"console.log('db:seed arrives in Step 02')\"",
+    "db:generate": "pnpm --filter @tishu/worker db:generate",
+    "db:migrate": "pnpm --filter @tishu/worker db:migrate",
+    "db:seed": "pnpm --filter @tishu/worker db:seed",
     "e2e": "playwright test"
   },
   "devDependencies": {

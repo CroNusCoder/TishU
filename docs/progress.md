@@ -4,7 +4,7 @@
 
 ## Week 1 — Foundation
 - [x] 01 Scaffold the monorepo
-- [ ] 02 Database, schema and seed data
+- [~] 02 Database, schema and seed data
 - [ ] 03 Design tokens and the app shell
 - [ ] 04 Move Quick Send in
 - [ ] 05 Automatic deploys to staging and production
@@ -45,3 +45,4 @@
 ## Notes
 <!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. -->
 - 01: AFK run on native Windows with portable Node 22 in `.tools/`; TypeScript pinned to 6.0.x for typescript-eslint; @cloudflare/vitest-plugin replaces the renamed pool-workers package.
+- 02: local only with placeholder staging IDs; `team_id` added to every team-owned table (see docs/afk-report.md for all §5 departures).

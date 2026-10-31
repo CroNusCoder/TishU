@@ -1,0 +1,418 @@
+import {
+  type AnySQLiteColumn,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+// IDs are ULIDs. Times are UTC epoch milliseconds, shown in IST by the clients.
+
+const id = () => text("id").primaryKey();
+const createdAt = () => integer("created_at").notNull();
+const teamId = () =>
+  text("team_id")
+    .notNull()
+    .references(() => teams.id, { onDelete: "cascade" });
+
+export const teams = sqliteTable("teams", {
+  id: id(),
+  name: text("name").notNull(),
+  teamCode: text("team_code").notNull().unique(),
+  changedAt: integer("changed_at").notNull(),
+  internsCanEditPrompts: integer("interns_can_edit_prompts", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  internsCanAssign: integer("interns_can_assign", { mode: "boolean" }).notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const members = sqliteTable(
+  "members",
+  {
+    id: id(),
+    teamId: teamId(),
+    name: text("name").notNull(),
+    email: text("email"),
+    role: text("role", { enum: ["admin", "member", "intern"] }).notNull(),
+    endsOn: integer("ends_on"),
+    status: text("status", { enum: ["invited", "active", "revoked"] })
+      .notNull()
+      .default("invited"),
+    quietHours: text("quiet_hours", { mode: "json" }).$type<{ start: string; end: string }>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("members_team_idx").on(t.teamId)],
+);
+
+export const memberCodes = sqliteTable(
+  "member_codes",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    usedAt: integer("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("member_codes_code_hash_idx").on(t.codeHash),
+    index("member_codes_member_idx").on(t.memberId),
+  ],
+);
+
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    deviceName: text("device_name"),
+    lastSeenAt: integer("last_seen_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sessions_token_hash_idx").on(t.tokenHash),
+    index("sessions_member_idx").on(t.memberId),
+  ],
+);
+
+export const pairingCodes = sqliteTable(
+  "pairing_codes",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    usedAt: integer("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pairing_codes_code_hash_idx").on(t.codeHash)],
+);
+
+export const joinAttempts = sqliteTable(
+  "join_attempts",
+  {
+    ipOrTeamKey: text("ip_or_team_key").notNull(),
+    windowStart: integer("window_start").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.ipOrTeamKey, t.windowStart] })],
+);
+
+export const projects = sqliteTable(
+  "projects",
+  {
+    id: id(),
+    teamId: teamId(),
+    parentId: text("parent_id").references((): AnySQLiteColumn => projects.id),
+    name: text("name").notNull(),
+    status: text("status", { enum: ["live", "building", "planned"] })
+      .notNull()
+      .default("planned"),
+    sort: integer("sort").notNull().default(0),
+    archivedAt: integer("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("projects_team_parent_idx").on(t.teamId, t.parentId)],
+);
+
+export const projectAccess = sqliteTable(
+  "project_access",
+  {
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.memberId, t.projectId] }),
+    index("project_access_project_idx").on(t.projectId),
+  ],
+);
+
+export const prompts = sqliteTable(
+  "prompts",
+  {
+    id: id(),
+    teamId: teamId(),
+    title: text("title").notNull(),
+    tag: text("tag"),
+    currentVersion: integer("current_version").notNull().default(1),
+    archivedAt: integer("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("prompts_team_idx").on(t.teamId)],
+);
+
+export const promptVersions = sqliteTable(
+  "prompt_versions",
+  {
+    id: id(),
+    teamId: teamId(),
+    promptId: text("prompt_id")
+      .notNull()
+      .references(() => prompts.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    body: text("body").notNull(),
+    note: text("note"),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("prompt_versions_prompt_version_idx").on(t.promptId, t.version)],
+);
+
+export const promptAnswers = sqliteTable(
+  "prompt_answers",
+  {
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    promptId: text("prompt_id")
+      .notNull()
+      .references(() => prompts.id, { onDelete: "cascade" }),
+    values: text("values", { mode: "json" }).notNull().$type<Record<string, string>>(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.promptId] })],
+);
+
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: id(),
+    teamId: teamId(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    title: text("title").notNull(),
+    details: text("details"),
+    assigneeId: text("assignee_id").references(() => members.id),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => members.id),
+    status: text("status", { enum: ["todo", "doing", "done"] })
+      .notNull()
+      .default("todo"),
+    priority: text("priority", { enum: ["low", "normal", "high"] })
+      .notNull()
+      .default("normal"),
+    dueAt: integer("due_at"),
+    promptVersionId: text("prompt_version_id").references(() => promptVersions.id),
+    doneAt: integer("done_at"),
+    archivedAt: integer("archived_at"),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
+    index("tasks_project_status_idx").on(t.projectId, t.status),
+  ],
+);
+
+export const checklistItems = sqliteTable(
+  "checklist_items",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [index("checklist_items_task_idx").on(t.taskId)],
+);
+
+export const comments = sqliteTable(
+  "comments",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => members.id),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("comments_task_idx").on(t.taskId)],
+);
+
+export const mentions = sqliteTable(
+  "mentions",
+  {
+    teamId: teamId(),
+    commentId: text("comment_id")
+      .notNull()
+      .references(() => comments.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.memberId] })],
+);
+
+export const attachments = sqliteTable(
+  "attachments",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    r2Key: text("r2_key").notNull(),
+    filename: text("filename").notNull(),
+    size: integer("size").notNull(),
+    type: text("type").notNull(),
+    uploadedBy: text("uploaded_by")
+      .notNull()
+      .references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("attachments_task_idx").on(t.taskId)],
+);
+
+export type TemplateStep = {
+  dayOffset: number;
+  title: string;
+  defaultAssigneeId?: string;
+  promptId?: string;
+};
+export type TemplateRepeat = { weekday: number; time: string };
+
+export const templates = sqliteTable(
+  "templates",
+  {
+    id: id(),
+    teamId: teamId(),
+    title: text("title").notNull(),
+    steps: text("steps", { mode: "json" }).notNull().$type<TemplateStep[]>(),
+    repeatRule: text("repeat_rule", { mode: "json" }).$type<TemplateRepeat>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("templates_team_idx").on(t.teamId)],
+);
+
+export const checkins = sqliteTable(
+  "checkins",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    day: text("day").notNull(),
+    done: text("done"),
+    blocked: text("blocked"),
+    next: text("next"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("checkins_member_day_idx").on(t.memberId, t.day),
+    index("checkins_team_day_idx").on(t.teamId, t.day),
+  ],
+);
+
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    readAt: integer("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_member_read_idx").on(t.memberId, t.readAt)],
+);
+
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["web", "ios", "android"] }).notNull(),
+    endpoint: text("endpoint"),
+    p256dh: text("p256dh"),
+    auth: text("auth"),
+    expoToken: text("expo_token"),
+    appVersion: text("app_version"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_subscriptions_member_idx").on(t.memberId)],
+);
+
+export const reminders = sqliteTable(
+  "reminders",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    fireAt: integer("fire_at").notNull(),
+    kind: text("kind").notNull(),
+    sentAt: integer("sent_at"),
+  },
+  (t) => [
+    index("reminders_fire_sent_idx").on(t.fireAt, t.sentAt),
+    index("reminders_task_idx").on(t.taskId),
+  ],
+);
+
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: id(),
+    teamId: teamId(),
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    target: text("target"),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("audit_log_team_at_idx").on(t.teamId, t.at)],
+);
+
+export const cronRuns = sqliteTable("cron_runs", {
+  name: text("name").primaryKey(),
+  lastRunAt: integer("last_run_at").notNull(),
+});
