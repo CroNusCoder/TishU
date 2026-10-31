@@ -16,6 +16,7 @@ import {
   auditLog,
   memberCodes,
   members as membersTable,
+  pairingCodes,
   projectAccess,
   projects,
   pushSubscriptions,
@@ -253,6 +254,7 @@ members.post("/:id/revoke", async (c) => {
       .update(membersTable)
       .set({ status: "revoked" as const })
       .where(eq(membersTable.id, target.id)),
+    db.delete(pairingCodes).where(eq(pairingCodes.memberId, target.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, target.id)),
     db.delete(sessions).where(eq(sessions.memberId, target.id)),
     db

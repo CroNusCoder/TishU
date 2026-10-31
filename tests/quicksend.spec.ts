@@ -127,6 +127,11 @@ test.describe("the built app on the Worker", () => {
     expect(csp).not.toMatch(/https?:/);
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["strict-transport-security"]).toContain("max-age=");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("form-action 'none'");
 
     const violations: string[] = [];
     page.on("console", (message) => {

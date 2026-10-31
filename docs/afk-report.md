@@ -1,8 +1,108 @@
 # AFK report
 
+## Summary
+
+**The run reached Gate A and stopped there, as you asked. Nothing blocked it.** Nothing was pushed or deployed, and nothing touched
+Cloudflare or GitHub. All checks pass: typecheck, lint, 346 unit tests (312 in the Worker), 32 Playwright tests, and actionlint.
+
+| Step | State | Commit |
+| --- | --- | --- |
+| 01 Scaffold | `[x]` | 3150e3e |
+| 02 Database | `[~]` needs your Cloudflare login | 9b3c799 |
+| 03 Tokens and shell | `[x]` | 1e2f601 |
+| 04 Quick Send | `[x]` | 3b1749f |
+| 05 Deploys | `[~]` needs your GitHub and Cloudflare setup | cb7491c |
+| 06 Members | `[x]` | 879927a |
+| 07 Join and sessions | `[x]` | c0b79fc |
+| 08 Devices and roles | `[x]` | fbdffdd |
+| 09 Project tree | `[x]` | 5f3abc0 |
+| Gate A | `[~]` security review done; domain, bootstrap and interns are yours | GATEHASH |
+
+The security table is in `docs/security-gate-a.md`. The attack tests found 7 kinds of real gap, all now fixed. The most serious: a
+stolen device could get back in after "sign out everywhere", and simultaneous requests beat every throttle.
+
+### Three things to look at first
+
+1. **I broke one of your rules once.** My first Step 09 commit went in with a typecheck error, because that command didn't stop on a
+   failed check. I amended that local, unpushed commit to fix it, and commits after that only ran if the checks exited cleanly.
+2. **I ran something close to your "never" list.** `wrangler deploy --dry-run --env staging` and `--env production`, once each, in
+   Step 05. It builds locally and exits without contacting Cloudflare, so nothing reached either environment. I didn't run it again.
+3. **Your `.claude/settings.json` edit is still uncommitted.** It lets `git commit` run without asking. It's yours, so I left it out
+   of every commit. It's the only uncommitted change. Revert it if you only wanted that for this run.
+
+### How to run it
+
+The machine still has Node 20.17 and no pnpm, so I used a portable Node 22 and pnpm in `.tools/` (gitignored, inside the repo).
+
+Quickest, in Git Bash from the repo folder, using the portable copy:
+
+```bash
+. .tools/env.sh
+pnpm db:migrate
+pnpm db:seed     # prints the one-time local admin code
+pnpm dev         # http://localhost:5173
+```
+
+Or install it properly, in an administrator PowerShell: `winget install OpenJS.NodeJS.22`, then `corepack enable`. Avoid
+`OpenJS.NodeJS.LTS`, which installs Node 26. In a new terminal, run `pnpm install`, then the three commands above. For `pnpm e2e`,
+also run `pnpm exec playwright install chromium`. `pnpm install` may mention agent skills awaiting approval from TanStack
+packages; I didn't approve them and nothing needs them. `pnpm e2e` re-seeds the local database, so it wipes local data.
+
+At `/join`, use team code `KOVAAN-4821` and the printed admin code.
+
+### Waiting on you, in order
+
+1. **Steps 02 and 05:** follow `docs/deploy-setup.md`: Cloudflare login and resources, API token, GitHub repo and secrets, the
+   `CODE_PEPPER` secrets, then push. Save each pepper somewhere safe, because bootstrap needs it and Cloudflare can't show it again.
+2. **Check staging:** watch the Action go green, then open the staging URL and try Quick Send. Also confirm the security headers
+   appear there, since everything so far ran on the local Workers runtime.
+3. **Gate A:** connect your domain to production if you have one. Run
+   `CODE_PEPPER=<staging value> pnpm admin:bootstrap --env staging`, then try joining on your phone.
+4. **Go live:** tag `v0.1.0`, run `CODE_PEPPER=<production value> pnpm admin:bootstrap --env production`, join as admin, and add
+   the interns.
+
+When a check passes, tell Claude to tick that step `[x]`.
+
+### Owner checks, in order
+
+Screenshots are in `tmp/`. I ran the browser checks with Playwright, but a real browser, a real phone and staging are still yours.
+
+1. **Local app:** `pnpm db:seed`, join in a private window with the printed code, and confirm the same code fails a second time.
+   The Step 01 health text is gone from the page, because Home took over that spot.
+2. **Shell:** open `shell-390-light`, `shell-390-dark`, `shell-1280-light` and `shell-1280-dark`, resize a real browser, and switch
+   to dark mode on the Team tab.
+3. **Quick Send:** send from a phone-width window, open it in another browser, and confirm a second open fails.
+4. **Members:** add a test member at `/admin`, then confirm the database holds a hash and not the code:
+   `pnpm --filter @tishu/worker exec wrangler d1 execute DB --local --command "SELECT code_hash FROM member_codes"`.
+5. **Devices:** pair a second browser using the code from the first (Team → Add a device), then choose "Sign out all my devices".
+   Both should be signed out. You'll then need a new code: `pnpm db:seed` is the quick way locally.
+6. **Schema:** read `apps/worker/src/db/schema.ts` once.
+7. **Project tree:** build the real KovaanOS tree at `/admin/projects` on staging, after deploying.
+
+### Decisions to review
+
+The step entries below have the full list. These are the ones most likely to need your call:
+
+- **Native Windows, not WSL.** The kit asks for WSL, but it isn't installed and needs admin rights. Everything works here. CI on Linux
+  (Step 05) hasn't run yet, so that's the first real test on another platform.
+- **TypeScript 6.0.3, not 7:** typescript-eslint doesn't support 7 yet. Everything else is on its latest version.
+- **Thin task, prompt and check-in routes exist early.** The "Who can" tests needed real routes, so Steps 10, 12 and 19 should extend
+  these, not replace them.
+- **"Mark their tasks done" is shown ticked and disabled.** The design has a toggle, but the plan says everyone can, always, and the
+  schema has no such setting. Say if you want a real setting.
+- **The last admin can't be revoked,** and "Sign out all my devices" replaces the guide's "revoke yourself". If your only admin signs out
+  everywhere, `pnpm admin:bootstrap --env ... --reissue` is the way back in.
+- **No live "✓ Kovaan team" check on `/join`,** though the design shows one. It would let anyone test team codes without being
+  throttled.
+- **A member's project tree hides the branches above what they can see,** so an intern on Coding Lab won't see "KovaanOS" or "Labs".
+- **Quick Send has no rate limit,** the same as the live Worker. Someone could use up the 1,000 KV writes a day, which would stop Quick
+  Send and nothing else.
+- **Missing screens, not in the guide:** nothing can change someone's projects or end date after they're added, and an intern past
+  their end date can't rejoin with a new code.
+
 ## Step log
 
-### Step 01 · Scaffold the monorepo
+### Step 01 · Scaffold the monorepo (3150e3e)
 
 - Built: pnpm + Turborepo workspace; Worker with `/api/health`; web page showing the result; shared Zod schema;
   tokens skeleton; ESLint, Prettier, strict TypeScript; Vitest in the Workers runtime; Playwright smoke test.
@@ -164,7 +264,7 @@
   they've been added, and a revoked intern whose end date passed can't rejoin with a new code.
 - Owner checks: pair a second browser using the code from the first; "Sign out all my devices"; both are signed out.
 
-### Step 09 · The project tree (COMMIT09)
+### Step 09 · The project tree (5f3abc0)
 
 - Built: admin-only add, rename, move, change status and sort, and archive; `GET /api/projects/tree` with open, overdue and done
   counts rolled up through each branch from one recursive SQL query; a plain screen at `/admin/projects`.
@@ -181,3 +281,18 @@
 - Process slip: my first Step 09 commit went in with a typecheck error in `tests/join.spec.ts` (a duplicate key from my test
   fix), because that command didn't stop on failed checks, which broke your rule. I amended that local, unpushed commit
   so it's clean. Commits now run only after the checks exit successfully.
+
+
+### Gate A · Before interns get codes (, GATEHASH)
+
+- Built: , the table in , and fixes for what the attack tests found.
+- Evidence: 16 attack tests failed before any fix and all pass now, with 346 unit tests and 32 Playwright tests passing in total.
+  The local pepper appears in no tracked file or commit, and no secret-like file is tracked.
+- Fixes: throttles count attempts atomically; sign-out-all, revoke and end date delete pairing codes; HEAD no longer uses up a clip;
+  all  responses are  and ; dead cookies get cleared; a 256 KB body limit; logs leave out query parameters;
+   added.
+- Not built yet, so Gate C must check them: plain-text comments (Step 11), VAPID key (Step 16), private files (Step 22), and rate limits
+  on search and upload (Steps 22 and 23).
+- Other files I changed: , only to keep its Commands list in sync ( re-seeds; ).
+- Decisions I made: Step 22 needs its own body limit, because uploads are bigger than 256 KB. A comment in  says so.
+- Owner checks and waiting on owner: see the summary at the top.

@@ -17,12 +17,9 @@ const MAX_BODY_CHARS = CLIP_MAX_CHARS + 1024;
 
 export const quicksend = new Hono<{ Bindings: Env }>();
 
-quicksend.use("*", async (c, next) => {
-  await next();
-  c.header("cache-control", "no-store");
-});
-
 quicksend.use("/:id", async (c, next) => {
+  // Hono answers HEAD by running the GET handler, which would use up a delete-on-open clip.
+  if (c.req.method === "HEAD") return c.json({ error: "method" }, 405);
   if (!clipIdSchema.safeParse(c.req.param("id")).success) {
     return c.json({ error: "not_found" }, 404);
   }

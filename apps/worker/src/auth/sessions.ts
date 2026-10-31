@@ -89,8 +89,9 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   const ended = row?.member.endsOn != null && row.member.endsOn <= now;
   if (!row || row.session.expiresAt <= now || row.member.status !== "active" || ended) {
     if (row) await db.delete(sessions).where(eq(sessions.id, row.session.id));
-    clearSessionCookie(c);
-    throw apiError(401, "unauthorized");
+    if (getCookie(c, SESSION_COOKIE) !== undefined) clearSessionCookie(c);
+    // Returned rather than thrown: a thrown error's response would lose the cookie above.
+    return c.json({ error: "unauthorized" }, 401);
   }
 
   if (now - row.session.lastSeenAt >= SLIDE_AFTER_MS) {

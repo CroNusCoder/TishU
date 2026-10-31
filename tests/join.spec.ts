@@ -114,6 +114,36 @@ test("revoking someone signs them out on their next request", async ({ browser, 
   await context.close();
 });
 
+test("a revoked person is sent to /join as soon as the app next asks the server", async ({
+  browser,
+  request,
+}) => {
+  const created = await request.post("/api/members", {
+    headers: ORIGIN,
+    data: { name: `No Reload ${Date.now()}`, role: "intern" },
+  });
+  const { code, member } = (await created.json()) as { code: string; member: { id: string } };
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.goto("/join");
+  await page.getByLabel("Team code").fill("KOVAAN-4821");
+  await page.getByLabel("Your member code").fill(code);
+  await page.getByRole("button", { name: "Join team" }).click();
+  await page.getByRole("link", { name: "See my tasks" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
+
+  await request.post(`/api/members/${member.id}/revoke`, { headers: ORIGIN, data: {} });
+
+  // No reload: the tab just moves to a screen that needs data.
+  await page.getByRole("navigation").getByRole("link", { name: "Team" }).click();
+  await expect(page).toHaveURL(/\/join$/);
+  await context.close();
+});
+
 test.describe("the built app on the Worker", () => {
   test.use({ baseURL: "http://localhost:8787", storageState: { cookies: [], origins: [] } });
 

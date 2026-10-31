@@ -10,7 +10,13 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadAllowedProjectIds } from "../auth/access";
 import { newSession, setSessionCookie } from "../auth/sessions";
-import { ipRule, isThrottled, recordFailure, type ThrottleRule } from "../auth/throttle";
+import {
+  clearOldAttempts,
+  giveBackAttempts,
+  ipRule,
+  takeAttempt,
+  type ThrottleRule,
+} from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
 import { auditLog, members, pairingCodes, projects, sessions, teams } from "../db/schema";
 import { hmacSha256Hex } from "../lib/crypto";
@@ -90,11 +96,14 @@ pair.post("/", async (c) => {
   const now = Date.now();
   const ip = ipRule("pair", c.req.header("cf-connecting-ip") ?? "unknown");
 
-  if ((await isThrottled(db, ip, now)) || (await isThrottled(db, PAIR_GLOBAL_RULE, now))) {
+  const body = await parseJson(c, pairRequestSchema);
+
+  if (!(await takeAttempt(db, ip, now))) throw apiError(429, "too_many_attempts");
+  if (!(await takeAttempt(db, PAIR_GLOBAL_RULE, now))) {
+    await giveBackAttempts(db, [ip], now);
     throw apiError(429, "too_many_attempts");
   }
 
-  const body = await parseJson(c, pairRequestSchema);
   const [used] = await db
     .update(pairingCodes)
     .set({ usedAt: now })
@@ -117,9 +126,11 @@ pair.post("/", async (c) => {
 
   const ended = row?.member.endsOn != null && row.member.endsOn <= now;
   if (!row || row.member.status !== "active" || ended) {
-    await recordFailure(db, [ip, PAIR_GLOBAL_RULE], now);
+    await clearOldAttempts(db, now);
     throw apiError(401, "invalid_code");
   }
+
+  await giveBackAttempts(db, [ip, PAIR_GLOBAL_RULE], now);
 
   const { member, team } = row;
   const session = await newSession(

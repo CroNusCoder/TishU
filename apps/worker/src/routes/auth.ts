@@ -11,9 +11,23 @@ import { ulid } from "ulid";
 import { loadAllowedProjectIds } from "../auth/access";
 import { consumeMemberCode } from "../auth/member-codes";
 import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
-import { ipRule, isThrottled, recordFailure, teamRule } from "../auth/throttle";
+import {
+  clearOldAttempts,
+  giveBackAttempts,
+  ipRule,
+  takeAttempt,
+  teamRule,
+} from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
-import { auditLog, members, projects, pushSubscriptions, sessions, teams } from "../db/schema";
+import {
+  auditLog,
+  members,
+  pairingCodes,
+  projects,
+  pushSubscriptions,
+  sessions,
+  teams,
+} from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -36,9 +50,9 @@ join.post("/", async (c) => {
   const now = Date.now();
   const ip = ipRule("join", c.req.header("cf-connecting-ip") ?? "unknown");
 
-  if (await isThrottled(db, ip, now)) throw apiError(429, "too_many_attempts");
-
   const body = await parseJson(c, joinRequestSchema);
+  if (!(await takeAttempt(db, ip, now))) throw apiError(429, "too_many_attempts");
+
   const memberCode = normalizeMemberCode(body.memberCode);
   const [team] = await db
     .select()
@@ -46,12 +60,15 @@ join.post("/", async (c) => {
     .where(eq(teams.teamCode, normalizeTeamCode(body.teamCode)));
 
   if (!team || !memberCode) {
-    await recordFailure(db, [ip], now);
+    await clearOldAttempts(db, now);
     throw apiError(401, INVALID_CODES);
   }
 
   const teamThrottle = teamRule(team.id);
-  if (await isThrottled(db, teamThrottle, now)) throw apiError(429, "too_many_attempts");
+  if (!(await takeAttempt(db, teamThrottle, now))) {
+    await giveBackAttempts(db, [ip], now);
+    throw apiError(429, "too_many_attempts");
+  }
 
   const memberId = await consumeMemberCode(db, c.env.CODE_PEPPER, team.id, memberCode, now);
   const [member] = memberId
@@ -63,9 +80,11 @@ join.post("/", async (c) => {
 
   const ended = member?.endsOn != null && member.endsOn <= now;
   if (!member || member.status === "revoked" || ended) {
-    await recordFailure(db, [ip, teamThrottle], now);
+    await clearOldAttempts(db, now);
     throw apiError(401, INVALID_CODES);
   }
+
+  await giveBackAttempts(db, [ip, teamThrottle], now);
 
   const session = await newSession(
     { teamId: team.id, memberId: member.id },
@@ -118,6 +137,8 @@ logout.post("/all", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   await db.batch([
+    // A pairing code made on a lost device would otherwise let it straight back in.
+    db.delete(pairingCodes).where(eq(pairingCodes.memberId, member.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, member.id)),
     db.delete(sessions).where(eq(sessions.memberId, member.id)),
     db.insert(auditLog).values({
