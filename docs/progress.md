@@ -4,10 +4,10 @@
 
 ## Week 1 — Foundation
 - [x] 01 Scaffold the monorepo
-- [~] 02 Database, schema and seed data
+- [x] 02 Database, schema and seed data
 - [x] 03 Design tokens and the app shell
 - [x] 04 Move Quick Send in
-- [~] 05 Automatic deploys to staging and production
+- [x] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
 - [x] 06 Members and member codes
