@@ -1,0 +1,34 @@
+{
+  "name": "tishu",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test --concurrency=1",
+    "typecheck": "turbo run typecheck && tsc --noEmit",
+    "lint": "turbo run lint && eslint tests playwright.config.ts playwright.smoke.config.ts && prettier --check .",
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @tishu/worker db:generate",
+    "db:migrate": "pnpm --filter @tishu/worker db:migrate",
+    "db:seed": "pnpm --filter @tishu/worker db:seed",
+    "e2e": "pnpm --filter @tishu/web build && pnpm db:migrate && pnpm db:seed && playwright test",
+    "admin:bootstrap": "pnpm --filter @tishu/worker admin:bootstrap"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^22.20.5",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.9.10",
+    "turbo": "^2.11.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1"
+  }
+}

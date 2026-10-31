@@ -1,0 +1,33 @@
+{
+  "name": "@tishu/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/ensure-assets.mjs && node scripts/ensure-dev-vars.mjs && wrangler dev --port 8787",
+    "types": "wrangler types",
+    "test": "node scripts/ensure-assets.mjs && vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/ensure-dev-vars.mjs && tsx scripts/seed.ts",
+    "admin:bootstrap": "tsx scripts/admin-bootstrap.ts"
+  },
+  "dependencies": {
+    "@tishu/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.14",
+    "ulid": "^3.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.4.11",
+    "@types/node": "^22.20.5",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5",
+    "wrangler": "^4.156.0"
+  }
+}

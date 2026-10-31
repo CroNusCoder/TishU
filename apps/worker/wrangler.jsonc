@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tishu-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "observability": { "enabled": true },
+  "vars": { "ENVIRONMENT": "local" },
+  // Local development. These IDs are placeholders: local storage only needs them to be consistent.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tishu-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-local-files" }],
+  "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000000" }],
+  "env": {
+    "staging": {
+      "name": "tishu-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      // PLACEHOLDERS: replace with the real IDs after creating the staging resources.
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tishu-staging",
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-staging-files" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000001" }],
+    },
+    "production": {
+      "name": "tishu-production",
+      "vars": { "ENVIRONMENT": "production" },
+      // PLACEHOLDERS: replace with the real IDs after creating the production resources.
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tishu-production",
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-production-files" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000002" }],
+    },
+  },
+}

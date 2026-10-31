@@ -1,0 +1,14 @@
+docs/
+.claude/
+.tools/
+tmp/
+pnpm-lock.yaml
+**/dist/
+**/.wrangler/
+**/.turbo/
+**/routeTree.gen.ts
+**/worker-configuration.d.ts
+CLAUDE.md
+START-HERE.md
+playwright-report/
+test-results/

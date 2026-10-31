@@ -3,18 +3,18 @@
 `[ ]` not started · `[~]` built, waiting for the owner's checks · `[x]` done and committed
 
 ## Week 1 — Foundation
-- [ ] 01 Scaffold the monorepo
-- [ ] 02 Database, schema and seed data
-- [ ] 03 Design tokens and the app shell
-- [ ] 04 Move Quick Send in
-- [ ] 05 Automatic deploys to staging and production
+- [x] 01 Scaffold the monorepo
+- [~] 02 Database, schema and seed data
+- [x] 03 Design tokens and the app shell
+- [x] 04 Move Quick Send in
+- [~] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
-- [ ] 06 Members and member codes
-- [ ] 07 Join, sessions and the first admin
-- [ ] 08 Devices, revoke, roles and project access
-- [ ] 09 The project tree
-- [ ] A  Gate A · Before interns get codes
+- [x] 06 Members and member codes
+- [x] 07 Join, sessions and the first admin
+- [x] 08 Devices, revoke, roles and project access
+- [x] 09 The project tree
+- [~] A  Gate A · Before interns get codes
 
 ## Week 3 — Tasks and prompts
 - [ ] 10 Tasks API
@@ -44,3 +44,13 @@
 
 ## Notes
 <!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. -->
+- 01: AFK run on native Windows with portable Node 22 in `.tools/`; TypeScript pinned to 6.0.x for typescript-eslint; @cloudflare/vitest-plugin replaces the renamed pool-workers package.
+- 02: local only with placeholder staging IDs; `team_id` added to every team-owned table (see docs/afk-report.md for all §5 departures).
+- 03: fonts self-hosted for the CSP; 44px targets override the designs' 42px and 40px controls; two dark colours derived.
+- 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.
+- 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.
+- 06: last admin cannot be revoked; project chips offer leaf projects only; `pnpm e2e` re-seeds local data.
+- 07: no live team-code check on /join (it would be an unthrottled oracle); minimal task and project reads added early for the cross-team test; `pnpm db:seed` prints a local admin code.
+- 08: thin task, prompt and check-in routes added early for the Who-can tests; "Mark their tasks done" shown disabled, as the plan always allows it; "Sign out all my devices" replaces revoking yourself.
+- 09: a member's tree hides branches above what they may see; archiving cascades down the tree.
+- A: security review done (docs/security-gate-a.md); 7 kinds of gap fixed. Domain, production bootstrap and inviting interns are waiting on the owner.

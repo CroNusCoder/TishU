@@ -1,0 +1,131 @@
+import { memberOptionsResponseSchema, queryKeys } from "@tishu/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import type { ComponentType } from "react";
+import {
+  HomeIcon,
+  type IconProps,
+  ProjectsIcon,
+  PromptsIcon,
+  SendIcon,
+  TasksIcon,
+  TeamIcon,
+} from "@/components/icons";
+import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
+
+type NavItem = {
+  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin" | "/admin/projects";
+  tab: string;
+  sidebar: string;
+  icon: ComponentType<IconProps>;
+};
+
+// The tab and sidebar labels differ on purpose: they follow Main.dc.html and Desktop.dc.html.
+const NAV_ITEMS: NavItem[] = [
+  { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
+  { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
+  { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
+  { to: "/send", tab: "Send", sidebar: "Quick Send", icon: SendIcon },
+  { to: "/team", tab: "Team", sidebar: "Team", icon: TeamIcon },
+];
+
+// Admin.dc.html's sidebar. Projects is the plain editor from Step 09; Project map and Reminders join in Steps 18 and 17.
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
+  { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
+  { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
+  { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
+  { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
+];
+
+function TeamCodeCard() {
+  const options = useQuery({
+    queryKey: queryKeys.memberOptions,
+    queryFn: () => api.get(memberOptionsResponseSchema, "/api/members/options"),
+  });
+  if (!options.data) return null;
+  return (
+    <div className="mt-auto flex flex-col gap-1.5 rounded-md bg-background p-3.5">
+      <div className="text-xs font-semibold text-muted-foreground">Team code</div>
+      <div className="font-mono text-[18px] font-bold tracking-[0.06em] break-all">
+        {options.data.teamCode}
+      </div>
+      <div className="text-xs leading-[1.45] text-muted-foreground">
+        Same for everyone. Useless without a member code.
+      </div>
+    </div>
+  );
+}
+
+function Sidebar() {
+  const isAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
+  const items = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const me = useMe();
+
+  return (
+    <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
+      <div className="flex flex-col gap-0.5 px-2">
+        <div className="flex items-center gap-2.5">
+          <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
+          <span className="text-lg font-bold tracking-[-0.02em] text-foreground">TishU</span>
+        </div>
+        {me && (
+          <div className="text-sm text-muted-foreground">
+            {me.team.name} team{isAdmin ? " · Admin" : ""}
+          </div>
+        )}
+      </div>
+      <nav aria-label="Main" className="flex flex-col gap-0.5">
+        {items.map(({ to, sidebar, icon: NavIcon }) => (
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: true }}
+            className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
+            activeProps={{
+              className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
+            }}
+          >
+            <NavIcon size={18} />
+            {sidebar}
+          </Link>
+        ))}
+      </nav>
+      {isAdmin && <TeamCodeCard />}
+    </aside>
+  );
+}
+
+function BottomTabs() {
+  return (
+    <nav
+      aria-label="Main"
+      className="flex flex-none border-t border-border bg-card px-1.5 pt-1.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:hidden"
+    >
+      {NAV_ITEMS.map(({ to, tab, icon: NavIcon }) => (
+        <Link
+          key={to}
+          to={to}
+          className="flex min-h-12 flex-1 flex-col items-center justify-center gap-[3px] text-tab font-semibold text-muted-foreground no-underline hover:text-muted-foreground"
+          activeProps={{ className: "text-foreground hover:text-foreground" }}
+        >
+          <NavIcon size={22} />
+          {tab}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function AppShell() {
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row">
+      <Sidebar />
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <Outlet />
+      </main>
+      <BottomTabs />
+    </div>
+  );
+}
