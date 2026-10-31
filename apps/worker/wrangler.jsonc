@@ -25,32 +25,30 @@
     "staging": {
       "name": "tishu-staging",
       "vars": { "ENVIRONMENT": "staging" },
-      // PLACEHOLDERS: replace with the real IDs after creating the staging resources.
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "tishu-staging",
-          "database_id": "00000000-0000-0000-0000-000000000001",
+          "database_name": "tishu-db-staging",
+          "database_id": "d2c11c3b-26b4-43c0-9c3a-7eadefc26891",
           "migrations_dir": "migrations",
         },
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-staging-files" }],
-      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000001" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "521f59935ac24656a3964c4b791ec91e" }],
     },
     "production": {
       "name": "tishu-production",
       "vars": { "ENVIRONMENT": "production" },
-      // PLACEHOLDERS: replace with the real IDs after creating the production resources.
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "tishu-production",
-          "database_id": "00000000-0000-0000-0000-000000000002",
+          "database_name": "tishu-db-production",
+          "database_id": "49d9fdad-f684-4fb6-916f-d9cf3e9e91be",
           "migrations_dir": "migrations",
         },
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-production-files" }],
-      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000002" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "deae6c750ad34631814d3c6a4f4ceba6" }],
     },
   },
 }

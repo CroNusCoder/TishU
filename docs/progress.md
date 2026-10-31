@@ -54,3 +54,4 @@
 - 08: thin task, prompt and check-in routes added early for the Who-can tests; "Mark their tasks done" shown disabled, as the plan always allows it; "Sign out all my devices" replaces revoking yourself.
 - 09: a member's tree hides branches above what they may see; archiving cascades down the tree.
 - A: security review done (docs/security-gate-a.md); 7 kinds of gap fixed. Domain, production bootstrap and inviting interns are waiting on the owner.
+- 05: real resources use the owner's names (`tishu-db-*`, `tishu-files-*`, `tishu-clips-*`), not those in docs/deploy-setup.md; PR checks added in `checks.yml`, separate from deploys.
