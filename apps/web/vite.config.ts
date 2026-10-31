@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
+  // No data: URLs in the build: the CSP only allows fonts from this origin.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     strictPort: true,

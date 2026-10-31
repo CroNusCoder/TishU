@@ -6,7 +6,7 @@
 - [x] 01 Scaffold the monorepo
 - [~] 02 Database, schema and seed data
 - [x] 03 Design tokens and the app shell
-- [ ] 04 Move Quick Send in
+- [x] 04 Move Quick Send in
 - [ ] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
@@ -47,3 +47,4 @@
 - 01: AFK run on native Windows with portable Node 22 in `.tools/`; TypeScript pinned to 6.0.x for typescript-eslint; @cloudflare/vitest-plugin replaces the renamed pool-workers package.
 - 02: local only with placeholder staging IDs; `team_id` added to every team-owned table (see docs/afk-report.md for all §5 departures).
 - 03: fonts self-hosted for the CSP; 44px targets override the designs' 42px and 40px controls; two dark colours derived.
+- 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.

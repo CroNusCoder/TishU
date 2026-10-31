@@ -9,14 +9,14 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=1",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @tishu/worker db:generate",
     "db:migrate": "pnpm --filter @tishu/worker db:migrate",
     "db:seed": "pnpm --filter @tishu/worker db:seed",
-    "e2e": "playwright test"
+    "e2e": "pnpm --filter @tishu/web build && playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

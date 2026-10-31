@@ -45,7 +45,7 @@
   `npx wrangler kv namespace create tishu-staging-clips`. Then paste the D1 and KV IDs over the placeholders under
   `env.staging` in `apps/worker/wrangler.jsonc`.
 
-### Step 03 · Design tokens and the app shell (COMMIT03)
+### Step 03 · Design tokens and the app shell (1e2f601)
 
 - Built: `packages/tokens` (light, dark, radius, spacing, type, plus `tokens.css` as the CSS variables and Tailwind theme);
   bottom tabs under 768px, sidebar from 768px; System/Light/Dark switch saved in localStorage; logo; routes for every
@@ -63,3 +63,21 @@
   third-party origin. Theme switch lives on the Team route, as in Team.dc.html. Step 01's health text left the page; the
   e2e test now checks the API through the proxy.
 - Owner checks: open the four screenshots; resize a real browser; switch to dark mode on the Team tab.
+
+### Step 04 · Move Quick Send in (COMMIT04)
+
+- Built: `PUT/GET/DELETE /api/clip/:id` on `CLIPS`; `/send` with Send, code and Receive views; the same encryption;
+  `/#CODE` links; strict CSP and security headers through `apps/web/public/_headers`.
+- Evidence: 41 worker tests (save, read once, second read 404, bad input, invalid expiry, taken id, routing, separation from
+  team data), 9 web tests, 16 Playwright tests including send in one browser and receive in another, and a CSP check on
+  the built app with no violations and no external requests. A fixed vector made by running the live algorithm proves
+  the port is compatible. Screenshot: `tmp/quicksend-390-light.png`.
+- Bugs the tests caught, both fixed: large clips overflowed the stack in base64 encoding, and Vite inlined fonts as `data:`
+  URLs, which the CSP blocked. I fixed the code and left the policy as strict as it was.
+- Decisions I made:
+  - The design has no "received text" view, so I used the live page's textarea, Copy and Clear in the design's style.
+  - Added a raw body size check before JSON parsing, to protect the CPU limit. Error codes match the live Worker.
+  - The live "Encrypted on this phone" copy from the design also shows on laptops. It's the design's copy, so I kept it.
+  - `pnpm test` runs packages one at a time: parallel Vitest runs collided on a shared cache folder on Windows.
+  - `pnpm e2e` now builds the web app first, since one test runs against the built app.
+- Owner checks: send from a phone-width window, open it in another browser, confirm a second open fails.
