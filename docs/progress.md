@@ -7,7 +7,7 @@
 - [~] 02 Database, schema and seed data
 - [x] 03 Design tokens and the app shell
 - [x] 04 Move Quick Send in
-- [ ] 05 Automatic deploys to staging and production
+- [~] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
 - [ ] 06 Members and member codes
@@ -48,3 +48,4 @@
 - 02: local only with placeholder staging IDs; `team_id` added to every team-owned table (see docs/afk-report.md for all §5 departures).
 - 03: fonts self-hosted for the CSP; 44px targets override the designs' 42px and 40px controls; two dark colours derived.
 - 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.
+- 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.

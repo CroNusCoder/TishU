@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "tishu",
+  "name": "tishu-local",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
   "assets": {
@@ -34,6 +34,20 @@
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-staging-files" }],
       "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000001" }],
+    },
+    "production": {
+      "name": "tishu-production",
+      // PLACEHOLDERS: replace with the real IDs after creating the production resources.
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tishu-production",
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-production-files" }],
+      "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000002" }],
     },
   },
 }

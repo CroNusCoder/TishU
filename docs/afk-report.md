@@ -64,7 +64,7 @@
   e2e test now checks the API through the proxy.
 - Owner checks: open the four screenshots; resize a real browser; switch to dark mode on the Team tab.
 
-### Step 04 · Move Quick Send in (COMMIT04)
+### Step 04 · Move Quick Send in (3b1749f)
 
 - Built: `PUT/GET/DELETE /api/clip/:id` on `CLIPS`; `/send` with Send, code and Receive views; the same encryption;
   `/#CODE` links; strict CSP and security headers through `apps/web/public/_headers`.
@@ -81,3 +81,19 @@
   - `pnpm test` runs packages one at a time: parallel Vitest runs collided on a shared cache folder on Windows.
   - `pnpm e2e` now builds the web app first, since one test runs against the built app.
 - Owner checks: send from a phone-width window, open it in another browser, confirm a second open fails.
+
+### Step 05 · Automatic deploys to staging and production (`[~]`, COMMIT05)
+
+- Built: `.github/workflows/deploy.yml` (push to `main` → staging, `v*` tag → production), `env.production` with
+  placeholder IDs, a Playwright smoke test for staging, `docs/deploy-setup.md`.
+- Evidence: actionlint 1.7.12 exits 0. Smoke test passes against the local Worker. Nothing was pushed or deployed.
+- Flag for you: to check the bundles, I ran `wrangler deploy --dry-run --env staging` and `--env production` once each. It
+  builds locally and exits without contacting Cloudflare, so nothing reached either environment, but it is close to your
+  "never" list. I won't run it again.
+- Decisions I made:
+  - Added the smoke test because tech-plan §13 asks for it, though the guide's Step 05 list omits it. It runs only once
+    you set the `STAGING_URL` variable. It costs 1 KV write per push.
+  - The local Worker is named `tishu-local`, so a bare `wrangler deploy` can't create a Worker named `tishu`.
+  - `pnpm typecheck` and `pnpm lint` now also cover the Playwright files, which they had been skipping.
+- Owner checks: after the setup below, watch the Action go green, open the staging URL, try Quick Send there.
+- Waiting on owner: everything in `docs/deploy-setup.md`: Cloudflare resources, API token, GitHub repo, secrets, push.
