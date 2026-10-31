@@ -72,9 +72,62 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-GB", {
   hour12: true,
 });
 
+const partsOf = (ms: number) =>
+  Object.fromEntries(dateTimeFormat.formatToParts(ms).map((p) => [p.type, p.value]));
+
+/** `Mon 2 Nov` */
+export function formatIstWeekdayDay(ms: number) {
+  const parts = partsOf(ms);
+  return `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
+/** `4:06 PM`, or with `short`, `4 PM` on the hour. */
+export function formatIstTime(ms: number, { short = false } = {}) {
+  const parts = partsOf(ms);
+  const minutes = short && parts.minute === "00" ? "" : `:${parts.minute}`;
+  return `${parts.hour}${minutes} ${(parts.dayPeriod ?? "").toUpperCase()}`;
+}
+
 /** `Mon 2 Nov, 4:06 PM` */
 export function formatIstDateTime(ms: number) {
-  const parts = Object.fromEntries(dateTimeFormat.formatToParts(ms).map((p) => [p.type, p.value]));
-  const dayPeriod = (parts.dayPeriod ?? "").toUpperCase();
-  return `${parts.weekday} ${parts.day} ${parts.month}, ${parts.hour}:${parts.minute} ${dayPeriod}`;
+  return `${formatIstWeekdayDay(ms)}, ${formatIstTime(ms)}`;
+}
+
+/** A deadline in words: `Today, 9:00 PM`, `Yesterday, 6:00 PM`, `Mon 2 Nov, 11:00 AM`. */
+export function formatDue(dueAt: number, now: number, options: { short?: boolean } = {}) {
+  const day = istDay(dueAt);
+  const today = istDay(now);
+  const time = formatIstTime(dueAt, options);
+  if (day === today) return `Today, ${time}`;
+  if (day === addIstDays(today, -1)) return `Yesterday, ${time}`;
+  if (day === addIstDays(today, 1)) return `Tomorrow, ${time}`;
+  return `${formatIstWeekdayDay(dueAt)}, ${time}`;
+}
+
+/** The weekday alone is enough for the last 6 days: `Fri 6:00 PM`. Earlier than that needs the date. */
+export function formatOverdue(dueAt: number, now: number, options: { short?: boolean } = {}) {
+  const days = (startOfIstDay(istDay(now)) - startOfIstDay(istDay(dueAt))) / DAY_MS;
+  const when =
+    days < 7
+      ? `${partsOf(dueAt).weekday} ${formatIstTime(dueAt, options)}`
+      : formatIstWeekdayDay(dueAt);
+  return `Overdue · ${when}`;
+}
+
+/** A form's date and time, read as IST whatever the device's own time zone is. `time` is `HH:mm`. */
+export function istDateTime(day: string, time: string) {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return startOfIstDay(day) + (hours * 60 + minutes) * 60_000;
+}
+
+/** The form values for an instant: the reverse of `istDateTime`. */
+export function istInputValues(ms: number) {
+  const iso = new Date(ms + IST_OFFSET_MS).toISOString();
+  return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
+/** The next time this weekday comes round, never today. Sunday is 0. */
+export function nextIstWeekday(day: string, weekday: number) {
+  const current = new Date(startOfIstDay(day) + IST_OFFSET_MS).getUTCDay();
+  return addIstDays(day, (weekday - current + 7) % 7 || 7);
 }

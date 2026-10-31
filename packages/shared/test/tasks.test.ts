@@ -4,6 +4,12 @@ import {
   dueBucket,
   endOfIstDay,
   findMentionIds,
+  formatDue,
+  formatIstTime,
+  formatOverdue,
+  istDateTime,
+  istInputValues,
+  nextIstWeekday,
   istDay,
   parseMentions,
   startOfIstDay,
@@ -110,5 +116,49 @@ describe("IST day boundaries", () => {
   it("the week ends on the seventh day after today", () => {
     expect(dueBucket(endOfIstDay("2026-06-17"), now)).toBe("week");
     expect(dueBucket(endOfIstDay("2026-06-17") + 1, now)).toBe("later");
+  });
+});
+
+describe("deadline wording", () => {
+  // Saturday 31 Oct 2026, 15:00 IST.
+  const now = Date.UTC(2026, 9, 31, 9, 30);
+  const at = (day: string, time: string) => istDateTime(day, time);
+
+  it("names today, yesterday and tomorrow, and dates anything else", () => {
+    expect(formatDue(at("2026-10-31", "21:00"), now)).toBe("Today, 9:00 PM");
+    expect(formatDue(at("2026-10-30", "18:00"), now)).toBe("Yesterday, 6:00 PM");
+    expect(formatDue(at("2026-11-01", "00:10"), now)).toBe("Tomorrow, 12:10 AM");
+    expect(formatDue(at("2026-11-02", "11:00"), now)).toBe("Mon 2 Nov, 11:00 AM");
+  });
+
+  it("drops :00 when short", () => {
+    expect(formatDue(at("2026-11-02", "11:00"), now, { short: true })).toBe("Mon 2 Nov, 11 AM");
+    expect(formatIstTime(at("2026-11-02", "11:30"), { short: true })).toBe("11:30 AM");
+  });
+
+  it("uses the weekday for the last 6 days and the date before that", () => {
+    expect(formatOverdue(at("2026-10-30", "18:00"), now)).toBe("Overdue · Fri 6:00 PM");
+    expect(formatOverdue(at("2026-10-25", "18:00"), now)).toBe("Overdue · Sun 6:00 PM");
+    expect(formatOverdue(at("2026-10-24", "18:00"), now)).toBe("Overdue · Sat 24 Oct");
+  });
+});
+
+describe("form values", () => {
+  it("reads a date and time as IST, whatever the device's zone", () => {
+    expect(istDateTime("2026-10-31", "21:00")).toBe(Date.UTC(2026, 9, 31, 15, 30));
+    expect(istDateTime("2026-11-01", "00:10")).toBe(Date.UTC(2026, 9, 31, 18, 40));
+  });
+
+  it("round trips", () => {
+    expect(istInputValues(istDateTime("2026-11-01", "00:10"))).toEqual({
+      day: "2026-11-01",
+      time: "00:10",
+    });
+  });
+
+  it("finds the next Monday, and never today", () => {
+    expect(nextIstWeekday("2026-10-31", 1)).toBe("2026-11-02");
+    expect(nextIstWeekday("2026-11-02", 1)).toBe("2026-11-09");
+    expect(nextIstWeekday("2026-11-01", 0)).toBe("2026-11-08");
   });
 });

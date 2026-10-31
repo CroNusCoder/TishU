@@ -1,6 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Screen } from "@/components/Screen";
+import { Home } from "@/components/Home";
 
-export const Route = createFileRoute("/_app/")({
-  component: () => <Screen title="Due soon" />,
-});
+export const Route = createFileRoute("/_app/")({ component: Home });

@@ -1,0 +1,177 @@
+import {
+  formatDue,
+  formatIstTime,
+  formatIstWeekdayDay,
+  homeResponseSchema,
+  queryKeys,
+  type TaskSummary,
+} from "@tishu/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ClockIcon } from "@/components/icons";
+import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
+import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
+import { useSetTaskStatus } from "@/lib/tasks";
+import { cn } from "@/lib/utils";
+
+export const homeQuery = {
+  queryKey: queryKeys.home,
+  queryFn: () => api.get(homeResponseSchema, "/api/home"),
+};
+
+function HomeTask({
+  task,
+  due,
+  color,
+  onDone,
+}: {
+  task: TaskSummary;
+  due: string;
+  color: string;
+  onDone: () => void;
+}) {
+  return (
+    <div
+      data-testid="home-task"
+      className="flex items-start gap-3 rounded-lg border border-border bg-card p-3.5"
+    >
+      {/* The box is 24px as designed; the button around it makes the 44px target. */}
+      <button
+        type="button"
+        aria-label={`Mark done: ${task.title}`}
+        onClick={onDone}
+        className="-m-2.5 flex size-11 flex-none cursor-pointer items-center justify-center"
+      >
+        <span className="mt-px size-6 rounded-md border-2 border-control bg-card" />
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Link
+          to="/tasks/$id"
+          params={{ id: task.id }}
+          className="text-md leading-[1.35] font-semibold text-foreground no-underline hover:text-foreground"
+        >
+          {task.title}
+        </Link>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+          {task.assigneeName && (
+            <span className="inline-flex items-center gap-1.5">
+              <Avatar name={task.assigneeName} />
+              {task.assigneeName}
+            </span>
+          )}
+          <span className={cn("inline-flex items-center gap-1 font-semibold", color)}>
+            <ClockIcon size={14} />
+            {due}
+          </span>
+        </div>
+        {task.promptTitle && <PromptChip title={task.promptTitle} />}
+      </div>
+    </div>
+  );
+}
+
+const STATS = "flex flex-col gap-0.5 rounded-lg p-3";
+
+export function Home() {
+  const me = useMe();
+  const home = useQuery(homeQuery);
+  const setStatus = useSetTaskStatus();
+  const [openedAt] = useState(() => Date.now());
+  // When the data arrived, so deadlines don't shift between renders.
+  const now = home.dataUpdatedAt;
+  const data = home.data;
+
+  const sections = data && [
+    {
+      label: "Overdue",
+      color: "text-danger",
+      tasks: data.overdue,
+      due: (t: TaskSummary) => formatDue(t.dueAt ?? 0, now),
+    },
+    {
+      label: "Today",
+      color: "text-warn",
+      tasks: data.today,
+      due: (t: TaskSummary) => formatIstTime(t.dueAt ?? 0),
+    },
+    {
+      label: "Later this week",
+      color: "text-muted-foreground",
+      tasks: data.week,
+      due: (t: TaskSummary) => formatDue(t.dueAt ?? 0, now),
+    },
+  ];
+  const nothingDue = data && data.overdue.length + data.today.length + data.week.length === 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col">
+      <header className="flex items-center justify-between gap-3 px-5 pt-6 pb-3 md:px-8 md:pt-7">
+        <div className="flex flex-col gap-0.5">
+          {me && (
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+              <img src="/logo-mark.png" alt="" className="size-5 rounded-[5px]" />
+              {me.team.name} team · {formatIstWeekdayDay(openedAt)}
+            </div>
+          )}
+          <h1 className="text-title font-bold tracking-[-0.02em]">Due soon</h1>
+        </div>
+        <NewTaskButton />
+      </header>
+
+      <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
+        {/* The check-in card goes here in Step 19. */}
+        {data && (
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className={cn(STATS, "bg-danger-soft text-danger")}>
+              <div className="text-stat font-bold">{data.overdue.length}</div>
+              <div className="text-sm font-semibold">Overdue</div>
+            </div>
+            <div className={cn(STATS, "bg-warn-soft text-warn")}>
+              <div className="text-stat font-bold">{data.today.length}</div>
+              <div className="text-sm font-semibold">Due today</div>
+            </div>
+            <div className={cn(STATS, "border border-border bg-card")}>
+              <div className="text-stat font-bold">{data.week.length}</div>
+              <div className="text-sm font-semibold text-muted-foreground">This week</div>
+            </div>
+          </div>
+        )}
+
+        {home.isError && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn&apos;t load your tasks. Reload to try again.
+          </p>
+        )}
+        {setStatus.isError && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn&apos;t save that. Try again.
+          </p>
+        )}
+        {nothingDue && (
+          <p className="text-base text-muted-foreground">Nothing due in the next 7 days.</p>
+        )}
+
+        {sections?.map(
+          (section) =>
+            section.tasks.length > 0 && (
+              <section key={section.label} className="flex flex-col gap-2.5">
+                <h2 className={cn("text-sm font-semibold", section.color)}>{section.label}</h2>
+                {section.tasks.map((task) => (
+                  <HomeTask
+                    key={task.id}
+                    task={task}
+                    due={section.due(task)}
+                    color={section.color}
+                    onDone={() => setStatus.mutate({ id: task.id, status: "done" })}
+                  />
+                ))}
+              </section>
+            ),
+        )}
+      </div>
+      <NewTaskFab />
+    </div>
+  );
+}

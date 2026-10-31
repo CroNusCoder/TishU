@@ -2,6 +2,7 @@ import { memberOptionsResponseSchema, queryKeys } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType } from "react";
+import { homeQuery } from "@/components/Home";
 import {
   HomeIcon,
   type IconProps,
@@ -62,6 +63,7 @@ function Sidebar() {
   const isAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
   const items = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
   const me = useMe();
+  const overdue = useQuery({ ...homeQuery, enabled: me !== null }).data?.overdue.length ?? 0;
 
   return (
     <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
@@ -81,7 +83,7 @@ function Sidebar() {
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: to !== "/tasks" }}
             className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
             activeProps={{
               className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
@@ -89,6 +91,12 @@ function Sidebar() {
           >
             <NavIcon size={18} />
             {sidebar}
+            {to === "/" && overdue > 0 && (
+              <span className="ml-auto rounded-lg bg-danger-soft px-[7px] py-px text-xs font-bold text-danger">
+                <span className="sr-only">, overdue: </span>
+                {overdue}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
@@ -98,6 +106,9 @@ function Sidebar() {
 }
 
 function BottomTabs() {
+  // A task and the new task form have their own bottom bar, as in TaskDetail.dc.html and NewTask.dc.html.
+  const hidden = useLocation({ select: (location) => /^\/tasks\/.+/.test(location.pathname) });
+  if (hidden) return null;
   return (
     <nav
       aria-label="Main"
@@ -107,6 +118,7 @@ function BottomTabs() {
         <Link
           key={to}
           to={to}
+          activeOptions={{ exact: to === "/" }}
           className="flex min-h-12 flex-1 flex-col items-center justify-center gap-[3px] text-tab font-semibold text-muted-foreground no-underline hover:text-muted-foreground"
           activeProps={{ className: "text-foreground hover:text-foreground" }}
         >

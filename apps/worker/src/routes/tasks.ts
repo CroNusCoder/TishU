@@ -202,7 +202,6 @@ tasks.get("/:id", async (c) => {
   return c.json<TaskDetail>({
     ...summary,
     details: task.details,
-    createdBy: task.createdBy,
     createdByName: creator?.name ?? "",
     projectPath: await loadProjectPath(db, auth, task.projectId),
     promptVersionId: task.promptVersionId,

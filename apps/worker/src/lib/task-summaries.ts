@@ -25,6 +25,7 @@ export function selectTaskSummaries(
       projectName: projects.name,
       assigneeId: tasks.assigneeId,
       assigneeName: members.name,
+      createdBy: tasks.createdBy,
       promptId: prompts.id,
       promptTitle: prompts.title,
       checklistDone: sql<number>`(SELECT COUNT(*) FROM checklist_items c WHERE c.task_id = ${tasks.id} AND c.done = 1)`,

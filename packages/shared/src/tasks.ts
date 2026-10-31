@@ -66,6 +66,7 @@ export const taskSummarySchema = z.object({
   projectName: z.string(),
   assigneeId: z.string().nullable(),
   assigneeName: z.string().nullable(),
+  createdBy: z.string(),
   promptId: z.string().nullable(),
   promptTitle: z.string().nullable(),
   checklistDone: z.number(),
@@ -105,7 +106,6 @@ export type TaskComment = z.infer<typeof commentSchema>;
 
 export const taskDetailSchema = taskSummarySchema.extend({
   details: z.string().nullable(),
-  createdBy: z.string(),
   createdByName: z.string(),
   /** Names from the top of the tree down, leaving out anything this member can't see. */
   projectPath: z.array(z.string()),

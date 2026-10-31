@@ -8,6 +8,7 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
+import { canAssignOthers, canEditPrompts } from "../auth/permissions";
 import { loadAllowedProjectIds } from "../auth/access";
 import { consumeMemberCode } from "../auth/member-codes";
 import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
@@ -121,6 +122,10 @@ me.get("/", async (c) => {
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
     team: { name: team.name },
     projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
+    can: {
+      assignOthers: canAssignOthers(c.var.auth),
+      editPrompts: canEditPrompts(c.var.auth),
+    },
   });
 });
 

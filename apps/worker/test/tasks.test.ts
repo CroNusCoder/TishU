@@ -575,3 +575,19 @@ describe("every write marks the team as changed", () => {
     expect(await changedAt(team)).toBe(before);
   });
 });
+
+describe("GET /api/me", () => {
+  it("says what the Who can table allows, following the team settings", async () => {
+    const team = await makeTeam();
+    const can = async (who: string) =>
+      ((await (await as(who, "/api/me")).json()) as { can: Record<string, boolean> }).can;
+    expect(await can(team.adminId)).toEqual({ assignOthers: true, editPrompts: true });
+    expect(await can(team.memberId)).toEqual({ assignOthers: true, editPrompts: true });
+    expect(await can(team.internId)).toEqual({ assignOthers: false, editPrompts: true });
+    await db()
+      .update(teams)
+      .set({ internsCanAssign: true, internsCanEditPrompts: false })
+      .where(eq(teams.id, team.teamId));
+    expect(await can(team.internId)).toEqual({ assignOthers: true, editPrompts: false });
+  });
+});

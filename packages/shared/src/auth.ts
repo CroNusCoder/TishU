@@ -22,5 +22,8 @@ const signedInSchema = z.object({
 export const joinResponseSchema = signedInSchema;
 export type JoinResponse = z.infer<typeof joinResponseSchema>;
 
-export const meResponseSchema = signedInSchema;
+export const meResponseSchema = signedInSchema.extend({
+  /** What the "Who can" table allows them, so screens can hide what would be refused. */
+  can: z.object({ assignOthers: z.boolean(), editPrompts: z.boolean() }),
+});
 export type MeResponse = z.infer<typeof meResponseSchema>;
