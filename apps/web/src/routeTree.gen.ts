@@ -18,6 +18,7 @@ import { Route as AppPromptsRouteImport } from './routes/_app/prompts'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
+import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -63,6 +64,11 @@ const AppTeamRoute = AppTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
+  id: '/admin_/projects',
+  path: '/admin/projects',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/send': typeof AppSendRoute
   '/tasks': typeof AppTasksRoute
   '/team': typeof AppTeamRoute
+  '/admin/projects': typeof AppAdminProjectsRoute
 }
 export interface FileRoutesByTo {
   '/join': typeof JoinRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AppTasksRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
+  '/admin/projects': typeof AppAdminProjectsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/_app/tasks': typeof AppTasksRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin_/projects': typeof AppAdminProjectsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/send'
     | '/tasks'
     | '/team'
+    | '/admin/projects'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/join'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/'
+    | '/admin/projects'
   id:
     | '__root__'
     | '/_app'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/_app/tasks'
     | '/_app/team'
     | '/_app/'
+    | '/_app/admin_/projects'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,6 +213,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin_/projects': {
+      id: '/_app/admin_/projects'
+      path: '/admin/projects'
+      fullPath: '/admin/projects'
+      preLoaderRoute: typeof AppAdminProjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -211,6 +230,7 @@ interface AppRouteChildren {
   AppTasksRoute: typeof AppTasksRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAdminProjectsRoute: typeof AppAdminProjectsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -220,6 +240,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksRoute: AppTasksRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAdminProjectsRoute: AppAdminProjectsRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

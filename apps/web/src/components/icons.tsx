@@ -56,3 +56,12 @@ export const TeamIcon = ({ size }: IconProps) => (
     <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2" />
   </Icon>
 );
+
+export const ProjectsIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <rect x="3" y="9" width="6" height="6" rx="1.5" />
+    <rect x="15" y="3" width="6" height="6" rx="1.5" />
+    <rect x="15" y="15" width="6" height="6" rx="1.5" />
+    <path d="M9 12h3M12 6v12M12 6h3M12 18h3" />
+  </Icon>
+);

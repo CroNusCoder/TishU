@@ -12,12 +12,24 @@ async function sendText(page: Page, text: string) {
 }
 
 test("sends in one browser and receives in another; a second open fails", async ({ browser }) => {
-  const sender = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const receiver = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sender = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: { width: 390, height: 844 },
+  });
+  const receiver = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: { width: 390, height: 844 },
+  });
   const sendPage = await sender.newPage();
   const receivePage = await receiver.newPage();
 
   const uploads: string[] = [];
+  const clipCookies: (string | undefined)[] = [];
+  for (const page of [sendPage, receivePage]) {
+    page.on("request", async (r) => {
+      if (r.url().includes("/api/clip/")) clipCookies.push((await r.allHeaders()).cookie);
+    });
+  }
   sendPage.on("request", (r) => {
     if (r.method() === "PUT") uploads.push(r.postData() ?? "");
   });
@@ -39,6 +51,12 @@ test("sends in one browser and receives in another; a second open fails", async 
   await receivePage.getByLabel("Code from the other device").fill(code);
   await receivePage.getByRole("button", { name: "Open" }).click();
   await expect(receivePage.getByText(/may have expired or been opened already/)).toBeVisible();
+
+  // Nobody was signed in, and nothing identifying went with the clip.
+  expect(clipCookies.length).toBeGreaterThan(0);
+  expect(clipCookies.filter(Boolean)).toEqual([]);
+  expect(await sender.cookies()).toEqual([]);
+  expect(await receiver.cookies()).toEqual([]);
 
   await sender.close();
   await receiver.close();

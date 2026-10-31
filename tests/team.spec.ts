@@ -13,6 +13,7 @@ async function joinNewMember(
   });
   const { code } = (await created.json()) as { code: string };
   const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
     baseURL: "http://localhost:5173",
     viewport: { width: 390, height: 844 },
   });
@@ -38,7 +39,10 @@ test("pair a second browser with a code, then sign out of both", async ({ browse
   await expect(first.page.getByText(/Expires in 4:5\d|Expires in 5:00/)).toBeVisible();
   await first.page.screenshot({ path: "tmp/team-390-pairing.png" });
 
-  const secondContext = await browser.newContext({ baseURL: "http://localhost:5173" });
+  const secondContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+  });
   const second = await secondContext.newPage();
   await second.goto("/pair");
   await second.getByLabel("Pairing code").fill(code ?? "");
@@ -46,7 +50,10 @@ test("pair a second browser with a code, then sign out of both", async ({ browse
   await expect(second.getByRole("heading", { name: "Due soon" })).toBeVisible();
 
   // The code only works once.
-  const thirdContext = await browser.newContext({ baseURL: "http://localhost:5173" });
+  const thirdContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+  });
   const third = await thirdContext.newPage();
   await third.goto(`/pair#${code}`);
   await expect(third.getByLabel("Pairing code")).toHaveValue(code ?? "");

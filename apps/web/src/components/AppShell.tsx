@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import {
   HomeIcon,
   type IconProps,
+  ProjectsIcon,
   PromptsIcon,
   SendIcon,
   TasksIcon,
@@ -14,7 +15,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 
 type NavItem = {
-  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin";
+  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin" | "/admin/projects";
   tab: string;
   sidebar: string;
   icon: ComponentType<IconProps>;
@@ -29,12 +30,13 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/team", tab: "Team", sidebar: "Team", icon: TeamIcon },
 ];
 
-// Admin.dc.html's sidebar. Project map and Reminders join it in Steps 18 and 17.
+// Admin.dc.html's sidebar. Projects is the plain editor from Step 09; Project map and Reminders join in Steps 18 and 17.
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
   { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
   { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
   { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
+  { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
 ];
 
 function TeamCodeCard() {
@@ -79,6 +81,7 @@ function Sidebar() {
           <Link
             key={to}
             to={to}
+            activeOptions={{ exact: true }}
             className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
             activeProps={{
               className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",

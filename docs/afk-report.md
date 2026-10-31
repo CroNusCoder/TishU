@@ -139,7 +139,7 @@
   - Session expiry slides at most once an hour, to save D1 writes.
 - Owner checks: run `pnpm db:seed`, join with the printed code in a private window, confirm the same code fails again.
 
-### Step 08 · Devices, revoke, roles and project access (COMMIT08)
+### Step 08 · Devices, revoke, roles and project access (fbdffdd)
 
 - Built: 6-digit pairing codes with QR and `/pair`; `POST /api/logout/all`; `GET /api/team`; admin-only
   `PATCH /api/team/settings`; `endInternships()` (Step 17 schedules it); the Team screen.
@@ -163,3 +163,21 @@
 - Gaps I noticed that aren't in the guide, for you to decide on: no screen changes someone's projects or end date after
   they've been added, and a revoked intern whose end date passed can't rejoin with a new code.
 - Owner checks: pair a second browser using the code from the first; "Sign out all my devices"; both are signed out.
+
+### Step 09 · The project tree (COMMIT09)
+
+- Built: admin-only add, rename, move, change status and sort, and archive; `GET /api/projects/tree` with open, overdue and done
+  counts rolled up through each branch from one recursive SQL query; a plain screen at `/admin/projects`.
+- Evidence: 273 worker tests including tree counts and access filtering, 31 Playwright tests. Screenshot: `tmp/projects-1280.png`.
+- Test fix worth knowing: Playwright's `browser.newContext()` inherits the signed-in state from the config, so my earlier
+  "anonymous" Quick Send and join tests had been running signed in. They now start empty, and a new check proves Quick
+  Send sends no cookie. Everything still passes, so no product bug was hiding there.
+- Decisions I made:
+  - A member's tree holds only what they may see. A project whose parent they can't see becomes a root, with the branch name
+    above it hidden. Step 18 can add bare ancestor labels if the map needs them.
+  - Archiving a project archives everything under it, and tasks stay in the database.
+  - Added "Projects" to the admin sidebar for the plain screen.
+- Owner checks: build the real KovaanOS tree on staging after deploying.
+- Process slip: my first Step 09 commit went in with a typecheck error in `tests/join.spec.ts` (a duplicate key from my test
+  fix), because that command didn't stop on failed checks, which broke your rule. I amended that local, unpushed commit
+  so it's clean. Commits now run only after the checks exit successfully.

@@ -45,6 +45,7 @@ test("a person joins in a private window, and the same code fails the second tim
   const code = await newMemberCode(request, `Meghana Reddy ${Date.now()}`);
 
   const first = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
     baseURL: "http://localhost:5173",
     viewport: { width: 390, height: 844 },
   });
@@ -68,7 +69,10 @@ test("a person joins in a private window, and the same code fails the second tim
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
 
-  const second = await browser.newContext({ baseURL: "http://localhost:5173" });
+  const second = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+  });
   const again = await second.newPage();
   await again.goto("/join");
   await again.getByLabel("Team code").fill("KOVAAN-4821");
@@ -87,7 +91,10 @@ test("revoking someone signs them out on their next request", async ({ browser, 
   });
   const { code, member } = (await created.json()) as { code: string; member: { id: string } };
 
-  const context = await browser.newContext({ baseURL: "http://localhost:5173" });
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+  });
   const page = await context.newPage();
   await page.goto("/join");
   await page.getByLabel("Team code").fill("KOVAAN-4821");
