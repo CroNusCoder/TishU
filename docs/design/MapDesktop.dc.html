@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – KovaanOS project map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="position: relative; width: 1600px; height: 1000px; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif">
+<svg width="96" height="8" viewBox="0 0 96 8" preserveAspectRatio="none" style="position: absolute; left: 264px; top: 460px; width: 96px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 96 4"></path></svg>
+<svg width="8" height="544" viewBox="0 0 8 544" preserveAspectRatio="none" style="position: absolute; left: 308px; top: 192px; width: 8px; height: 544px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 544"></path></svg>
+<svg width="48" height="8" viewBox="0 0 48 8" preserveAspectRatio="none" style="position: absolute; left: 312px; top: 188px; width: 48px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 48 4"></path></svg>
+<svg width="48" height="8" viewBox="0 0 48 8" preserveAspectRatio="none" style="position: absolute; left: 312px; top: 732px; width: 48px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 48 4"></path></svg>
+<svg width="100" height="8" viewBox="0 0 100 8" preserveAspectRatio="none" style="position: absolute; left: 580px; top: 460px; width: 100px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 100 4"></path></svg>
+<svg width="8" height="544" viewBox="0 0 8 544" preserveAspectRatio="none" style="position: absolute; left: 626px; top: 192px; width: 8px; height: 544px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 544"></path></svg>
+<svg width="50" height="8" viewBox="0 0 50 8" preserveAspectRatio="none" style="position: absolute; left: 630px; top: 188px; width: 50px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 50 4"></path></svg>
+<svg width="50" height="8" viewBox="0 0 50 8" preserveAspectRatio="none" style="position: absolute; left: 630px; top: 324px; width: 50px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 50 4"></path></svg>
+<svg width="50" height="8" viewBox="0 0 50 8" preserveAspectRatio="none" style="position: absolute; left: 630px; top: 596px; width: 50px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 50 4"></path></svg>
+<svg width="50" height="8" viewBox="0 0 50 8" preserveAspectRatio="none" style="position: absolute; left: 630px; top: 732px; width: 50px; height: 8px; overflow: visible; fill: none; stroke: #D3D1CB; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 50 4"></path></svg>
+
+<button onClick="{{pick.root}}" aria-pressed="{{pressed.root}}" style="position: absolute; left: 64px; top: 404px; width: 200px; height: 120px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.root}}; border: {{bd.root}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 18px; line-height: 26px">KovaanOS</b><br><span style="color: #73726E">5 open · 3 done</span><br><span style="color: #B42318; font-weight: 600">1 overdue</span></span></button>
+
+<button onClick="{{pick.website}}" aria-pressed="{{pressed.website}}" style="position: absolute; left: 360px; top: 136px; width: 220px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.website}}; border: {{bd.website}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Website &amp; content</b><br><span style="color: #73726E">No one assigned</span><br><span style="color: #73726E">Nothing open</span></span></button>
+
+<button onClick="{{pick.labs}}" aria-pressed="{{pressed.labs}}" style="position: absolute; left: 360px; top: 408px; width: 220px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.labs}}; border: {{bd.labs}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Labs</b> <span style="font-size: 12px; font-weight: 600; color: #73726E; background: #F1F1EF; padding: 2px 7px; border-radius: 4px">5 labs</span><br><span style="color: #73726E">Ananya, Rohit, Sai Kiran</span><br><span style="color: #B54708; font-weight: 600">Next: today, 9 PM</span></span></button>
+
+<button onClick="{{pick.contest}}" aria-pressed="{{pressed.contest}}" style="position: absolute; left: 360px; top: 680px; width: 220px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.contest}}; border: {{bd.contest}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Contest portal</b> <span style="font-size: 12px; font-weight: 600; color: #1F7A45; background: #EDF3EC; padding: 2px 7px; border-radius: 4px">Live</span><br><span style="color: #73726E">Rohit, Sai Kiran</span><br><span style="color: #B42318; font-weight: 600">Overdue: timer bug</span></span></button>
+
+<button onClick="{{pick.coding}}" aria-pressed="{{pressed.coding}}" style="position: absolute; left: 680px; top: 136px; width: 300px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.coding}}; border: {{bd.coding}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Coding Lab</b> <span style="font-size: 12px; font-weight: 600; color: #1F7A45; background: #EDF3EC; padding: 2px 7px; border-radius: 4px">Live</span><br><span style="color: #73726E">Ananya, Rohit, Sai Kiran</span><br><span style="color: #B54708; font-weight: 600">Next: MCQs · today, 9 PM</span></span></button>
+
+<button onClick="{{pick.electronics}}" aria-pressed="{{pressed.electronics}}" style="position: absolute; left: 680px; top: 272px; width: 300px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.electronics}}; border: {{bd.electronics}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Electronics Lab</b> <span style="font-size: 12px; font-weight: 600; color: #2B66C2; background: #EBF2FC; padding: 2px 7px; border-radius: 4px">Building</span><br><span style="color: #73726E">Rohit</span><br><span style="color: #73726E; font-weight: 600">Next: circuit bank · Wed 4 Nov</span></span></button>
+
+<button onClick="{{pick.language}}" aria-pressed="{{pressed.language}}" style="position: absolute; left: 680px; top: 408px; width: 300px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.language}}; border: {{bd.language}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Language Lab</b> <span style="font-size: 12px; font-weight: 600; color: #2B66C2; background: #EBF2FC; padding: 2px 7px; border-radius: 4px">Building</span><br><span style="color: #73726E">Ananya</span><br><span style="color: #73726E; font-weight: 600">Next: interview prompts · Mon 2 Nov</span></span></button>
+
+<button onClick="{{pick.ai}}" aria-pressed="{{pressed.ai}}" style="position: absolute; left: 680px; top: 544px; width: 300px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.ai}}; border: {{bd.ai}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">AI &amp; Data Science Lab</b> <span style="font-size: 12px; font-weight: 600; color: #73726E; background: #F1F1EF; padding: 2px 7px; border-radius: 4px">Planned</span><br><span style="color: #73726E">No one yet</span><br><span style="color: #73726E">Target: April</span></span></button>
+
+<button onClick="{{pick.commerce}}" aria-pressed="{{pressed.commerce}}" style="position: absolute; left: 680px; top: 680px; width: 300px; height: 112px; box-sizing: border-box; padding: 14px 16px; display: flex; align-items: center; text-align: left; font: inherit; font-size: 14px; line-height: 20px; color: #37352F; background: {{bg.commerce}}; border: {{bd.commerce}}; border-radius: 10px; cursor: pointer"><span><b style="font-size: 15px">Commerce &amp; Finance Lab</b> <span style="font-size: 12px; font-weight: 600; color: #73726E; background: #F1F1EF; padding: 2px 7px; border-radius: 4px">Planned</span><br><span style="color: #73726E">No one yet</span><br><span style="color: #73726E">Target: April</span></span></button>
+
+<div style="position: absolute; left: 64px; top: 48px; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em">KovaanOS project map</div>
+<div style="position: absolute; left: 64px; top: 88px; font-size: 15px; line-height: 22px; color: #73726E">Click any box to see who’s on it, what they’re doing and when it’s due</div>
+<div style="position: absolute; left: 1040px; top: 92px; font-size: 13px; line-height: 20px; color: #73726E"><span style="color: #B42318; font-weight: 700">●</span> Overdue   <span style="color: #B54708; font-weight: 700">●</span> Due today   <span style="color: #73726E; font-weight: 700">●</span> Later   <span style="color: #1F7A45; font-weight: 700">●</span> Done</div>
+
+<aside style="position: absolute; left: 1040px; top: 136px; width: 496px; height: 800px; box-sizing: border-box; padding: 24px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 12px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="font-size: 13px; color: #73726E">{{crumb}}</div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em">{{selName}}</h2>
+      <span style="font-size: 12px; font-weight: 600; color: {{selInk}}; background: {{selBg}}; padding: 3px 8px; border-radius: 4px">{{selStatus}}</span>
+    </div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <div style="background: #FBFBFA; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700">{{openCount}}</span><span style="font-size: 13px; color: #73726E">Open</span></div>
+    <div style="background: #FBEDEC; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700; color: #B42318">{{overdueCount}}</span><span style="font-size: 13px; color: #B42318">Overdue</span></div>
+    <div style="background: #EDF3EC; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700; color: #1F7A45">{{doneCount}}</span><span style="font-size: 13px; color: #1F7A45">Done</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 13px; font-weight: 600; color: #73726E">People on this</div>
+    <sc-if value="{{hasPeople}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{people}}" as="p" hint-placeholder-count="3">
+          <span style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 4px; border-radius: 6px; background: #FBFBFA; font-size: 14px; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 10px; background: #EBF2FC; color: #2B66C2; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{p.initial}}</span>{{p.name}} <span style="font-weight: 500; color: #73726E">· {{p.load}}</span></span>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{noPeople}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 14px; color: #73726E">No one is assigned here yet.</div>
+    </sc-if>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 13px; font-weight: 600; color: #73726E">Today’s check-ins</div>
+    <sc-for list="{{checkins}}" as="c" hint-placeholder-count="1">
+      <div style="background: #FBFBFA; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5">
+        <span><b>{{c.who}}</b> <span style="color: #73726E">· {{c.where}} · {{c.time}}</span></span>
+        <span>{{c.done}}</span>
+        <sc-if value="{{c.blocked}}" hint-placeholder-val="{{ false }}">
+          <span style="color: #B42318; font-weight: 600">Blocked: {{c.blocker}}</span>
+        </sc-if>
+      </div>
+    </sc-for>
+    <sc-if value="{{noCheckins}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 14px; color: #73726E">No check-ins here today.</div>
+    </sc-if>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 13px; font-weight: 600; color: #73726E">Tasks</div>
+    <sc-for list="{{list}}" as="t" hint-placeholder-count="3">
+      <div style="border: 1px solid #EBEBEA; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <span style="font-size: 14px; font-weight: 600; line-height: 1.4; color: {{t.titleInk}}">{{t.title}}</span>
+          <span style="flex: none; font-size: 12px; font-weight: 600; color: #55534E; background: #FBFBFA; padding: 2px 7px; border-radius: 4px">{{t.status}}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px">
+          <span style="display: inline-flex; align-items: center; gap: 6px; color: #73726E"><span style="width: 22px; height: 22px; border-radius: 11px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{t.initial}}</span>{{t.who}} · {{t.where}}</span>
+          <span style="flex: none; font-weight: 600; color: {{t.dueInk}}; background: {{t.dueBg}}; padding: 2px 7px; border-radius: 4px">{{t.due}}</span>
+        </div>
+      </div>
+    </sc-for>
+    <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+      <div style="border: 1px dashed #D3D1CB; border-radius: 8px; padding: 20px; text-align: center; font-size: 14px; color: #73726E">Nothing assigned here yet.</div>
+    </sc-if>
+  </div>
+  <button style="margin-top: auto; height: 48px; flex: none; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">+ Assign a task in {{selName}}</button>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'coding' }; }
+  renderVals() {
+    const RED = { dueInk: '#B42318', dueBg: '#FBEDEC' };
+    const ORANGE = { dueInk: '#B54708', dueBg: '#FBF0E4' };
+    const PLAIN = { dueInk: '#73726E', dueBg: '#FBFBFA' };
+    const DONE = { dueInk: '#1F7A45', dueBg: '#EDF3EC' };
+    const GREEN = ['#1F7A45', '#EDF3EC'], BLUE = ['#2B66C2', '#EBF2FC'], GREY = ['#73726E', '#F1F1EF'];
+    const N = {
+      root: { name: 'KovaanOS', parent: null, status: 'Live', tone: GREEN, kids: ['website', 'labs', 'contest'] },
+      website: { name: 'Website & content', parent: 'root', status: 'Ongoing', tone: GREY, kids: [] },
+      labs: { name: 'Labs', parent: 'root', status: '1 live · 2 building · 2 planned', tone: GREY, kids: ['coding', 'electronics', 'language', 'ai', 'commerce'] },
+      contest: { name: 'Contest portal', parent: 'root', status: 'Live', tone: GREEN, kids: [] },
+      coding: { name: 'Coding Lab', parent: 'labs', status: 'Live · 300+ students', tone: GREEN, kids: [] },
+      electronics: { name: 'Electronics Lab', parent: 'labs', status: 'Building · April', tone: BLUE, kids: [] },
+      language: { name: 'Language Lab', parent: 'labs', status: 'Building · April', tone: BLUE, kids: [] },
+      ai: { name: 'AI & Data Science Lab', parent: 'labs', status: 'Planned · April', tone: GREY, kids: [] },
+      commerce: { name: 'Commerce & Finance Lab', parent: 'labs', status: 'Planned · April', tone: GREY, kids: [] }
+    };
+    const T = [
+      { node: 'contest', title: 'Fix contest portal timer bug', who: 'Rohit', due: 'Overdue · Fri 6 PM', tone: RED, status: 'To do', open: true, overdue: true },
+      { node: 'coding', title: 'Draft 20 MCQs for Python basics', who: 'Ananya', due: 'Today, 9 PM', tone: ORANGE, status: 'In progress', open: true },
+      { node: 'coding', title: 'Record Coding Lab demo video', who: 'Sai Kiran', due: 'Today, 11:59 PM', tone: ORANGE, status: 'In progress', open: true },
+      { node: 'language', title: 'Interview-practice prompts', who: 'Ananya', due: 'Mon 2 Nov, 11 AM', tone: PLAIN, status: 'To do', open: true },
+      { node: 'electronics', title: 'Circuit question bank: 15 problems', who: 'Rohit', due: 'Wed 4 Nov, 5 PM', tone: PLAIN, status: 'To do', open: true },
+      { node: 'coding', title: 'Review 30 student submissions', who: 'Rohit', due: 'Thu 29 Oct', tone: DONE, status: 'Done', open: false },
+      { node: 'language', title: 'Write Language Lab landing copy', who: 'Ananya', due: 'Wed 28 Oct', tone: DONE, status: 'Done', open: false },
+      { node: 'contest', title: 'Set up contest staging data', who: 'Sai Kiran', due: 'Tue 27 Oct', tone: DONE, status: 'Done', open: false }
+    ];
+    const under = (id) => [id].concat(...N[id].kids.map(under));
+    const sel = this.state.sel;
+    const ids = under(sel);
+    const mine = T.filter((t) => ids.includes(t.node));
+    const crumbs = [];
+    for (let p = N[sel].parent; p; p = N[p].parent) crumbs.unshift(N[p].name);
+    const load = {};
+    mine.forEach((t) => { if (t.open) load[t.who] = (load[t.who] || 0) + 1; else load[t.who] = load[t.who] || 0; });
+    const people = Object.keys(load).map((name) => ({ name, initial: name[0], load: load[name] ? load[name] + ' open' : 'all done' }));
+    const keys = Object.keys(N);
+    const map = (f) => Object.fromEntries(keys.map((k) => [k, f(k)]));
+    return {
+      pick: map((k) => () => this.setState({ sel: k })),
+      pressed: map((k) => (k === sel ? 'true' : 'false')),
+      bd: map((k) => (k === sel ? '2px solid #2B66C2' : '1px solid #EBEBEA')),
+      bg: map((k) => (k === sel ? '#F5F9FE' : '#FFFFFF')),
+      crumb: crumbs.length ? crumbs.join(' › ') : 'Everything',
+      selName: N[sel].name,
+      selStatus: N[sel].status,
+      selInk: N[sel].tone[0],
+      selBg: N[sel].tone[1],
+      openCount: mine.filter((t) => t.open).length,
+      overdueCount: mine.filter((t) => t.overdue).length,
+      doneCount: mine.filter((t) => !t.open).length,
+      people,
+      hasPeople: people.length > 0,
+      noPeople: people.length === 0,
+      empty: mine.length === 0,
+      checkins: [
+        { node: 'coding', who: 'Ananya', where: 'Coding Lab', time: '2:35 PM', done: 'Wrote 10 of 20 MCQs (loops and lists).', blocked: true, blocker: 'needs the question bank upload format' },
+        { node: 'contest', who: 'Rohit', where: 'Contest portal', time: '1:10 PM', done: 'Found the timer bug: the page trusted the phone’s clock.', blocked: false, blocker: '' }
+      ].filter((c) => ids.includes(c.node)),
+      noCheckins: !['coding', 'contest'].some((n) => ids.includes(n)),
+      list: mine.map((t) => ({
+        ...t, ...t.tone, initial: t.who[0], where: N[t.node].name,
+        titleInk: t.open ? '#37352F' : '#73726E'
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

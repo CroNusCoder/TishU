@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Task detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FFFFFF; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 12px 12px 4px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Tasks.dc.html" style="min-height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Tasks</a>
+    <button aria-label="More options" style="width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: #73726E; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 13px; color: #73726E">KovaanOS › Labs › Coding Lab</div>
+      <h1 style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em">Draft 20 MCQs for Python basics</h1>
+    </div>
+
+    <div style="display: flex; flex-direction: column; font-size: 14px">
+      <div style="display: flex; align-items: center; min-height: 36px"><span style="width: 110px; flex: none; color: #73726E">Status</span><span style="font-size: 13px; font-weight: 600; color: #B54708; background: #FBF0E4; padding: 2px 8px; border-radius: 4px">In progress</span></div>
+      <div style="display: flex; align-items: center; min-height: 36px"><span style="width: 110px; flex: none; color: #73726E">Assignee</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 22px; height: 22px; border-radius: 11px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">A</span>Ananya</span></div>
+      <div style="display: flex; align-items: center; min-height: 36px"><span style="width: 110px; flex: none; color: #73726E">Due</span><span style="font-weight: 600; color: #B54708">Today, 9:00 PM</span></div>
+      <div style="display: flex; align-items: center; min-height: 36px"><span style="width: 110px; flex: none; color: #73726E">Prompt</span><a href="PromptFill.dc.html" style="text-decoration: none; font-weight: 500">MCQ generator · v3</a></div>
+      <div style="display: flex; align-items: center; min-height: 36px"><span style="width: 110px; flex: none; color: #73726E">Priority</span><span style="font-size: 13px; font-weight: 600; color: #B42318; background: #FBEDEC; padding: 2px 8px; border-radius: 4px">High</span></div>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Checklist</h2>
+        <span style="font-size: 13px; color: #73726E">{{doneCount}} of {{total}}</span>
+      </div>
+      <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{pct}}" aria-label="Checklist progress" style="height: 6px; border-radius: 3px; background: #F1F1EF; overflow: hidden"><div style="height: 6px; width: {{pctWidth}}; background: #1F7A45; border-radius: 3px"></div></div>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+          <label style="min-height: 40px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{it.ink}}; text-decoration: {{it.strike}}; cursor: pointer">
+            <input type="checkbox" checked="{{it.done}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: #1F7A45">{{it.label}}
+          </label>
+        </sc-for>
+      </div>
+      <button style="align-self: flex-start; min-height: 36px; padding: 0 4px; border: 0; background: none; color: #73726E; font: inherit; font-size: 14px; cursor: pointer">+ Add item</button>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600">Files</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #EBEBEA; border-radius: 8px">
+          <span style="flex: none; width: 34px; height: 34px; border-radius: 6px; background: #FBEDEC; color: #B42318; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">PDF</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">python-basics-mcq-draft.pdf</span><span style="font-size: 12px; color: #73726E">240 KB · Ananya · 2:38 PM</span></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #EBEBEA; border-radius: 8px">
+          <span style="flex: none; width: 34px; height: 34px; border-radius: 6px; background: #EBF2FC; color: #2B66C2; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">PNG</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">loop-flowchart.png</span><span style="font-size: 12px; color: #73726E">86 KB · You · 3:02 PM</span></span>
+        </div>
+        <button style="height: 40px; border: 1px dashed #D3D1CB; border-radius: 8px; background: none; color: #73726E; font: inherit; font-size: 14px; cursor: pointer">+ Attach a file</button>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600">Comments</h2>
+      <div style="display: flex; gap: 10px">
+        <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #EBF2FC; color: #2B66C2; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px"><b>Ananya</b> <span style="color: #73726E">2:40 PM</span></span><span style="font-size: 14px; line-height: 1.5">Uploaded the first 10, can you check the difficulty mix?</span></div>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #F1F1EF; color: #37352F; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">P</span>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px"><b>You</b> <span style="color: #73726E">3:05 PM</span></span><span style="font-size: 14px; line-height: 1.5"><span style="color: #2B66C2; font-weight: 600; background: #EBF2FC; padding: 0 3px; border-radius: 3px">@Ananya</span> looks good. Make Q7 and Q9 harder, they give the answer away.</span></div>
+      </div>
+    </section>
+  </main>
+
+  <div style="position: relative; padding: 10px 16px 18px; border-top: 1px solid #EBEBEA; background: #FFFFFF">
+    <div style="position: absolute; left: 16px; bottom: 74px; width: 220px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px; box-shadow: 0 1px 2px rgba(15, 15, 15, 0.08), 0 6px 16px rgba(15, 15, 15, 0.10); padding: 4px; display: flex; flex-direction: column">
+      <button style="min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px; background: #F1F1EF; color: #37352F; font: inherit; font-size: 14px; text-align: left; display: flex; align-items: center; gap: 8px; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 11px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">R</span>Rohit</button>
+      <button style="min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #37352F; font: inherit; font-size: 14px; text-align: left; display: flex; align-items: center; gap: 8px; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 11px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">S</span>Sai Kiran</button>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 6px 0 12px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Write a comment</span>
+      <input value="@R" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: #37352F">
+      <button aria-label="Attach file" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: none; color: #73726E; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"></path></svg></button>
+      <button aria-label="Send comment" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: #2B66C2; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+    </label>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { done: [true, true, false, false, false] }; }
+  renderVals() {
+    const labels = ['Loops: 5 questions', 'Lists: 5 questions', 'Functions: 5 questions', 'Mixed: 5 questions', 'Upload to Coding Lab question bank'];
+    const done = this.state.done;
+    const n = done.filter(Boolean).length;
+    const pct = Math.round((n / labels.length) * 100);
+    return {
+      doneCount: n, total: labels.length, pct, pctWidth: pct + '%',
+      items: labels.map((label, i) => ({
+        label, done: done[i],
+        ink: done[i] ? '#73726E' : '#37352F', strike: done[i] ? 'line-through' : 'none',
+        toggle: () => { const d = done.slice(); d[i] = !d[i]; this.setState({ done: d }); }
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

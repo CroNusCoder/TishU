@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Members &amp; codes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif">
+  <aside style="flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 24px 16px; background: #FFFFFF; border-right: 1px solid #EBEBEA; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+      <div style="display: flex; align-items: center; gap: 10px"><img src="logo-mark.png" alt="" style="width: 32px; height: 32px; border-radius: 7px"><span style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em">TishU</span></div>
+      <div style="font-size: 13px; color: #73726E">Kovaan team · Admin</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Due soon</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Project map</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Prompts</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Tasks</button>
+      <button aria-current="page" style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: #EBF2FC; color: #37352F; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Members</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer">Reminders</button>
+    </nav>
+    <div style="margin-top: auto; padding: 14px; border-radius: 8px; background: #FBFBFA; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 12px; font-weight: 600; color: #73726E">Team code</div>
+      <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 18px; font-weight: 700; letter-spacing: 0.06em">KOVAAN-4821</div>
+      <div style="font-size: 12px; line-height: 1.45; color: #73726E">Same for everyone. Useless without a member code.</div>
+    </div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-wrap: wrap; gap: 24px; align-content: flex-start">
+    <section style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Members</h1>
+          <div style="font-size: 14px; color: #73726E">{{summary}}</div>
+        </div>
+        <button onClick="{{restart}}" style="height: 42px; padding: 0 16px; border-radius: 10px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Add member</button>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; overflow-x: auto">
+        <table style="width: 100%; min-width: 720px; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="text-align: left; color: #73726E; font-size: 12px">
+              <th style="padding: 14px 16px; font-weight: 700">Name</th>
+              <th style="padding: 14px 8px; font-weight: 700">Role</th>
+              <th style="padding: 14px 8px; font-weight: 700">Projects</th>
+              <th style="padding: 14px 8px; font-weight: 700">Status</th>
+              <th style="padding: 14px 16px; font-weight: 700; text-align: right">Access</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{members}}" as="m" hint-placeholder-count="5">
+              <tr style="border-top: 1px solid #F1F1EF; background: {{m.rowBg}}">
+                <td style="padding: 14px 16px">
+                  <span style="display: flex; align-items: center; gap: 10px"><span style="flex: none; width: 34px; height: 34px; border-radius: 17px; background: #EBF2FC; color: #2B66C2; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{m.initial}}</span><span style="display: flex; flex-direction: column"><span style="font-weight: 600">{{m.name}}</span><span style="font-size: 12px; color: #73726E">{{m.sub}}</span></span></span>
+                </td>
+                <td style="padding: 14px 8px">{{m.role}}</td>
+                <td style="padding: 14px 8px; color: #55534E; max-width: 220px">{{m.projects}}</td>
+                <td style="padding: 14px 8px"><span style="font-size: 12px; font-weight: 600; color: {{m.stInk}}; background: {{m.stBg}}; padding: 3px 8px; border-radius: 4px; white-space: nowrap">{{m.status}}</span></td>
+                <td style="padding: 14px 16px; text-align: right; white-space: nowrap">
+                  <sc-if value="{{m.editable}}" hint-placeholder-val="{{ true }}">
+                    <button style="height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{m.regen}}</button>
+                    <button style="height: 34px; padding: 0 10px; margin-left: 6px; border-radius: 8px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #B42318; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Revoke</button>
+                  </sc-if>
+                </td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.5; color: #55534E"><b style="display: block; color: #37352F; margin-bottom: 2px">1. Add their details</b>Name, role and which projects they can see.</div>
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.5; color: #55534E"><b style="display: block; color: #37352F; margin-bottom: 2px">2. Send both codes</b>Team code + their own one-time member code.</div>
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.5; color: #55534E"><b style="display: block; color: #37352F; margin-bottom: 2px">3. They join once</b>Their phone stays signed in. The code stops working.</div>
+      </div>
+    </section>
+
+    <section aria-label="Add member" style="flex: 1 1 340px; max-width: 100%; box-sizing: border-box; align-self: flex-start; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+      <sc-if value="{{isForm}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 700">Add member</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Full name</span><input value="Meghana Reddy" style="height: 44px; padding: 0 12px; border: 1px solid #EBEBEA; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; color: #37352F"></label>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 600; color: #73726E">Role</span>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #FBFBFA; border-radius: 10px">
+              <sc-for list="{{roles}}" as="r" hint-placeholder-count="3">
+                <button aria-pressed="{{r.pressed}}" onClick="{{r.pick}}" style="height: 36px; border: 0; border-radius: 8px; background: {{r.bg}}; color: {{r.ink}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{r.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 600; color: #73726E">Can see these projects</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px">
+              <sc-for list="{{projects}}" as="p" hint-placeholder-count="7">
+                <button aria-pressed="{{p.pressed}}" onClick="{{p.toggle}}" style="height: 34px; padding: 0 12px; border-radius: 6px; border: {{p.border}}; background: {{p.bg}}; color: {{p.ink}}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{p.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Email (optional)</span><input placeholder="name@example.com" style="height: 44px; min-width: 0; padding: 0 12px; border: 1px solid #EBEBEA; border-radius: 10px; font: inherit; font-size: 15px; color: #37352F"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Internship ends</span><input value="31 Jan 2027" style="height: 44px; min-width: 0; padding: 0 12px; border: 1px solid #EBEBEA; border-radius: 10px; font: inherit; font-size: 15px; color: #37352F"></label>
+          </div>
+          <label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #55534E">Member code expires if unused in
+            <select style="height: 38px; padding: 0 8px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; color: #37352F"><option>24 hours</option><option selected>48 hours</option><option>7 days</option></select>
+          </label>
+          <button onClick="{{generate}}" style="height: 48px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Generate codes</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isCodes}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 700">Codes for Meghana</h2>
+            <div style="font-size: 13px; color: #73726E">{{roleLabel}} · {{projectList}}</div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <div style="border: 1px solid #EBEBEA; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-size: 12px; font-weight: 600; color: #73726E">Team code</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 17px; font-weight: 700; letter-spacing: 0.04em">KOVAAN-4821</span>
+            </div>
+            <div style="border: 2px solid #2B66C2; border-radius: 8px; padding: 11px; display: flex; flex-direction: column; gap: 4px; background: #F5F9FE">
+              <span style="font-size: 12px; font-weight: 600; color: #2B66C2">Member code · one-time</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 17px; font-weight: 700; letter-spacing: 0.04em">MGH7-29XK</span>
+            </div>
+          </div>
+          <div style="font-size: 13px; font-weight: 600; color: #B54708; background: #FBF0E4; border-radius: 8px; padding: 8px 10px">Expires Mon 2 Nov, 4:06 PM if not used</div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 600; color: #73726E">Message to send her</span>
+            <div style="background: #FBFBFA; border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.55; white-space: pre-line; color: #37352F">Hi Meghana, welcome to the Kovaan team!
+Open tishu.in/join and enter:
+Team code: KOVAAN-4821
+Your code: MGH7-29XK
+It works once and expires in 48 hours.</div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <button style="height: 46px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Copy message</button>
+            <button onClick="{{restart}}" style="height: 46px; border-radius: 8px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Add another</button>
+          </div>
+        </div>
+      </sc-if>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 'form', role: 'Intern', picked: ['AI & Data Science Lab'] }; }
+  renderVals() {
+    const { step, role, picked } = this.state;
+    const ALL = ['Coding Lab', 'Electronics Lab', 'Language Lab', 'AI & Data Science Lab', 'Commerce & Finance Lab', 'Contest portal', 'Website & content'];
+    const ON = ['#1F7A45', '#EDF3EC'], WAIT = ['#B54708', '#FBF0E4'];
+    const members = [
+      { name: 'You', sub: 'Owner', initial: 'P', role: 'Admin', projects: 'Everything', status: 'Active now', st: ON, editable: false },
+      { name: 'Ananya', sub: 'Ends 15 Jan 2027', initial: 'A', role: 'Intern', projects: 'Coding Lab, Language Lab', status: 'Joined · 2 devices', st: ON, editable: true },
+      { name: 'Rohit', sub: 'Ends 15 Jan 2027', initial: 'R', role: 'Intern', projects: 'Electronics Lab, Contest portal', status: 'Joined · 1 device', st: ON, editable: true },
+      { name: 'Sai Kiran', sub: 'Ends 28 Feb 2027', initial: 'S', role: 'Intern', projects: 'Coding Lab, Contest portal', status: 'Joined · 1 device', st: ON, editable: true }
+    ];
+    if (step === 'codes') members.push({ name: 'Meghana Reddy', sub: 'Ends 31 Jan 2027', initial: 'M', role, projects: picked.join(', ') || 'None yet', status: 'Code not used · 48 h left', st: WAIT, editable: true, isNew: true });
+    return {
+      isForm: step === 'form', isCodes: step === 'codes',
+      summary: step === 'codes' ? '5 members · 1 waiting to join' : '4 members · all joined',
+      members: members.map((m) => ({ ...m, stInk: m.st[0], stBg: m.st[1], rowBg: m.isNew ? '#FFFCF5' : '#FFFFFF', regen: m.isNew ? 'New code' : 'Regenerate' })),
+      roles: ['Intern', 'Member', 'Admin'].map((label) => ({
+        label, pressed: role === label ? 'true' : 'false',
+        bg: role === label ? '#FFFFFF' : 'transparent', ink: role === label ? '#37352F' : '#73726E',
+        pick: () => this.setState({ role: label })
+      })),
+      projects: ALL.map((label) => {
+        const on = picked.includes(label);
+        return {
+          label, pressed: on ? 'true' : 'false',
+          border: on ? '1px solid #2B66C2' : '1px solid #EBEBEA', bg: on ? '#EBF2FC' : '#FFFFFF', ink: on ? '#2B66C2' : '#55534E',
+          toggle: () => this.setState({ picked: on ? picked.filter((x) => x !== label) : picked.concat(label) })
+        };
+      }),
+      roleLabel: role,
+      projectList: picked.join(', ') || 'No projects yet',
+      generate: () => this.setState({ step: 'codes' }),
+      restart: () => this.setState({ step: 'form' })
+    };
+  }
+}
+</script>
+</body>
+</html>

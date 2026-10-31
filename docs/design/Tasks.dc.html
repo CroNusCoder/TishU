@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Tasks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 13px; font-weight: 600; color: #73726E">Kovaan team</div>
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Tasks</h1>
+      </div>
+      <div style="display: flex; gap: 8px">
+      <a href="Calendar.dc.html" aria-label="Calendar view" style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 6px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></a>
+      <button style="height: 40px; padding: 0 12px; border-radius: 6px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer">
+        Everyone
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      </div>
+    </div>
+    <div role="tablist" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+        <button role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="height: 40px; border: 0; border-radius: 6px; background: {{tb.bg}}; color: {{tb.ink}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{tb.label}}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 4px 20px 120px; display: flex; flex-direction: column; gap: 10px">
+    <sc-for list="{{list}}" as="t" hint-placeholder-count="3">
+      <div style="padding: 14px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column; gap: 10px">
+        <a href="TaskDetail.dc.html" style="font-size: 15px; font-weight: 600; line-height: 1.35; color: {{t.titleInk}}; text-decoration: {{t.strike}}">{{t.title}}</a>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: #73726E">
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 20px; height: 20px; border-radius: 10px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{t.initial}}</span>{{t.who}}</span>
+          <span style="display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: {{t.dueInk}}; background: {{t.dueBg}}; padding: 2px 6px; border-radius: 4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{t.due}}</span>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <sc-if value="{{t.hasPrompt}}" hint-placeholder-val="{{ true }}">
+            <a href="PromptDetail.dc.html" style="display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 500; color: #2B66C2; background: #EBF2FC; padding: 5px 8px; border-radius: 4px; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path></svg>{{t.prompt}}</a>
+          </sc-if>
+          <sc-if value="{{t.noPrompt}}" hint-placeholder-val="{{ false }}">
+            <span></span>
+          </sc-if>
+          <button style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{t.action}}</button>
+        </div>
+      </div>
+    </sc-for>
+  </main>
+
+  <a href="NewTask.dc.html" style="position: absolute; right: 20px; bottom: 92px; height: 52px; padding: 0 20px; border-radius: 8px; background: #2B66C2; color: #FFFFFF; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(15, 15, 15, 0.08), 0 6px 16px rgba(15, 15, 15, 0.10)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task
+  </a>
+
+  <nav aria-label="Main" style="display: flex; border-top: 1px solid #EBEBEA; background: #FFFFFF; padding: 6px 6px 14px">
+    <a href="Main.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a href="Prompts.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>Prompts</a>
+    <a href="Tasks.dc.html" aria-current="page" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #37352F; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Tasks</a>
+    <a href="QuickSend.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"></path><path d="m21 3-7 18-4-7-7-4z"></path></svg>Send</a>
+    <a href="Team.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"></path></svg>Team</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'todo' }; }
+  renderVals() {
+    const RED = { dueInk: '#B42318', dueBg: '#FBEDEC' };
+    const ORANGE = { dueInk: '#B54708', dueBg: '#FBF0E4' };
+    const PLAIN = { dueInk: '#73726E', dueBg: 'transparent' };
+    const DONE = { dueInk: '#1F7A45', dueBg: '#EDF3EC' };
+    const all = {
+      todo: [
+        { title: 'Fix contest portal timer bug', who: 'Rohit', initial: 'R', due: 'Overdue · Fri 6:00 PM', ...RED, prompt: '', action: 'Start' },
+        { title: 'Interview-practice prompts for Language Lab', who: 'Ananya', initial: 'A', due: 'Mon 2 Nov, 11:00 AM', ...PLAIN, prompt: 'Mock interview – HR round', action: 'Start' },
+        { title: 'Circuit question bank: 15 problems', who: 'Rohit', initial: 'R', due: 'Wed 4 Nov, 5:00 PM', ...PLAIN, prompt: '', action: 'Start' }
+      ],
+      doing: [
+        { title: 'Draft 20 MCQs for Python basics', who: 'Ananya', initial: 'A', due: 'Today, 9:00 PM', ...ORANGE, prompt: 'MCQ generator', action: 'Mark done' },
+        { title: 'Record Coding Lab demo video', who: 'Sai Kiran', initial: 'S', due: 'Today, 11:59 PM', ...ORANGE, prompt: '', action: 'Mark done' }
+      ],
+      done: [
+        { title: 'Review 30 student submissions', who: 'Rohit', initial: 'R', due: 'Done · Thu 29 Oct', ...DONE, prompt: 'Code reviewer for student submissions', action: 'Reopen' },
+        { title: 'Write Language Lab landing copy', who: 'Ananya', initial: 'A', due: 'Done · Wed 28 Oct', ...DONE, prompt: '', action: 'Reopen' },
+        { title: 'Set up contest staging data', who: 'Sai Kiran', initial: 'S', due: 'Done · Tue 27 Oct', ...DONE, prompt: '', action: 'Reopen' }
+      ]
+    };
+    const tab = this.state.tab;
+    const labels = { todo: 'To do · 3', doing: 'In progress · 2', done: 'Done · 3' };
+    return {
+      tabs: ['todo', 'doing', 'done'].map((k) => ({
+        label: labels[k],
+        selected: tab === k ? 'true' : 'false',
+        bg: tab === k ? '#EBF2FC' : 'transparent',
+        ink: tab === k ? '#37352F' : '#73726E',
+        pick: () => this.setState({ tab: k })
+      })),
+      list: all[tab].map((t) => ({
+        ...t,
+        hasPrompt: !!t.prompt,
+        noPrompt: !t.prompt,
+        titleInk: tab === 'done' ? '#73726E' : '#37352F',
+        strike: tab === 'done' ? 'line-through' : 'none'
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

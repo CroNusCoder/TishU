@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.turbo/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+CLAUDE.local.md
+tmp/
+coverage/
+playwright-report/
+test-results/
+.DS_Store

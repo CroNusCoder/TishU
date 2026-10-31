@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Task templates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 12px 20px 8px; display: flex; flex-direction: column; gap: 4px">
+    <a href="NewTask.dc.html" style="align-self: flex-start; min-height: 44px; margin-left: -8px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>New task</a>
+    <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Templates</h1>
+    <div style="font-size: 14px; color: #73726E">Create a whole set of tasks in one go</div>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px">
+      <sc-for list="{{templates}}" as="tp" hint-placeholder-count="3">
+        <button aria-pressed="{{tp.pressed}}" onClick="{{tp.pick}}" style="flex: none; width: 150px; min-height: 84px; padding: 12px; border-radius: 10px; border: {{tp.border}}; background: {{tp.bg}}; color: #37352F; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer">
+          <span style="font-size: 14px; font-weight: 600; line-height: 1.3">{{tp.name}}</span>
+          <span style="font-size: 12px; color: #73726E">{{tp.meta}}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">For</span><select style="height: 40px; min-width: 0; padding: 0 8px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 14px; color: #37352F"><option>Electronics Lab</option><option>Language Lab</option><option>AI &amp; Data Science Lab</option></select></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Starting</span><input value="Mon, 2 Nov" style="height: 40px; min-width: 0; padding: 0 10px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 14px; color: #37352F"></label>
+      </div>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: {{s.border}}">
+            <span style="flex: none; width: 52px; font-size: 12px; font-weight: 600; color: #73726E">{{s.when}}</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 1.35">{{s.title}}</span>
+            <span style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center" title="{{s.who}}">{{s.initial}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="font-size: 13px; color: #73726E">{{repeatNote}}</div>
+    </section>
+  </main>
+
+  <div style="padding: 12px 16px 20px; border-top: 1px solid #EBEBEA; background: #FFFFFF">
+    <a href="Tasks.dc.html" style="height: 50px; border-radius: 8px; background: #2B66C2; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">{{cta}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pick: 0 }; }
+  renderVals() {
+    const T = [
+      { name: 'New lab content pack', meta: '5 tasks · 1 week', repeat: 'Runs once.', steps: [
+        ['Day 1', 'Outline the lab’s topics', 'Rohit'], ['Day 3', 'Question bank: 15 problems', 'Rohit'],
+        ['Day 4', 'Explainer prompts for each topic', 'Ananya'], ['Day 6', 'Review everything', 'You'], ['Day 7', 'Publish to KovaanOS', 'Sai Kiran']
+      ] },
+      { name: 'Weekly intern report', meta: '1 task · every Friday', repeat: 'Repeats every Friday at 6 PM for every intern.', steps: [
+        ['Fri', 'Write this week’s summary + next week’s plan', 'Ananya'], ['Fri', 'Same for Rohit', 'Rohit'], ['Fri', 'Same for Sai Kiran', 'Sai Kiran']
+      ] },
+      { name: 'Contest prep', meta: '4 tasks · 5 days', repeat: 'Runs once.', steps: [
+        ['Day 1', 'Pick 10 questions + test cases', 'Ananya'], ['Day 2', 'Load questions on staging', 'Sai Kiran'],
+        ['Day 3', 'Load test with 300 dummy users', 'Rohit'], ['Day 5', 'Final check and go live', 'You']
+      ] }
+    ];
+    const cur = T[this.state.pick];
+    return {
+      templates: T.map((t, i) => ({
+        name: t.name, meta: t.meta, pressed: i === this.state.pick ? 'true' : 'false',
+        border: i === this.state.pick ? '1.5px solid #2B66C2' : '1px solid #EBEBEA',
+        bg: i === this.state.pick ? '#F5F9FE' : '#FFFFFF',
+        pick: () => this.setState({ pick: i })
+      })),
+      steps: cur.steps.map(([when, title, who], i) => ({ when, title, who, initial: who === 'You' ? 'P' : who[0], border: i === 0 ? '0' : '1px solid #F1F1EF' })),
+      repeatNote: cur.repeat + ' You can change any date or person after creating.',
+      cta: 'Create ' + cur.steps.length + ' tasks'
+    };
+  }
+}
+</script>
+</body>
+</html>

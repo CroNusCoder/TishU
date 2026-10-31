@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Task board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="min-height: 860px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif">
+  <aside style="flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 24px 16px; background: #FFFFFF; border-right: 1px solid #EBEBEA; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 2px; padding: 0 8px">
+      <div style="display: flex; align-items: center; gap: 10px"><img src="logo-mark.png" alt="" style="width: 32px; height: 32px; border-radius: 7px"><span style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em">TishU</span></div>
+      <div style="font-size: 13px; color: #73726E">Kovaan team</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Due soon<span style="margin-left: auto; font-size: 12px; font-weight: 700; color: #B42318; background: #FBEDEC; padding: 1px 7px; border-radius: 10px">1</span></button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>Prompts</button>
+      <button aria-current="page" style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: #EBF2FC; color: #37352F; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B66C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Tasks</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"></path><path d="m21 3-7 18-4-7-7-4z"></path></svg>Quick Send</button>
+      <button style="height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #55534E; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"></path></svg>Team</button>
+    </nav>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Tasks</h1>
+        <div style="font-size: 14px; color: #73726E">5 open · 1 overdue · 2 due today</div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <label style="display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; color: #73726E">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search tasks</span>
+          <input type="search" placeholder="Search tasks" style="width: 180px; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: #37352F">
+        </label>
+        <button style="height: 42px; padding: 0 14px; border-radius: 10px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Everyone</button>
+        <button style="height: 42px; padding: 0 16px; border-radius: 10px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New task</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start">
+      <sc-for list="{{columns}}" as="c" hint-placeholder-count="3">
+        <section style="background: #F1F1EF; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; padding: 4px 6px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px">{{c.label}}<span style="font-size: 12px; font-weight: 600; color: #73726E; background: #FFFFFF; padding: 1px 8px; border-radius: 10px">{{c.count}}</span></h2>
+          <sc-for list="{{c.tasks}}" as="t" hint-placeholder-count="2">
+            <article style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+              <div style="font-size: 14px; font-weight: 600; line-height: 1.4; color: {{t.titleInk}}">{{t.title}}</div>
+              <sc-if value="{{t.hasPrompt}}" hint-placeholder-val="{{ true }}">
+                <span style="align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 500; color: #2B66C2; background: #EBF2FC; padding: 4px 8px; border-radius: 4px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path></svg>{{t.prompt}}</span>
+              </sc-if>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px">
+                <span style="display: inline-flex; align-items: center; gap: 6px; color: #73726E"><span style="width: 22px; height: 22px; border-radius: 11px; background: #EBF2FC; color: #2B66C2; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{t.initial}}</span>{{t.who}}</span>
+                <span style="font-weight: 600; color: {{t.dueInk}}; background: {{t.dueBg}}; padding: 2px 6px; border-radius: 4px">{{t.due}}</span>
+              </div>
+            </article>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const RED = { dueInk: '#B42318', dueBg: '#FBEDEC' };
+    const ORANGE = { dueInk: '#B54708', dueBg: '#FBF0E4' };
+    const PLAIN = { dueInk: '#73726E', dueBg: '#FBFBFA' };
+    const DONE = { dueInk: '#1F7A45', dueBg: '#EDF3EC' };
+    const t = (title, who, due, tone, prompt, done) => ({
+      title, who, initial: who[0], due, ...tone, prompt,
+      hasPrompt: !!prompt, titleInk: done ? '#73726E' : '#37352F'
+    });
+    const columns = [
+      { label: 'To do', tasks: [
+        t('Fix contest portal timer bug', 'Rohit', 'Overdue · Fri 6 PM', RED, ''),
+        t('Interview-practice prompts for Language Lab', 'Ananya', 'Mon 2 Nov, 11 AM', PLAIN, 'Mock interview – HR round'),
+        t('Circuit question bank: 15 problems', 'Rohit', 'Wed 4 Nov, 5 PM', PLAIN, '')
+      ] },
+      { label: 'In progress', tasks: [
+        t('Draft 20 MCQs for Python basics', 'Ananya', 'Today, 9 PM', ORANGE, 'MCQ generator'),
+        t('Record Coding Lab demo video', 'Sai Kiran', 'Today, 11:59 PM', ORANGE, '')
+      ] },
+      { label: 'Done', tasks: [
+        t('Review 30 student submissions', 'Rohit', 'Thu 29 Oct', DONE, 'Code reviewer for student submissions', true),
+        t('Write Language Lab landing copy', 'Ananya', 'Wed 28 Oct', DONE, '', true),
+        t('Set up contest staging data', 'Sai Kiran', 'Tue 27 Oct', DONE, '', true)
+      ] }
+    ];
+    return { columns: columns.map((c) => ({ ...c, count: c.tasks.length })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Daily check-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 12px 20px 8px; display: flex; flex-direction: column; gap: 4px">
+    <a href="Main.dc.html" style="align-self: flex-start; min-height: 44px; margin-left: -8px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Home</a>
+    <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Daily check-in</h1>
+    <div style="font-size: 14px; color: #73726E">Saturday, 31 October · 2 of 3 interns posted</div>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 18px">
+    <sc-if value="{{isForm}}" hint-placeholder-val="{{ true }}">
+      <section style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Your update</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <button aria-pressed="true" style="height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #2B66C2; background: #EBF2FC; color: #2B66C2; font: inherit; font-size: 13px; font-weight: 600">Coding Lab</button>
+          <button aria-pressed="false" style="height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #55534E; font: inherit; font-size: 13px; font-weight: 600">Language Lab</button>
+          <button aria-pressed="false" style="height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #55534E; font: inherit; font-size: 13px; font-weight: 600">Contest portal</button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">What did you get done?</span><textarea style="min-height: 64px; padding: 10px 12px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 15px; color: #37352F; resize: none">Reviewed Ananya’s first 10 MCQs and the contest timer fix plan.</textarea></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Anything blocking you?</span><input placeholder="Nothing" style="height: 42px; padding: 0 12px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 15px; color: #37352F"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #73726E">Plan for tomorrow</span><input value="Assign Electronics Lab content pack" style="height: 42px; padding: 0 12px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 15px; color: #37352F"></label>
+        <button onClick="{{post}}" style="height: 46px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Post check-in</button>
+      </section>
+    </sc-if>
+    <sc-if value="{{isPosted}}" hint-placeholder-val="{{ false }}">
+      <section style="background: #EDF3EC; border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #1F7A45; font-weight: 600">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>Posted at 4:30 PM · shows on Coding Lab in the map
+      </section>
+    </sc-if>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0 4px; font-size: 13px; font-weight: 600; color: #73726E">Team today</h2>
+      <sc-for list="{{feed}}" as="c" hint-placeholder-count="2">
+        <article style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="flex: none; width: 30px; height: 30px; border-radius: 15px; background: #EBF2FC; color: #2B66C2; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.initial}}</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">{{c.who}}</span><span style="font-size: 12px; color: #73726E">{{c.where}} · {{c.time}}</span></div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+            <div><span style="color: #73726E">Done:</span> {{c.done}}</div>
+            <sc-if value="{{c.blocked}}" hint-placeholder-val="{{ false }}">
+              <div style="background: #FBEDEC; color: #B42318; border-radius: 6px; padding: 6px 8px"><b>Blocked:</b> {{c.blocker}}</div>
+            </sc-if>
+            <div><span style="color: #73726E">Tomorrow:</span> {{c.next}}</div>
+          </div>
+          <button style="align-self: flex-start; min-height: 32px; padding: 0 2px; border: 0; background: none; color: #73726E; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Reply</button>
+        </article>
+      </sc-for>
+      <div style="border: 1px dashed #D3D1CB; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #73726E">
+        <span style="flex: none; width: 30px; height: 30px; border-radius: 15px; background: #F1F1EF; color: #55534E; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">S</span>
+        <span style="flex: 1">Sai Kiran hasn’t posted yet. Reminder goes out at 7 PM.</span>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { posted: false }; }
+  renderVals() {
+    return {
+      isForm: !this.state.posted, isPosted: this.state.posted,
+      post: () => this.setState({ posted: true }),
+      feed: [
+        { who: 'Ananya', initial: 'A', where: 'Coding Lab', time: '2:35 PM', done: 'Wrote 10 of 20 MCQs (loops and lists).', blocked: true, blocker: 'Need the upload format for the Coding Lab question bank.', next: 'Finish functions and the mixed set.' },
+        { who: 'Rohit', initial: 'R', where: 'Contest portal', time: '1:10 PM', done: 'Found the timer bug: the page trusted the phone’s clock instead of the server’s.', blocked: false, blocker: '', next: 'Ship the fix and test with 50 dummy users on staging.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Join your team</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="background: #000000; display: flex; justify-content: center; padding: 26px 0 20px">
+    <img src="logo-lockup.png" alt="TishU" style="height: 150px; width: auto">
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 16px 24px 28px; display: flex; flex-direction: column; gap: 20px">
+    <sc-if value="{{isCodes}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 22px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Join your team</h1>
+          <div style="font-size: 15px; line-height: 1.5; color: #73726E">Enter the two codes your admin sent you. You only do this once on this phone.</div>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 14px; font-weight: 600">Team code</span>
+          <input value="KOVAAN-4821" autocapitalize="characters" style="height: 58px; padding: 0 16px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #37352F">
+          <span style="font-size: 13px; color: #1F7A45; font-weight: 600">✓ Kovaan team</span>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 14px; font-weight: 600">Your member code</span>
+          <input value="MGH7-29XK" autocapitalize="characters" style="height: 58px; padding: 0 16px; border: 2px solid #2B66C2; border-radius: 8px; background: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #37352F">
+          <span style="font-size: 13px; color: #73726E">Works once · it’s yours only</span>
+        </label>
+        <button onClick="{{join}}" style="height: 54px; border-radius: 10px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Join team</button>
+        <div style="font-size: 13px; line-height: 1.5; color: #73726E; text-align: center">Code expired or not working? Ask your admin for a new one.</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isWelcome}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <div style="width: 64px; height: 64px; border-radius: 32px; background: #EDF3EC; color: #1F7A45; display: flex; align-items: center; justify-content: center">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">You’re in, Meghana</h1>
+          <div style="font-size: 15px; line-height: 1.5; color: #73726E">Kovaan team · Intern until 31 Jan 2027</div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 13px; font-weight: 600; color: #73726E">You can see</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <span style="font-size: 13px; font-weight: 600; color: #2B66C2; background: #EBF2FC; padding: 5px 10px; border-radius: 10px">AI &amp; Data Science Lab</span>
+            <span style="font-size: 13px; font-weight: 600; color: #55534E; background: #FBFBFA; padding: 5px 10px; border-radius: 10px">Team prompts</span>
+          </div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px">
+          <span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #EBF2FC; color: #2B66C2; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 600">Turn on notifications</span>
+            <span style="font-size: 13px; color: #73726E">Know when you’re assigned and before deadlines</span>
+          </div>
+          <button style="flex: none; height: 38px; padding: 0 12px; border-radius: 10px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Allow</button>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; font-size: 13px; color: #73726E">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          This phone stays signed in. Your code no longer works.
+        </div>
+        <a href="Main.dc.html" style="height: 54px; border-radius: 10px; background: #2B66C2; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">See my tasks</a>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 'codes' }; }
+  renderVals() {
+    return {
+      isCodes: this.state.step === 'codes',
+      isWelcome: this.state.step === 'welcome',
+      join: () => this.setState({ step: 'welcome' }),
+      back: () => this.setState({ step: 'codes' })
+    };
+  }
+}
+</script>
+</body>
+</html>

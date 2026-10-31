@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – MCQ generator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 16px 12px 8px; display: flex; align-items: center; justify-content: space-between">
+    <a href="Prompts.dc.html" style="min-height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Prompts</a>
+    <button style="min-height: 44px; padding: 0 14px; border: 0; background: none; color: #37352F; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Edit</button>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">MCQ generator</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #73726E">
+        <span style="font-size: 12px; font-weight: 600; color: #2B66C2; background: #EBF2FC; padding: 3px 8px; border-radius: 4px">Content</span>
+        <span>v3 · edited by You, 2 days ago</span>
+        <span>· used in 2 tasks</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: #37352F">You are a question setter for first-year engineering students.
+
+Create <span style="background: #FBF0E4; color: #B54708; border-radius: 4px; padding: 0 3px">{count}</span> multiple-choice questions on <span style="background: #FBF0E4; color: #B54708; border-radius: 4px; padding: 0 3px">{topic}</span>.
+- Mix: 40% easy, 40% medium, 20% hard
+- 4 options each, exactly one correct
+- After each question, give the answer and a one-line explanation
+- Test understanding, not memory
+
+Output as a numbered list.</div>
+
+    <div style="font-size: 13px; color: #73726E; display: flex; gap: 6px; align-items: center">
+      <span style="width: 10px; height: 10px; border-radius: 3px; background: #FBF0E4; border: 1px solid #B54708"></span>Fill in the highlighted parts before using
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <a href="PromptFill.dc.html" style="height: 50px; border-radius: 8px; background: #2B66C2; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="m13.5 6.5 4 4"></path></svg>Fill in &amp; copy
+      </a>
+      <a href="NewTask.dc.html" style="height: 50px; border-radius: 8px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Assign as task
+      </a>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Version history</h2>
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column">
+        <sc-for list="{{versions}}" as="v" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{v.border}}">
+            <span style="flex: none; width: 34px; height: 26px; border-radius: 4px; background: {{v.badgeBg}}; color: {{v.badgeInk}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{v.n}}</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <div style="font-size: 14px; font-weight: 600">{{v.note}}</div>
+              <div style="font-size: 12px; color: #73726E">{{v.who}}</div>
+            </div>
+            <button style="flex: none; min-height: 36px; padding: 0 10px; border: 0; background: none; color: #2B66C2; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{v.action}}</button>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { copied: false }; }
+  renderVals() {
+    const copied = this.state.copied;
+    return {
+      copyLabel: copied ? 'Copied' : 'Copy prompt',
+      copyBg: copied ? '#1F7A45' : '#2B66C2',
+      copy: () => {
+        this.setState({ copied: true });
+        setTimeout(() => this.setState({ copied: false }), 1500);
+      },
+      versions: [
+        { n: 'v3', note: 'Added difficulty mix', who: 'You · 29 Oct, 4:10 PM', action: 'Current', border: '0', badgeBg: '#2B66C2', badgeInk: '#FFFFFF' },
+        { n: 'v2', note: 'Asked for answer explanations', who: 'Ananya · 27 Oct, 11:32 AM', action: 'Restore', border: '1px solid #F1F1EF', badgeBg: '#EBF2FC', badgeInk: '#2B66C2' },
+        { n: 'v1', note: 'Created', who: 'You · 24 Oct, 9:05 PM', action: 'Restore', border: '1px solid #F1F1EF', badgeBg: '#EBF2FC', badgeInk: '#2B66C2' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

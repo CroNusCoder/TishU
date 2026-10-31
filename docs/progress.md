@@ -1,0 +1,46 @@
+# TishU build progress
+
+`[ ]` not started · `[~]` built, waiting for the owner's checks · `[x]` done and committed
+
+## Week 1 — Foundation
+- [ ] 01 Scaffold the monorepo
+- [ ] 02 Database, schema and seed data
+- [ ] 03 Design tokens and the app shell
+- [ ] 04 Move Quick Send in
+- [ ] 05 Automatic deploys to staging and production
+
+## Week 2 — Sign-in and team
+- [ ] 06 Members and member codes
+- [ ] 07 Join, sessions and the first admin
+- [ ] 08 Devices, revoke, roles and project access
+- [ ] 09 The project tree
+- [ ] A  Gate A · Before interns get codes
+
+## Week 3 — Tasks and prompts
+- [ ] 10 Tasks API
+- [ ] 11 Task screens
+- [ ] 12 Prompts
+- [ ] 13 Cheap live updates
+- [ ] B  Gate B · The team uses it every day
+
+## Week 4 — Notifications
+- [ ] 14 Inbox
+- [ ] 15 Make it installable
+- [ ] 16 Web push
+- [ ] 17 Scheduled reminders
+
+## Week 5 — Map and team rhythm
+- [ ] 18 Project map
+- [ ] 19 Daily check-ins
+- [ ] 20 Calendar
+- [ ] 21 Templates
+
+## Week 6 — Files, search, polish and launch
+- [ ] 22 Attachments
+- [ ] 23 Search
+- [ ] 24 Polish and accessibility
+- [ ] 25 Load test, backups and runbook
+- [ ] C  Gate C · Launch
+
+## Notes
+<!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. -->

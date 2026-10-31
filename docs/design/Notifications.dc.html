@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Notifications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 12px 20px 10px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <a href="Main.dc.html" style="min-height: 44px; margin-left: -8px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Home</a>
+      <button onClick="{{readAll}}" style="min-height: 44px; padding: 0 4px; border: 0; background: none; color: #2B66C2; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Mark all read</button>
+    </div>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Notifications</h1>
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #1F7A45; font-weight: 600">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #1F7A45"></span>Push is on for this phone
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 4px">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="3">
+        <button aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="height: 36px; padding: 0 14px; border-radius: 6px; border: {{f.border}}; background: {{f.bg}}; color: {{f.ink}}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{f.label}}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0 4px; font-size: 13px; font-weight: 600; color: #73726E">{{g.label}}</h2>
+        <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+          <sc-for list="{{g.items}}" as="n" hint-placeholder-count="3">
+            <a href="Tasks.dc.html" style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-top: {{n.border}}; background: {{n.bg}}; color: #37352F; text-decoration: none">
+              <span style="flex: none; width: 36px; height: 36px; border-radius: 10px; background: {{n.iconBg}}; color: {{n.iconInk}}; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">{{n.glyph}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                <span style="font-size: 14px; line-height: 1.4"><b>{{n.head}}</b> {{n.body}}</span>
+                <span style="font-size: 12px; color: #73726E">{{n.time}}</span>
+              </span>
+              <sc-if value="{{n.unread}}" hint-placeholder-val="{{ true }}">
+                <span aria-label="Unread" style="flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 5px; background: #2B66C2"></span>
+              </sc-if>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { read: false, filter: 'All' }; }
+  renderVals() {
+    const K = {
+      due: ['!', '#B42318', '#FBEDEC'],
+      soon: ['◷', '#B54708', '#FBF0E4'],
+      update: ['✓', '#1F7A45', '#EDF3EC'],
+      comment: ['”', '#2B66C2', '#EBF2FC'],
+      people: ['+', '#2B66C2', '#EBF2FC'],
+      summary: ['☰', '#73726E', '#F1F1EF']
+    };
+    const raw = [
+      { g: 'Today', k: 'people', type: 'Updates', head: 'Meghana Reddy', body: 'was added · waiting to join with her code', time: '4:06 PM', unread: true },
+      { g: 'Today', k: 'comment', type: 'Updates', head: 'Ananya', body: 'on “Draft 20 MCQs”: Uploaded the first 10, can you check the difficulty mix?', time: '2:40 PM', unread: true },
+      { g: 'Today', k: 'soon', type: 'Deadlines', head: 'Due today:', body: 'Draft 20 MCQs (Ananya, 9 PM) and Coding Lab demo video (Sai Kiran, 11:59 PM)', time: '9:00 AM · daily summary', unread: true },
+      { g: 'Yesterday', k: 'due', type: 'Deadlines', head: 'Missed deadline:', body: 'Fix contest portal timer bug · Rohit', time: 'Fri 6:00 PM', unread: false },
+      { g: 'Yesterday', k: 'update', type: 'Updates', head: 'Sai Kiran', body: 'started “Record Coding Lab demo video”', time: 'Fri 11:32 AM', unread: false },
+      { g: 'Earlier', k: 'update', type: 'Updates', head: 'Rohit', body: 'finished “Review 30 student submissions”', time: 'Thu 29 Oct', unread: false }
+    ];
+    const f = this.state.filter;
+    const shown = raw.filter((n) => f === 'All' || n.type === f);
+    const order = ['Today', 'Yesterday', 'Earlier'];
+    const unreadCount = this.state.read ? 0 : raw.filter((n) => n.unread).length;
+    return {
+      readAll: () => this.setState({ read: true }),
+      filters: ['All', 'Deadlines', 'Updates'].map((label) => {
+        const on = f === label;
+        const text = label === 'All' && unreadCount ? 'All · ' + unreadCount + ' new' : label;
+        return {
+          label: text, pressed: on ? 'true' : 'false',
+          border: on ? '1px solid #37352F' : '1px solid #EBEBEA', bg: on ? '#37352F' : '#FFFFFF', ink: on ? '#FFFFFF' : '#37352F',
+          pick: () => this.setState({ filter: label })
+        };
+      }),
+      groups: order.map((label) => ({
+        label,
+        items: shown.filter((n) => n.g === label).map((n, i) => {
+          const unread = n.unread && !this.state.read;
+          return {
+            ...n, unread,
+            glyph: K[n.k][0], iconInk: K[n.k][1], iconBg: K[n.k][2],
+            bg: unread ? '#F5F9FE' : '#FFFFFF',
+            border: i === 0 ? '0' : '1px solid #F1F1EF'
+          };
+        })
+      })).filter((g) => g.items.length)
+    };
+  }
+}
+</script>
+</body>
+</html>

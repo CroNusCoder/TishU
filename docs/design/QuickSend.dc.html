@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Quick Send</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <div style="font-size: 13px; font-weight: 600; color: #73726E">Private · no login · auto-deletes</div>
+      <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Quick Send</h1>
+    </div>
+    <div role="tablist" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px">
+      <button role="tab" aria-selected="{{sendSel}}" onClick="{{toSend}}" style="height: 40px; border: 0; border-radius: 6px; background: {{sendBg}}; color: {{sendInk}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Send</button>
+      <button role="tab" aria-selected="{{getSel}}" onClick="{{toGet}}" style="height: 40px; border: 0; border-radius: 6px; background: {{getBg}}; color: {{getInk}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Receive</button>
+    </div>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+    <sc-if value="{{isSend}}" hint-placeholder-val="{{ true }}">
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+        <label style="display: flex; flex-direction: column; gap: 6px">
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Text to send</span>
+          <textarea placeholder="Paste text here…" style="min-height: 190px; padding: 12px; border: 1px solid #EBEBEA; border-radius: 10px; background: #FBFBFA; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; line-height: 1.5; color: #37352F; resize: none">https://drive.google.com/file/d/…/view
+OTP: 482913</textarea>
+        </label>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 14px; color: #73726E">
+          <label style="display: flex; align-items: center; gap: 6px">Expires
+            <select style="height: 36px; padding: 0 8px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; font: inherit; font-size: 14px; color: #37352F">
+              <option>in 5 min</option>
+              <option selected>in 1 hour</option>
+              <option>in 24 hours</option>
+            </select>
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #2B66C2">Delete once opened</label>
+        </div>
+        <button onClick="{{getCode}}" style="height: 52px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Get code</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isCode}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 22px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 46px; font-weight: 700; letter-spacing: 0.16em">JJW8XX</div>
+        <div style="font-size: 14px; color: #73726E">Type this code on the other device</div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; color: #37352F">tishu.in/#JJW8XX</div>
+        <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #B54708; background: #FBF0E4; padding: 4px 10px; border-radius: 10px; margin-top: 4px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Expires in 59:12
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 10px">
+          <button style="height: 48px; border-radius: 8px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #37352F; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Delete now</button>
+          <button onClick="{{toSend}}" style="height: 48px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Send another</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isGet}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 600; color: #73726E">Code from the other device</span>
+          <input placeholder="CODE" maxlength="6" style="height: 64px; border: 1px solid #EBEBEA; border-radius: 8px; background: #FBFBFA; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 32px; font-weight: 700; letter-spacing: 0.2em; color: #37352F; text-transform: uppercase">
+        </label>
+        <button style="height: 52px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Open</button>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; background: #EBF2FC; font-size: 13px; line-height: 1.5; color: #37352F">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B66C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+      <span>Quick Send stays separate from your team. Text is encrypted on this phone and never shows up in Prompts or Tasks.</span>
+    </div>
+  </main>
+
+  <nav aria-label="Main" style="display: flex; border-top: 1px solid #EBEBEA; background: #FFFFFF; padding: 6px 6px 14px">
+    <a href="Main.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a href="Prompts.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>Prompts</a>
+    <a href="Tasks.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Tasks</a>
+    <a href="QuickSend.dc.html" aria-current="page" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #37352F; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"></path><path d="m21 3-7 18-4-7-7-4z"></path></svg>Send</a>
+    <a href="Team.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"></path></svg>Team</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'send' }; }
+  renderVals() {
+    const m = this.state.mode;
+    const sendTab = m !== 'get';
+    return {
+      isSend: m === 'send', isCode: m === 'code', isGet: m === 'get',
+      sendSel: sendTab ? 'true' : 'false', getSel: sendTab ? 'false' : 'true',
+      sendBg: sendTab ? '#EBF2FC' : 'transparent', sendInk: sendTab ? '#37352F' : '#73726E',
+      getBg: sendTab ? 'transparent' : '#EBF2FC', getInk: sendTab ? '#73726E' : '#37352F',
+      toSend: () => this.setState({ mode: 'send' }),
+      toGet: () => this.setState({ mode: 'get' }),
+      getCode: () => this.setState({ mode: 'code' })
+    };
+  }
+}
+</script>
+</body>
+</html>

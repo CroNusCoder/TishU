@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TishU – Team &amp; reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B66C2}a:hover{color:#1F539E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FBFBFA; color: #37352F; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+  <header style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="font-size: 13px; font-weight: 600; color: #73726E">Kovaan team · 4 members</div>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Team</h1>
+  </header>
+
+  <main style="flex: 1; overflow-y: auto; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 22px">
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Members</h2>
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column">
+        <sc-for list="{{members}}" as="m" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{m.border}}">
+            <span style="flex: none; width: 40px; height: 40px; border-radius: 20px; background: #EBF2FC; color: #2B66C2; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{m.initial}}</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <div style="font-size: 15px; font-weight: 600">{{m.name}}</div>
+              <div style="font-size: 12px; color: #73726E">{{m.role}} · {{m.tg}}</div>
+            </div>
+            <sc-if value="{{m.canRevoke}}" hint-placeholder-val="{{ true }}">
+              <button style="flex: none; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid #EBEBEA; background: #FFFFFF; color: #B42318; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Revoke</button>
+            </sc-if>
+            <sc-if value="{{m.isOwner}}" hint-placeholder-val="{{ false }}">
+              <span style="flex: none; font-size: 12px; font-weight: 600; color: #2B66C2; background: #EBF2FC; padding: 3px 8px; border-radius: 4px">Owner</span>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Add someone</h2>
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 50px; padding: 0 12px; border-radius: 10px; background: #FBFBFA">
+          <span style="font-size: 13px; font-weight: 600; color: #73726E">Team code</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 17px; font-weight: 700; letter-spacing: 0.06em">KOVAAN-4821</span>
+        </div>
+        <button style="height: 46px; border-radius: 8px; border: 0; background: #2B66C2; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">+ Add member &amp; get their code</button>
+        <div style="font-size: 13px; line-height: 1.5; color: #73726E">Fill in their name and projects. They join with the team code plus their own one-time member code.</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Interns can</h2>
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column">
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px">View and copy prompts<input type="checkbox" checked disabled style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Add and edit prompts<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Mark their tasks done<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Create tasks for others<input type="checkbox" style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Notifications</h2>
+      <div style="background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 10px; display: flex; flex-direction: column">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+          <span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #EDF3EC; color: #1F7A45; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <div style="font-size: 15px; font-weight: 600">Push is on for this phone</div>
+            <div style="font-size: 12px; color: #73726E">3 of 4 members have it on · Sai Kiran has it off</div>
+          </div>
+        </div>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Daily summary at 9:00 AM<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Tell me when a task is done<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+        <label style="min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; border-top: 1px solid #F1F1EF">Tell me when one goes overdue<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B66C2"></label>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #73726E">Appearance</h2>
+      <div role="radiogroup" aria-label="Theme" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #FFFFFF; border: 1px solid #EBEBEA; border-radius: 8px">
+        <button role="radio" aria-checked="true" style="height: 40px; border: 0; border-radius: 6px; background: #F1F1EF; color: #37352F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">System</button>
+        <button role="radio" aria-checked="false" style="height: 40px; border: 0; border-radius: 6px; background: transparent; color: #73726E; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Light</button>
+        <button role="radio" aria-checked="false" style="height: 40px; border: 0; border-radius: 6px; background: transparent; color: #73726E; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Dark</button>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Main" style="display: flex; border-top: 1px solid #EBEBEA; background: #FFFFFF; padding: 6px 6px 14px">
+    <a href="Main.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a href="Prompts.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>Prompts</a>
+    <a href="Tasks.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Tasks</a>
+    <a href="QuickSend.dc.html" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #73726E; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"></path><path d="m21 3-7 18-4-7-7-4z"></path></svg>Send</a>
+    <a href="Team.dc.html" aria-current="page" style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #37352F; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"></path></svg>Team</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const row = (name, initial, role, tg, owner, first) => ({
+      name, initial, role, tg,
+      isOwner: owner, canRevoke: !owner,
+      border: first ? '0' : '1px solid #F1F1EF'
+    });
+    return {
+      members: [
+        row('You', 'P', 'Founder', 'Notifications on', true, true),
+        row('Ananya', 'A', 'Intern', 'Notifications on', false, false),
+        row('Rohit', 'R', 'Intern', 'Notifications on', false, false),
+        row('Sai Kiran', 'S', 'Intern', 'Notifications off', false, false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
