@@ -59,3 +59,4 @@
 - 11: New task gains a Project field the design lacks; 44px controls override the designs' 34–40px; Edit task added under More options.
 - 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.
 - 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.
+- B: skipped on the AFK run, left `[ ]`: it needs 2–3 days of real use and the owner's feedback list.

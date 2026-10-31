@@ -25,6 +25,9 @@ import {
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
+const MAX_PROMPTS = 200;
+const MAX_VERSIONS = 100;
+
 const requirePromptEditor = createMiddleware<AppEnv>(async (c, next) => {
   if (!canEditPrompts(c.var.auth)) throw apiError(403, "forbidden");
   await next();
@@ -82,21 +85,26 @@ async function findPrompt(db: Db, teamId: string, rawId: string) {
   return prompt;
 }
 
-async function loadCurrentBody(db: Db, promptId: string, version: number) {
+async function loadBody(db: Db, teamId: string, promptId: string, version: number) {
   const [row] = await db
     .select({ body: promptVersions.body })
     .from(promptVersions)
-    .where(and(eq(promptVersions.promptId, promptId), eq(promptVersions.version, version)));
+    .where(
+      and(
+        eq(promptVersions.promptId, promptId),
+        eq(promptVersions.version, version),
+        eq(promptVersions.teamId, teamId),
+      ),
+    );
   return row?.body;
 }
 
 export const prompts = new Hono<AppEnv>();
 
 prompts.get("/", async (c) => {
-  const rows = await selectPrompts(getDb(c.env), c.var.auth.team.id).orderBy(
-    asc(promptsTable.title),
-    asc(promptsTable.id),
-  );
+  const rows = await selectPrompts(getDb(c.env), c.var.auth.team.id)
+    .orderBy(asc(promptsTable.title), asc(promptsTable.id))
+    .limit(MAX_PROMPTS);
   return c.json<ListPromptsResponse>({ prompts: rows });
 });
 
@@ -150,11 +158,18 @@ prompts.get("/:id", async (c) => {
       .from(promptVersions)
       .innerJoin(members, eq(members.id, promptVersions.authorId))
       .where(and(eq(promptVersions.promptId, found.id), eq(promptVersions.teamId, team.id)))
-      .orderBy(desc(promptVersions.version)),
+      .orderBy(desc(promptVersions.version))
+      .limit(MAX_VERSIONS),
     db
       .select({ values: promptAnswers.values })
       .from(promptAnswers)
-      .where(and(eq(promptAnswers.memberId, member.id), eq(promptAnswers.promptId, found.id))),
+      .where(
+        and(
+          eq(promptAnswers.memberId, member.id),
+          eq(promptAnswers.promptId, found.id),
+          eq(promptAnswers.teamId, team.id),
+        ),
+      ),
     db
       .select({ count: sql<number>`COUNT(*)` })
       .from(tasks)
@@ -189,7 +204,7 @@ prompts.patch("/:id", requirePromptEditor, async (c) => {
   // Each edit of the text makes a version. Saving the same text, or only a new title or tag, doesn't.
   const textChanged =
     body.body !== undefined &&
-    body.body !== (await loadCurrentBody(db, prompt.id, prompt.currentVersion));
+    body.body !== (await loadBody(db, team.id, prompt.id, prompt.currentVersion));
   const version = textChanged ? prompt.currentVersion + 1 : prompt.currentVersion;
 
   const updatePrompt = db
@@ -234,7 +249,7 @@ prompts.post("/:id/restore", requirePromptEditor, async (c) => {
   const prompt = await findPrompt(db, team.id, c.req.param("id"));
   if (body.version === prompt.currentVersion) throw apiError(400, "bad_request");
 
-  const oldBody = await loadCurrentBody(db, prompt.id, body.version);
+  const oldBody = await loadBody(db, team.id, prompt.id, body.version);
   if (oldBody === undefined) throw apiError(404, "not_found");
 
   const version = prompt.currentVersion + 1;

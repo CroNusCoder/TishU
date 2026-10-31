@@ -173,4 +173,50 @@ test.describe("the built app on the Worker", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
     expect(violations).toEqual([]);
   });
+
+  test("the task and prompt screens work under the CSP", async ({ browser }) => {
+    const admin = await browser.newContext({
+      baseURL: "http://localhost:8787",
+      storageState: "tmp/e2e-admin.json",
+    });
+    const headers = { origin: "http://localhost:8787" };
+    const options = (await (await admin.request.get("/api/members/options")).json()) as {
+      projects: { id: string; name: string }[];
+    };
+    const created = await admin.request.post("/api/tasks", {
+      headers,
+      data: {
+        projectId: options.projects[0]?.id,
+        title: `Under the CSP ${Date.now()}`,
+        checklist: ["One", "Two"],
+      },
+    });
+    const { id } = (await created.json()) as { id: string };
+    const state = await admin.storageState();
+    await admin.close();
+
+    const context = await browser.newContext({
+      baseURL: "http://localhost:8787",
+      storageState: state,
+    });
+    const signedIn = await context.newPage();
+    const violations: string[] = [];
+    signedIn.on("console", (message) => {
+      if (/content security policy/i.test(message.text())) violations.push(message.text());
+    });
+
+    // The progress bar's width is the one inline style here, and it must still apply.
+    await signedIn.goto(`/tasks/${id}`);
+    await signedIn.getByRole("checkbox", { name: "One" }).click();
+    await expect(signedIn.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    const bar = signedIn.getByRole("progressbar").locator("div");
+    await expect.poll(async () => (await bar.boundingBox())?.width ?? 0).toBeGreaterThan(0);
+
+    for (const path of ["/", "/tasks", "/tasks/new", "/prompts"]) {
+      await signedIn.goto(path);
+      await signedIn.getByRole("heading", { level: 1 }).waitFor();
+    }
+    expect(violations).toEqual([]);
+    await context.close();
+  });
 });

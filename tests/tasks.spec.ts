@@ -174,6 +174,9 @@ test("a creator can edit and archive a task, and it leaves every list", async ({
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
 
+  expect(
+    (await page.getByLabel("Status", { exact: true }).boundingBox())?.height,
+  ).toBeGreaterThanOrEqual(44);
   await page.getByLabel("Status", { exact: true }).selectOption({ label: "In progress" });
   await expect(page.getByLabel("Status", { exact: true })).toHaveValue("doing");
   await page.reload();

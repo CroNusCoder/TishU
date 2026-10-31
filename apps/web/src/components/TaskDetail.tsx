@@ -18,6 +18,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowIcon, BackIcon, CloseIcon, MoreIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
@@ -237,10 +238,13 @@ function CommentBox({ task }: { task: Task }) {
     const inserted = `@${name} `;
     const next = text.slice(0, active.start) + inserted + text.slice(caret);
     const position = active.start + inserted.length;
-    setText(next);
-    setCaret(position);
+    // Render now, so the caret is in place before the next key press. A later frame would move it mid-word.
+    flushSync(() => {
+      setText(next);
+      setCaret(position);
+    });
     input.current?.focus();
-    requestAnimationFrame(() => input.current?.setSelectionRange(position, position));
+    input.current?.setSelectionRange(position, position);
   };
 
   return (
@@ -383,7 +387,7 @@ function Properties({ task, now }: { task: Task; now: number }) {
                 status: TASK_STATUSES.find((s) => s === e.target.value) ?? task.status,
               })
             }
-            className={cn(pill, "min-h-9 cursor-pointer", STATUS_TONE[task.status])}
+            className={cn(pill, "min-h-11 cursor-pointer", STATUS_TONE[task.status])}
           >
             {TASK_STATUSES.map((status) => (
               <option key={status} value={status}>

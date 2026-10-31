@@ -10,7 +10,7 @@ import {
   updateChecklistItemRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
@@ -30,6 +30,8 @@ import { apiError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
+
+const MAX_COMMENTS = 500;
 
 /** The task, only if this member may see it. "Doesn't exist" and "not yours" are the same 404, so ids can't be probed. */
 async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
@@ -178,7 +180,8 @@ tasks.get("/:id", async (c) => {
       .from(comments)
       .innerJoin(members, eq(members.id, comments.authorId))
       .where(and(eq(comments.taskId, task.id), eq(comments.teamId, teamId)))
-      .orderBy(asc(comments.id)),
+      .orderBy(desc(comments.id))
+      .limit(MAX_COMMENTS),
     db
       .select({ commentId: mentions.commentId, id: members.id, name: members.name })
       .from(mentions)
@@ -209,7 +212,7 @@ tasks.get("/:id", async (c) => {
     checklist: items.map(({ id, label, done, sort }) => ({ id, label, done, sort })),
     checklistDone: items.filter((item) => item.done).length,
     checklistTotal: items.length,
-    comments: commentRows.map((comment) => ({
+    comments: commentRows.toReversed().map((comment) => ({
       ...comment,
       mentions: mentionRows
         .filter((m) => m.commentId === comment.id)
@@ -327,7 +330,10 @@ tasks.patch("/:id/checklist/:itemId", async (c) => {
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
 
   await db.batch([
-    db.update(checklistItems).set(body).where(eq(checklistItems.id, item.id)),
+    db
+      .update(checklistItems)
+      .set(body)
+      .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
     touchTeam(db, auth.team.id, Date.now()),
   ]);
   return c.json({ ok: true });
@@ -341,7 +347,9 @@ tasks.delete("/:id/checklist/:itemId", async (c) => {
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
 
   await db.batch([
-    db.delete(checklistItems).where(eq(checklistItems.id, item.id)),
+    db
+      .delete(checklistItems)
+      .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
     touchTeam(db, auth.team.id, Date.now()),
   ]);
   return c.json({ ok: true });
