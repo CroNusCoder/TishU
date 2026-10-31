@@ -25,6 +25,11 @@ export function endOfIstDay(day: string) {
   return utc + DAY_MS - IST_OFFSET_MS - 1;
 }
 
+/** The IST calendar day an instant falls on, as `YYYY-MM-DD`. */
+export function istDay(ms: number) {
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: IST_TIME_ZONE,
   day: "numeric",

@@ -10,6 +10,7 @@ import {
   formatTeamCode,
   healthResponseSchema,
   isIsoDay,
+  istDay,
   normalizeMemberCode,
 } from "../src/index";
 
@@ -43,6 +44,11 @@ describe("team code format", () => {
 describe("IST dates", () => {
   it("ends an IST day at 18:29:59.999 UTC", () => {
     expect(new Date(endOfIstDay("2027-01-31")).toISOString()).toBe("2027-01-31T18:29:59.999Z");
+  });
+
+  it("knows which IST day an instant falls on", () => {
+    expect(istDay(Date.UTC(2026, 10, 1, 18, 29, 59))).toBe("2026-11-01");
+    expect(istDay(Date.UTC(2026, 10, 1, 18, 30, 0))).toBe("2026-11-02");
   });
 
   it("rejects impossible dates", () => {

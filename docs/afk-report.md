@@ -117,7 +117,7 @@
 - Owner checks: add a test member locally at `/admin`, then confirm the database holds a hash and not the code:
   `pnpm --filter @tishu/worker exec wrangler d1 execute DB --local --command "SELECT code_hash FROM member_codes"`.
 
-### Step 07 · Join, sessions and the first admin (COMMIT07)
+### Step 07 · Join, sessions and the first admin (c0b79fc)
 
 - Built: `POST /api/join`, `GET /api/me`, `POST /api/logout`; sessions per §6 (cookie or Bearer, only SHA-256 stored, 90-day
   sliding, capped at end date); auth on every `/api` route except the four public ones; D1 join throttle; Origin and JSON
@@ -138,3 +138,28 @@
   - Added `tsx` to run the two scripts, and `/api/logout`, which the guide doesn't list but Revoke's sibling needs.
   - Session expiry slides at most once an hour, to save D1 writes.
 - Owner checks: run `pnpm db:seed`, join with the printed code in a private window, confirm the same code fails again.
+
+### Step 08 · Devices, revoke, roles and project access (COMMIT08)
+
+- Built: 6-digit pairing codes with QR and `/pair`; `POST /api/logout/all`; `GET /api/team`; admin-only
+  `PATCH /api/team/settings`; `endInternships()` (Step 17 schedules it); the Team screen.
+- Evidence: 237 worker tests, 28 Playwright tests. `test/who-can.test.ts` has a describe for every row of the "Who can" table.
+  Screenshots: `tmp/team-390-admin.png`, `tmp/team-390-pairing.png`.
+- Decisions I made:
+  - Thin versions of `POST /api/tasks`, `PATCH /api/tasks/:id`, `POST /api/tasks/:id/comments`, `POST /api/prompts`,
+    `PATCH /api/prompts/:id` and `POST /api/checkins`, because the table's rows need real routes before Steps 10, 12 and 19.
+    Those steps should extend them, not replace them.
+  - Team.dc.html's "Mark their tasks done" toggle contradicts the plan (always allowed), and the schema has no such
+    setting. Shown ticked and disabled. Tell me if you want it to be a real setting.
+  - `Add a device` is on Team per §6, though the design has no such section.
+  - "Sign out all my devices" stands in for the guide's "revoke yourself", which Step 06 blocks for the last admin.
+    If the only admin does this, they need `pnpm admin:bootstrap --env ... --reissue` to get back in. The confirm message warns
+    about needing a new code.
+  - Pairing has a shared limit of 50 failures per 15 minutes on top of the per-IP one, since 6 digits are guessable from
+    many addresses. An attacker could use it to block pairing for 15 minutes; they can't get in. Join codes are unaffected.
+  - `endInternships` marks people `revoked`, so they show as Revoked in Members.
+  - A task can't be assigned to someone who can't see its project.
+  - Access to a project includes everything under it, but not the branch above it.
+- Gaps I noticed that aren't in the guide, for you to decide on: no screen changes someone's projects or end date after
+  they've been added, and a revoked intern whose end date passed can't rejoin with a new code.
+- Owner checks: pair a second browser using the code from the first; "Sign out all my devices"; both are signed out.

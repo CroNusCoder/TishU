@@ -8,6 +8,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { AuthLayout } from "@/components/AuthLayout";
 import { api } from "@/lib/api";
 
 const ROLE_LABELS = { admin: "Admin", member: "Member", intern: "Intern" } as const;
@@ -170,24 +171,18 @@ function JoinScreen() {
   const [result, setResult] = useState<JoinResponse | null>(null);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Black in both themes: the logo is drawn on black. */}
-      <header className="flex justify-center bg-black pt-[26px] pb-5">
-        <img src="/logo-lockup.png" alt="TishU" className="h-[150px] w-auto" />
-      </header>
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 px-6 pt-4 pb-7">
-        {result ? (
-          <Welcome result={result} />
-        ) : (
-          <JoinForm
-            onJoined={(joined) => {
-              queryClient.setQueryData(queryKeys.me, joined);
-              setResult(joined);
-            }}
-          />
-        )}
-      </main>
-    </div>
+    <AuthLayout>
+      {result ? (
+        <Welcome result={result} />
+      ) : (
+        <JoinForm
+          onJoined={(joined) => {
+            queryClient.setQueryData(queryKeys.me, joined);
+            setResult(joined);
+          }}
+        />
+      )}
+    </AuthLayout>
   );
 }
 

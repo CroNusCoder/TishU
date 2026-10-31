@@ -1,9 +1,12 @@
-import { ulid } from "ulid";
+import { monotonicFactory } from "ulid";
 import { adminCodeStatements, insert } from "./bootstrap";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
 
 const DAY = 24 * 60 * 60 * 1000;
+
+// Everything here has the same timestamp, and the app sorts by id, so ids must keep creation order.
+const ulid = monotonicFactory();
 
 export const SEED_TEAM_CODE = "KOVAAN-4821";
 

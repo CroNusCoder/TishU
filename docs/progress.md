@@ -12,7 +12,7 @@
 ## Week 2 — Sign-in and team
 - [x] 06 Members and member codes
 - [x] 07 Join, sessions and the first admin
-- [ ] 08 Devices, revoke, roles and project access
+- [x] 08 Devices, revoke, roles and project access
 - [ ] 09 The project tree
 - [ ] A  Gate A · Before interns get codes
 
@@ -51,3 +51,4 @@
 - 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.
 - 06: last admin cannot be revoked; project chips offer leaf projects only; `pnpm e2e` re-seeds local data.
 - 07: no live team-code check on /join (it would be an unthrottled oracle); minimal task and project reads added early for the cross-team test; `pnpm db:seed` prints a local admin code.
+- 08: thin task, prompt and check-in routes added early for the Who-can tests; "Mark their tasks done" shown disabled, as the plan always allows it; "Sign out all my devices" replaces revoking yourself.

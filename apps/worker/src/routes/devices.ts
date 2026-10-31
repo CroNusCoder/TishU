@@ -1,0 +1,154 @@
+import {
+  type JoinResponse,
+  PAIRING_CODE_LENGTH,
+  PAIRING_CODE_MINUTES,
+  type PairingCodeResponse,
+  pairRequestSchema,
+} from "@tishu/shared";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import { ulid } from "ulid";
+import { loadAllowedProjectIds } from "../auth/access";
+import { newSession, setSessionCookie } from "../auth/sessions";
+import { ipRule, isThrottled, recordFailure, type ThrottleRule } from "../auth/throttle";
+import { type Db, getDb } from "../db/client";
+import { auditLog, members, pairingCodes, projects, sessions, teams } from "../db/schema";
+import { hmacSha256Hex } from "../lib/crypto";
+import { apiError, parseJson } from "../lib/http";
+import type { AppEnv } from "../types";
+
+const MINUTE_MS = 60 * 1000;
+
+// Six digits are guessable from enough addresses, so failures from anywhere count towards one shared limit too.
+const PAIR_GLOBAL_RULE: ThrottleRule = { key: "pair:all", limit: 50, windowMs: 15 * MINUTE_MS };
+
+const hashPairingCode = (pepper: string, code: string) => hmacSha256Hex(pepper, `pair:${code}`);
+
+/** A 6-digit code with leading zeros, without modulo bias. */
+function randomPairingCode() {
+  const buffer = new Uint32Array(1);
+  const limit = 4_294_000_000; // The largest multiple of 1,000,000 under 2^32.
+  let value: number;
+  do {
+    crypto.getRandomValues(buffer);
+    value = buffer[0] ?? limit;
+  } while (value >= limit);
+  return String(value % 1_000_000).padStart(PAIRING_CODE_LENGTH, "0");
+}
+
+async function isCodeInUse(db: Db, codeHash: string, now: number) {
+  const [row] = await db
+    .select({ id: pairingCodes.id })
+    .from(pairingCodes)
+    .where(
+      and(
+        eq(pairingCodes.codeHash, codeHash),
+        isNull(pairingCodes.usedAt),
+        gt(pairingCodes.expiresAt, now),
+      ),
+    );
+  return row !== undefined;
+}
+
+export const devices = new Hono<AppEnv>();
+
+devices.post("/pairing-code", async (c) => {
+  const { member, team } = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+
+  // Two people holding the same live code would be a mix-up, so pick one nobody else has.
+  let code = randomPairingCode();
+  let codeHash = await hashPairingCode(c.env.CODE_PEPPER, code);
+  while (await isCodeInUse(db, codeHash, now)) {
+    code = randomPairingCode();
+    codeHash = await hashPairingCode(c.env.CODE_PEPPER, code);
+  }
+
+  const expiresAt = now + PAIRING_CODE_MINUTES * MINUTE_MS;
+  await db.batch([
+    // Only the newest code works.
+    db
+      .delete(pairingCodes)
+      .where(and(eq(pairingCodes.memberId, member.id), isNull(pairingCodes.usedAt))),
+    db.insert(pairingCodes).values({
+      id: ulid(now),
+      teamId: team.id,
+      memberId: member.id,
+      codeHash,
+      expiresAt,
+      createdAt: now,
+    }),
+  ]);
+  return c.json<PairingCodeResponse>({ code, expiresAt }, 201);
+});
+
+export const pair = new Hono<AppEnv>();
+
+pair.post("/", async (c) => {
+  const db = getDb(c.env);
+  const now = Date.now();
+  const ip = ipRule("pair", c.req.header("cf-connecting-ip") ?? "unknown");
+
+  if ((await isThrottled(db, ip, now)) || (await isThrottled(db, PAIR_GLOBAL_RULE, now))) {
+    throw apiError(429, "too_many_attempts");
+  }
+
+  const body = await parseJson(c, pairRequestSchema);
+  const [used] = await db
+    .update(pairingCodes)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(pairingCodes.codeHash, await hashPairingCode(c.env.CODE_PEPPER, body.code)),
+        isNull(pairingCodes.usedAt),
+        gt(pairingCodes.expiresAt, now),
+      ),
+    )
+    .returning({ memberId: pairingCodes.memberId, teamId: pairingCodes.teamId });
+
+  const [row] = used
+    ? await db
+        .select({ member: members, team: teams })
+        .from(members)
+        .innerJoin(teams, eq(members.teamId, teams.id))
+        .where(and(eq(members.id, used.memberId), eq(members.teamId, used.teamId)))
+    : [];
+
+  const ended = row?.member.endsOn != null && row.member.endsOn <= now;
+  if (!row || row.member.status !== "active" || ended) {
+    await recordFailure(db, [ip, PAIR_GLOBAL_RULE], now);
+    throw apiError(401, "invalid_code");
+  }
+
+  const { member, team } = row;
+  const session = await newSession(
+    { teamId: team.id, memberId: member.id },
+    member.endsOn,
+    now,
+    body.deviceName ?? null,
+  );
+  await db.batch([
+    db.insert(sessions).values(session.row),
+    db.insert(auditLog).values({
+      id: ulid(now),
+      teamId: team.id,
+      actorId: member.id,
+      action: "device.paired",
+      target: member.id,
+      at: now,
+    }),
+  ]);
+
+  setSessionCookie(c, session.token, session.expiresAt, now);
+  const allowed = new Set(await loadAllowedProjectIds(db, member, team.id));
+  const names = await db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.teamId, team.id));
+  return c.json<JoinResponse>({
+    member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
+    team: { name: team.name },
+    projects: names.filter((p) => allowed.has(p.id)),
+  });
+});

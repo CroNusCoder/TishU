@@ -4,10 +4,14 @@ import { HTTPException } from "hono/http-exception";
 import { writeGuard } from "./auth/guards";
 import { requireAuth } from "./auth/sessions";
 import { join, logout, me } from "./routes/auth";
+import { checkins } from "./routes/checkins";
+import { devices, pair } from "./routes/devices";
 import { members } from "./routes/members";
 import { projects } from "./routes/projects";
+import { prompts } from "./routes/prompts";
 import { quicksend } from "./routes/quicksend";
 import { tasks } from "./routes/tasks";
+import { team } from "./routes/team";
 import type { AppEnv } from "./types";
 
 const PUBLIC_PATHS = ["/api/join", "/api/pair", "/api/health"];
@@ -25,9 +29,14 @@ app.route("/api/clip", quicksend);
 app.route("/api/join", join);
 app.route("/api/me", me);
 app.route("/api/logout", logout);
+app.route("/api/pair", pair);
+app.route("/api/devices", devices);
+app.route("/api/team", team);
 app.route("/api/members", members);
 app.route("/api/projects", projects);
 app.route("/api/tasks", tasks);
+app.route("/api/prompts", prompts);
+app.route("/api/checkins", checkins);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

@@ -1,11 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Screen } from "@/components/Screen";
-import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { Team } from "@/components/Team";
 
-export const Route = createFileRoute("/_app/team")({
-  component: () => (
-    <Screen title="Team">
-      <ThemeSwitch />
-    </Screen>
-  ),
-});
+export const Route = createFileRoute("/_app/team")({ component: Team });

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as PairRouteImport } from './routes/pair'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppPromptsRouteImport } from './routes/_app/prompts'
@@ -25,6 +26,11 @@ const AppRoute = AppRouteImport.update({
 const JoinRoute = JoinRouteImport.update({
   id: '/join',
   path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PairRoute = PairRouteImport.update({
+  id: '/pair',
+  path: '/pair',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -61,6 +67,7 @@ const AppTeamRoute = AppTeamRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/join': typeof JoinRoute
+  '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
   '/prompts': typeof AppPromptsRoute
   '/send': typeof AppSendRoute
@@ -69,6 +76,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/join': typeof JoinRoute
+  '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
   '/prompts': typeof AppPromptsRoute
   '/send': typeof AppSendRoute
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/join': typeof JoinRoute
+  '/pair': typeof PairRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/prompts': typeof AppPromptsRoute
   '/_app/send': typeof AppSendRoute
@@ -90,13 +99,29 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/join' | '/admin' | '/prompts' | '/send' | '/tasks' | '/team'
+    | '/'
+    | '/join'
+    | '/pair'
+    | '/admin'
+    | '/prompts'
+    | '/send'
+    | '/tasks'
+    | '/team'
   fileRoutesByTo: FileRoutesByTo
-  to: '/join' | '/admin' | '/prompts' | '/send' | '/tasks' | '/team' | '/'
+  to:
+    | '/join'
+    | '/pair'
+    | '/admin'
+    | '/prompts'
+    | '/send'
+    | '/tasks'
+    | '/team'
+    | '/'
   id:
     | '__root__'
     | '/_app'
     | '/join'
+    | '/pair'
     | '/_app/admin'
     | '/_app/prompts'
     | '/_app/send'
@@ -108,6 +133,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   JoinRoute: typeof JoinRoute
+  PairRoute: typeof PairRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -124,6 +150,13 @@ declare module '@tanstack/react-router' {
       path: '/join'
       fullPath: '/join'
       preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pair': {
+      id: '/pair'
+      path: '/pair'
+      fullPath: '/pair'
+      preLoaderRoute: typeof PairRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -194,6 +227,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   JoinRoute: JoinRoute,
+  PairRoute: PairRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -11,6 +11,7 @@ import {
   TeamIcon,
 } from "@/components/icons";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 
 type NavItem = {
   to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin";
@@ -58,6 +59,7 @@ function TeamCodeCard() {
 function Sidebar() {
   const isAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
   const items = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const me = useMe();
 
   return (
     <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
@@ -66,7 +68,11 @@ function Sidebar() {
           <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
           <span className="text-lg font-bold tracking-[-0.02em] text-foreground">TishU</span>
         </div>
-        <div className="text-sm text-muted-foreground">Kovaan team{isAdmin ? " · Admin" : ""}</div>
+        {me && (
+          <div className="text-sm text-muted-foreground">
+            {me.team.name} team{isAdmin ? " · Admin" : ""}
+          </div>
+        )}
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         {items.map(({ to, sidebar, icon: NavIcon }) => (

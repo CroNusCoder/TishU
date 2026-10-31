@@ -13,7 +13,7 @@ import { consumeMemberCode } from "../auth/member-codes";
 import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
 import { ipRule, isThrottled, recordFailure, teamRule } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
-import { auditLog, members, projects, sessions, teams } from "../db/schema";
+import { auditLog, members, projects, pushSubscriptions, sessions, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -109,6 +109,26 @@ export const logout = new Hono<AppEnv>();
 
 logout.post("/", async (c) => {
   await getDb(c.env).delete(sessions).where(eq(sessions.id, c.var.auth.sessionId));
+  clearSessionCookie(c);
+  return c.json({ ok: true });
+});
+
+logout.post("/all", async (c) => {
+  const { member, team } = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+  await db.batch([
+    db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, member.id)),
+    db.delete(sessions).where(eq(sessions.memberId, member.id)),
+    db.insert(auditLog).values({
+      id: ulid(now),
+      teamId: team.id,
+      actorId: member.id,
+      action: "sessions.ended",
+      target: member.id,
+      at: now,
+    }),
+  ]);
   clearSessionCookie(c);
   return c.json({ ok: true });
 });
