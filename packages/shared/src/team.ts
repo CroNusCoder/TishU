@@ -40,17 +40,7 @@ export const pairRequestSchema = z.object({
 });
 export type PairRequest = z.input<typeof pairRequestSchema>;
 
-// Thin for now. Steps 12 and 19 add the rest of these APIs.
-
-export const createPromptRequestSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  body: z.string().min(1).max(50_000),
-  tag: z.string().trim().min(1).max(40).nullable().optional(),
-});
-export const updatePromptRequestSchema = z.object({
-  body: z.string().min(1).max(50_000),
-  note: z.string().trim().min(1).max(200).nullable().optional(),
-});
+// Thin for now. Step 19 adds the rest of this API.
 
 export const checkinRequestSchema = z.object({
   projectId: idSchema,

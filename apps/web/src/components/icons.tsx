@@ -123,6 +123,20 @@ export const MoreIcon = ({ size }: IconProps) => (
   </svg>
 );
 
+export const CopyIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V5a1 1 0 0 1 1-1h10" />
+  </Icon>
+);
+
+export const PencilIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+    <path d="m13.5 6.5 4 4" />
+  </Icon>
+);
+
 export const ProjectsIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <rect x="3" y="9" width="6" height="6" rx="1.5" />

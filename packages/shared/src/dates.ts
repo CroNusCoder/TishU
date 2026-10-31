@@ -114,6 +114,19 @@ export function formatOverdue(dueAt: number, now: number, options: { short?: boo
   return `Overdue · ${when}`;
 }
 
+/** `just now`, `3 hours ago`, `2 days ago`, `1 week ago`. Past a month it gives the date. */
+export function formatTimeAgo(ms: number, now: number) {
+  const minutes = Math.floor((now - ms) / 60_000);
+  const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return plural(minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return plural(hours, "hour");
+  const days = Math.floor(hours / 24);
+  if (days < 7) return plural(days, "day");
+  return days < 30 ? plural(Math.floor(days / 7), "week") : formatIstDay(ms);
+}
+
 /** A form's date and time, read as IST whatever the device's own time zone is. `time` is `HH:mm`. */
 export function istDateTime(day: string, time: string) {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);

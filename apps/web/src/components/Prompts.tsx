@@ -1,0 +1,188 @@
+import {
+  formatTimeAgo,
+  listPromptsResponseSchema,
+  type PromptSummary,
+  queryKeys,
+} from "@tishu/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { CopyIcon, PlusIcon, SearchIcon } from "@/components/icons";
+import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
+import { cn } from "@/lib/utils";
+
+export const promptsQuery = {
+  queryKey: queryKeys.prompts,
+  queryFn: () => api.get(listPromptsResponseSchema, "/api/prompts"),
+};
+
+/** Copies text and shows "Copied" for a moment. */
+export function useCopy() {
+  const [copied, setCopied] = useState(false);
+  const copy = (text: string) => {
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return { copied, copy };
+}
+
+function PromptCard({
+  prompt,
+  youId,
+  now,
+}: {
+  prompt: PromptSummary;
+  youId?: string;
+  now: number;
+}) {
+  const { copied, copy } = useCopy();
+  const who = prompt.authorId === youId ? "You" : prompt.authorName;
+  return (
+    <article
+      data-testid="prompt-card"
+      className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
+    >
+      <div className="flex items-start justify-between gap-2.5">
+        <Link
+          to="/prompts/$id"
+          params={{ id: prompt.id }}
+          className="text-[16px] leading-[1.3] font-semibold no-underline"
+        >
+          {prompt.title}
+        </Link>
+        {prompt.tag && (
+          <span className="flex-none rounded-xs bg-accent px-2 py-[3px] text-xs font-semibold text-link">
+            {prompt.tag}
+          </span>
+        )}
+      </div>
+      <div className="line-clamp-2 rounded-md bg-background p-2.5 font-mono text-[12.5px] leading-[1.55] text-secondary-foreground">
+        {prompt.body}
+      </div>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="text-xs text-muted-foreground">
+          v{prompt.currentVersion} · {who} · {formatTimeAgo(prompt.updatedAt, now)}
+        </div>
+        <button
+          type="button"
+          aria-label={`Copy ${prompt.title}`}
+          onClick={() => copy(prompt.body)}
+          className="flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground"
+        >
+          <CopyIcon size={15} />
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+export function Prompts() {
+  const me = useMe();
+  const list = useQuery(promptsQuery);
+  const [search, setSearch] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
+
+  const prompts = list.data?.prompts ?? [];
+  const tags = [...new Set(prompts.flatMap((p) => (p.tag ? [p.tag] : [])))].sort();
+  const words = search.trim().toLowerCase();
+  const shown = prompts.filter(
+    (p) =>
+      (tag === null || p.tag === tag) &&
+      (!words || p.title.toLowerCase().includes(words) || p.body.toLowerCase().includes(words)),
+  );
+
+  const chip = (selected: boolean) =>
+    cn(
+      "min-h-11 flex-none cursor-pointer rounded-sm px-3.5 text-sm",
+      selected
+        ? "bg-foreground font-semibold text-background"
+        : "border border-border bg-card font-medium text-foreground",
+    );
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col">
+      <header className="flex flex-col gap-3.5 px-5 pt-6 pb-3 md:px-8 md:pt-7">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            {me && list.data && (
+              <div className="text-sm font-semibold text-muted-foreground">
+                {me.team.name} team · {prompts.length} {prompts.length === 1 ? "prompt" : "prompts"}
+              </div>
+            )}
+            <h1 className="text-title font-bold tracking-[-0.02em]">Prompts</h1>
+          </div>
+          {me?.can.editPrompts && (
+            <Link
+              to="/prompts/new"
+              className="flex h-11 items-center gap-1.5 rounded-sm bg-primary px-4 text-base font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+            >
+              <PlusIcon size={16} />
+              New
+            </Link>
+          )}
+        </div>
+        <label className="flex h-[46px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 text-muted-foreground">
+          <SearchIcon size={18} />
+          <span className="sr-only">Search prompts</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search prompts"
+            className="min-w-0 flex-1 bg-transparent text-md text-foreground outline-none"
+          />
+        </label>
+        {tags.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto">
+            <button
+              type="button"
+              aria-pressed={tag === null}
+              onClick={() => setTag(null)}
+              className={chip(tag === null)}
+            >
+              All
+            </button>
+            {tags.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={tag === name}
+                onClick={() => setTag(tag === name ? null : name)}
+                className={chip(tag === name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+      <div className="flex flex-col gap-3 px-5 pt-1 pb-6 md:px-8 md:pb-10">
+        {list.isError && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn&apos;t load prompts. Reload to try again.
+          </p>
+        )}
+        {list.data && prompts.length === 0 && (
+          <p className="text-base text-muted-foreground">
+            No prompts yet.{me?.can.editPrompts ? " Add one you use often." : ""}
+          </p>
+        )}
+        {list.data && prompts.length > 0 && shown.length === 0 && (
+          <p className="text-base text-muted-foreground">No prompts match that.</p>
+        )}
+        {shown.map((prompt) => (
+          <PromptCard
+            key={prompt.id}
+            prompt={prompt}
+            youId={me?.member.id}
+            now={list.dataUpdatedAt}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

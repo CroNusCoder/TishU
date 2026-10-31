@@ -134,5 +134,38 @@ export async function buildSeed(now: number, pepper: string) {
   addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing");
   addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done");
 
+  const addPrompt = (title: string, tag: string, body: string) => {
+    const id = ulid(now);
+    statements.push(
+      insert("prompts", {
+        id,
+        team_id: teamId,
+        title,
+        tag,
+        current_version: 1,
+        created_at: now,
+      }),
+      insert("prompt_versions", {
+        id: ulid(now),
+        team_id: teamId,
+        prompt_id: id,
+        version: 1,
+        body,
+        author_id: owner,
+        created_at: now,
+      }),
+    );
+  };
+  addPrompt(
+    "MCQ generator",
+    "Content",
+    "You are a question setter for first-year engineering students.\n\nCreate {count} multiple-choice questions on {topic}.\n- 4 options each, exactly one correct\n- After each question, give the answer and a one-line explanation\n\nOutput as a numbered list.",
+  );
+  addPrompt(
+    "Code reviewer for student submissions",
+    "Coding Lab",
+    "Review this {language} solution like a friendly TA. Point out bugs first, then style, then one tip to go further.",
+  );
+
   return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
 }

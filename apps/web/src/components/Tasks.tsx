@@ -76,7 +76,7 @@ function PhoneCard({
       </div>
       {(task.promptTitle || showAction) && (
         <div className="flex items-center justify-between gap-2.5">
-          {task.promptTitle ? <PromptChip title={task.promptTitle} /> : <span />}
+          {task.promptTitle ? <PromptChip title={task.promptTitle} id={task.promptId} /> : <span />}
           {showAction && (
             <button
               type="button"
@@ -108,7 +108,7 @@ function BoardCard({ task, now }: { task: TaskSummary; now: number }) {
       >
         {task.title}
       </Link>
-      {task.promptTitle && <PromptChip title={task.promptTitle} />}
+      {task.promptTitle && <PromptChip title={task.promptTitle} id={task.promptId} />}
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
           {task.assigneeName && (

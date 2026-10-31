@@ -83,7 +83,7 @@ function Sidebar() {
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: to !== "/tasks" }}
+            activeOptions={{ exact: to !== "/tasks" && to !== "/prompts" }}
             className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
             activeProps={{
               className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
@@ -106,8 +106,10 @@ function Sidebar() {
 }
 
 function BottomTabs() {
-  // A task and the new task form have their own bottom bar, as in TaskDetail.dc.html and NewTask.dc.html.
-  const hidden = useLocation({ select: (location) => /^\/tasks\/.+/.test(location.pathname) });
+  // Task and prompt screens have their own bottom bar or none, as in the designs.
+  const hidden = useLocation({
+    select: (location) => /^\/(tasks|prompts)\/.+/.test(location.pathname),
+  });
   if (hidden) return null;
   return (
     <nav

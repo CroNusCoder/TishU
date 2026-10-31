@@ -17,7 +17,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { CalendarIcon, ClockIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
+import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -48,7 +49,7 @@ function errorMessage(error: unknown) {
 }
 
 /** New task, and Edit task when given a task. */
-export function TaskForm({ task }: { task?: TaskDetail }) {
+export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: string | undefined }) {
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -63,6 +64,17 @@ export function TaskForm({ task }: { task?: TaskDetail }) {
   const [time, setTime] = useState(existing?.time ?? DEFAULT_TIME);
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
   const [today] = useState(() => istDay(Date.now()));
+  const prompts = useQuery(promptsQuery);
+  // `undefined` until someone chooses, so "Assign as task" can preselect once the list has loaded.
+  const [chosenVersion, setChosenVersion] = useState<string | null | undefined>(
+    task ? task.promptVersionId : undefined,
+  );
+  const [pickingPrompt, setPickingPrompt] = useState(false);
+  const promptVersionId =
+    chosenVersion !== undefined
+      ? chosenVersion
+      : (prompts.data?.prompts.find((p) => p.id === promptId)?.currentVersionId ?? null);
+  const chosenPrompt = prompts.data?.prompts.find((p) => p.currentVersionId === promptVersionId);
 
   const projects = me?.projects ?? [];
   const chosenProject = projectId || projects[0]?.id || "";
@@ -103,6 +115,7 @@ export function TaskForm({ task }: { task?: TaskDetail }) {
           assigneeId: assignee,
           priority,
           dueAt,
+          promptVersionId,
         });
         return made.id;
       }
@@ -114,6 +127,7 @@ export function TaskForm({ task }: { task?: TaskDetail }) {
       if (assignee !== task.assigneeId) change.assigneeId = assignee;
       if (priority !== task.priority) change.priority = priority;
       if (dueAt !== task.dueAt) change.dueAt = dueAt;
+      if (promptVersionId !== task.promptVersionId) change.promptVersionId = promptVersionId;
       if (Object.keys(change).length > 0) {
         await api.patch(okResponseSchema, `/api/tasks/${task.id}`, change);
       }
@@ -267,6 +281,70 @@ export function TaskForm({ task }: { task?: TaskDetail }) {
               );
             })}
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className={fieldLabel}>Prompt to use</span>
+          <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3.5 py-3">
+            <span className="flex size-9 flex-none items-center justify-center rounded-sm bg-accent text-link">
+              <PromptFileIcon size={18} />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-md font-semibold">
+                {promptVersionId
+                  ? (chosenPrompt?.title ?? task?.promptTitle ?? "Prompt")
+                  : "No prompt"}
+              </span>
+              {promptVersionId && (
+                <span className="text-xs text-muted-foreground">
+                  v{chosenPrompt?.currentVersion ?? task?.promptVersion}
+                  {chosenPrompt?.tag ? ` · ${chosenPrompt.tag}` : ""}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-expanded={pickingPrompt}
+              onClick={() => setPickingPrompt(!pickingPrompt)}
+              className="min-h-11 flex-none cursor-pointer px-2 text-base font-semibold text-link"
+            >
+              {promptVersionId ? "Change" : "Choose"}
+            </button>
+          </div>
+          {pickingPrompt && (
+            <div
+              aria-label="Choose a prompt"
+              role="group"
+              className="flex max-h-[240px] flex-col overflow-y-auto rounded-md border border-border bg-card p-1"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setChosenVersion(null);
+                  setPickingPrompt(false);
+                }}
+                className="min-h-11 cursor-pointer rounded-sm px-2.5 text-left text-base text-muted-foreground hover:bg-muted"
+              >
+                No prompt
+              </button>
+              {prompts.data?.prompts.map((prompt) => (
+                <button
+                  key={prompt.id}
+                  type="button"
+                  onClick={() => {
+                    setChosenVersion(prompt.currentVersionId);
+                    setPickingPrompt(false);
+                  }}
+                  className="min-h-11 cursor-pointer rounded-sm px-2.5 text-left text-base text-foreground hover:bg-muted"
+                >
+                  {prompt.title}
+                </button>
+              ))}
+              {prompts.data?.prompts.length === 0 && (
+                <p className="px-2.5 py-2 text-sm text-muted-foreground">No prompts yet.</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">

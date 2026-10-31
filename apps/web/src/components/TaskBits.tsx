@@ -25,12 +25,23 @@ export function Avatar({
   );
 }
 
-export function PromptChip({ title }: { title: string }) {
+const promptChip =
+  "inline-flex items-center gap-1.5 self-start rounded-xs bg-accent px-2 py-1 text-xs font-medium text-link no-underline";
+
+export function PromptChip({ title, id }: { title: string; id?: string | null | undefined }) {
+  if (!id) {
+    return (
+      <span className={promptChip}>
+        <PromptFileIcon size={13} />
+        {title}
+      </span>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1.5 self-start rounded-xs bg-accent px-2 py-1 text-xs font-medium text-link">
+    <Link to="/prompts/$id" params={{ id }} className={promptChip}>
       <PromptFileIcon size={13} />
       {title}
-    </span>
+    </Link>
   );
 }
 

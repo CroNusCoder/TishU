@@ -19,7 +19,7 @@
 ## Week 3 — Tasks and prompts
 - [x] 10 Tasks API
 - [x] 11 Task screens
-- [ ] 12 Prompts
+- [x] 12 Prompts
 - [ ] 13 Cheap live updates
 - [ ] B  Gate B · The team uses it every day
 
@@ -57,3 +57,4 @@
 - 05: real resources use the owner's names (`tishu-db-*`, `tishu-files-*`, `tishu-clips-*`), not those in docs/deploy-setup.md; PR checks added in `checks.yml`, separate from deploys.
 - 10: "this week" is the next 7 IST days; Home holds your own tasks; status and checklist for assignee, creator or admin, everything else for creator or admin.
 - 11: New task gains a Project field the design lacks; 44px controls override the designs' 34–40px; Edit task added under More options.
+- 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.

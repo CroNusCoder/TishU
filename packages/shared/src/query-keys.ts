@@ -8,5 +8,7 @@ export const queryKeys = {
   allTasks: ["tasks"],
   tasks: (scope: "mine" | "everyone") => ["tasks", scope] as const,
   task: (id: string) => ["task", id] as const,
+  prompts: ["prompts"],
+  prompt: (id: string) => ["prompt", id] as const,
   projectPeople: (id: string) => ["projects", id, "people"] as const,
 } as const;

@@ -419,10 +419,19 @@ function Properties({ task, now }: { task: Task; now: number }) {
       {task.promptTitle && (
         <div className={row}>
           <span className={rowLabel}>Prompt</span>
-          <span className="font-medium text-link">
-            {task.promptTitle}
-            {task.promptVersion ? ` · v${task.promptVersion}` : ""}
-          </span>
+          {task.promptId ? (
+            <Link
+              to="/prompts/$id/fill"
+              params={{ id: task.promptId }}
+              search={task.promptVersion ? { version: task.promptVersion } : {}}
+              className="flex min-h-11 items-center font-medium no-underline"
+            >
+              {task.promptTitle}
+              {task.promptVersion ? ` · v${task.promptVersion}` : ""}
+            </Link>
+          ) : (
+            task.promptTitle
+          )}
         </div>
       )}
       <div className={row}>
