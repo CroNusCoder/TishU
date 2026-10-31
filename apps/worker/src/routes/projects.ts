@@ -9,6 +9,7 @@ import {
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
+import { loadPeopleWhoCanSee } from "../auth/access";
 import { requireAdmin } from "../auth/require";
 import { type Db, getDb } from "../db/client";
 import { projects as projectsTable, teams } from "../db/schema";
@@ -109,7 +110,7 @@ async function findTeamProject(db: Db, teamId: string, rawId: string) {
 }
 
 /** The project and everything under it. */
-async function loadSubtreeIds(db: Db, teamId: string, id: string) {
+export async function loadSubtreeIds(db: Db, teamId: string, id: string) {
   const rows = await db.all<{ id: string }>(sql`
     WITH RECURSIVE subtree(id) AS (
       SELECT ${id}
@@ -141,6 +142,15 @@ projects.get("/:id", async (c) => {
     name: project.name,
     status: project.status,
   });
+});
+
+projects.get("/:id/people", async (c) => {
+  const { team, allowedProjectIds } = c.var.auth;
+  const id = idSchema.safeParse(c.req.param("id"));
+  if (!id.success || !(await allowedProjectIds()).includes(id.data)) {
+    throw apiError(404, "not_found");
+  }
+  return c.json({ people: await loadPeopleWhoCanSee(getDb(c.env), team.id, id.data) });
 });
 
 projects.post("/", requireAdmin, async (c) => {

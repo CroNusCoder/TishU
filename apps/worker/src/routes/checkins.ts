@@ -1,8 +1,9 @@
 import { checkinRequestSchema, istDay } from "@tishu/shared";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
-import { checkins as checkinsTable } from "../db/schema";
+import { checkins as checkinsTable, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -23,9 +24,20 @@ checkins.post("/", async (c) => {
     blocked: body.blocked ?? null,
     next: body.next ?? null,
   };
-  await getDb(c.env)
-    .insert(checkinsTable)
-    .values({ id: ulid(now), teamId: team.id, memberId: member.id, day, createdAt: now, ...fields })
-    .onConflictDoUpdate({ target: [checkinsTable.memberId, checkinsTable.day], set: fields });
+  const db = getDb(c.env);
+  await db.batch([
+    db
+      .insert(checkinsTable)
+      .values({
+        id: ulid(now),
+        teamId: team.id,
+        memberId: member.id,
+        day,
+        createdAt: now,
+        ...fields,
+      })
+      .onConflictDoUpdate({ target: [checkinsTable.memberId, checkinsTable.day], set: fields }),
+    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+  ]);
   return c.json({ day }, 201);
 });

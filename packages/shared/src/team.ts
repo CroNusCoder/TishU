@@ -40,17 +40,7 @@ export const pairRequestSchema = z.object({
 });
 export type PairRequest = z.input<typeof pairRequestSchema>;
 
-// Thin for now. Steps 10, 12 and 19 add the rest of these APIs.
-
-export const createTaskRequestSchema = z.object({
-  projectId: idSchema,
-  title: z.string().trim().min(1).max(200),
-  assigneeId: idSchema.nullable().optional(),
-});
-export type CreateTaskRequest = z.input<typeof createTaskRequestSchema>;
-
-export const updateTaskRequestSchema = z.object({ status: z.enum(["todo", "doing", "done"]) });
-export const createCommentRequestSchema = z.object({ body: z.string().trim().min(1).max(5000) });
+// Thin for now. Steps 12 and 19 add the rest of these APIs.
 
 export const createPromptRequestSchema = z.object({
   title: z.string().trim().min(1).max(200),

@@ -17,7 +17,7 @@
 - [~] A  Gate A · Before interns get codes
 
 ## Week 3 — Tasks and prompts
-- [ ] 10 Tasks API
+- [x] 10 Tasks API
 - [ ] 11 Task screens
 - [ ] 12 Prompts
 - [ ] 13 Cheap live updates
@@ -55,3 +55,4 @@
 - 09: a member's tree hides branches above what they may see; archiving cascades down the tree.
 - A: security review done (docs/security-gate-a.md); 7 kinds of gap fixed. Domain, production bootstrap and inviting interns are waiting on the owner.
 - 05: real resources use the owner's names (`tishu-db-*`, `tishu-files-*`, `tishu-clips-*`), not those in docs/deploy-setup.md; PR checks added in `checks.yml`, separate from deploys.
+- 10: "this week" is the next 7 IST days; Home holds your own tasks; status and checklist for assignee, creator or admin, everything else for creator or admin.

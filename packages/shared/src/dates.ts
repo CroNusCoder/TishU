@@ -25,9 +25,29 @@ export function endOfIstDay(day: string) {
   return utc + DAY_MS - IST_OFFSET_MS - 1;
 }
 
+/** The first millisecond of an IST calendar day, as UTC epoch ms. */
+export function startOfIstDay(day: string) {
+  return endOfIstDay(day) - DAY_MS + 1;
+}
+
 /** The IST calendar day an instant falls on, as `YYYY-MM-DD`. */
 export function istDay(ms: number) {
   return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** The calendar day `count` days after (or before) `day`. */
+export function addIstDays(day: string, count: number) {
+  return istDay(startOfIstDay(day) + count * DAY_MS);
+}
+
+export type DueBucket = "overdue" | "today" | "week" | "later";
+
+/** Where a deadline falls for Home. "This week" means the 7 IST days after today, not "until Sunday". */
+export function dueBucket(dueAt: number, now: number): DueBucket {
+  if (dueAt < now) return "overdue";
+  const today = istDay(now);
+  if (dueAt <= endOfIstDay(today)) return "today";
+  return dueAt <= endOfIstDay(addIstDays(today, 7)) ? "week" : "later";
 }
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {

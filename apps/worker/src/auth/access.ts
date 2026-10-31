@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { projects } from "../db/schema";
 
@@ -28,4 +28,30 @@ export async function loadAllowedProjectIds(
     JOIN projects p ON p.id = a.id
     WHERE p.team_id = ${teamId} AND p.archived_at IS NULL`);
   return rows.map((r) => r.id);
+}
+
+/**
+ * `column IN (...)` with a single bound value. D1 allows 100 bound parameters per statement, and a team's project list
+ * shouldn't be able to reach that.
+ */
+export const inIds = (column: SQLWrapper, ids: string[]) =>
+  sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+
+/** Everyone not revoked who can see a project: admins, and anyone given it or anything above it. */
+export function loadPeopleWhoCanSee(db: Db, teamId: string, projectId: string) {
+  return db.all<{ id: string; name: string }>(sql`
+    WITH RECURSIVE above(id) AS (
+      SELECT ${projectId}
+      UNION
+      SELECT p.parent_id FROM projects p JOIN above a ON p.id = a.id
+      WHERE p.team_id = ${teamId} AND p.parent_id IS NOT NULL
+    )
+    SELECT m.id, m.name FROM members m
+    WHERE m.team_id = ${teamId} AND m.status <> 'revoked' AND (
+      m.role = 'admin' OR EXISTS (
+        SELECT 1 FROM project_access pa JOIN above a ON pa.project_id = a.id
+        WHERE pa.member_id = m.id AND pa.team_id = ${teamId}
+      )
+    )
+    ORDER BY m.name, m.id`);
 }
