@@ -22,7 +22,7 @@
 - Waiting on owner: to run anything yourself, install Node 22 (`winget install OpenJS.NodeJS.22`, then
   `corepack enable`, in an admin PowerShell), or in Git Bash run `. .tools/env.sh` for the portable copy.
 
-### Step 02 · Database, schema and seed data (`[~]`, COMMIT02)
+### Step 02 · Database, schema and seed data (`[~]`, 9b3c799)
 
 - Built: Drizzle schema for every §5 table except `search_index`, first migration (applied locally only), bindings
   `DB`/`FILES`/`CLIPS` locally and for `staging` with placeholder IDs, `pnpm db:generate|migrate|seed`.
@@ -44,3 +44,22 @@
   `npx wrangler login`, `npx wrangler d1 create tishu-staging`, `npx wrangler r2 bucket create tishu-staging-files`,
   `npx wrangler kv namespace create tishu-staging-clips`. Then paste the D1 and KV IDs over the placeholders under
   `env.staging` in `apps/worker/wrangler.jsonc`.
+
+### Step 03 · Design tokens and the app shell (COMMIT03)
+
+- Built: `packages/tokens` (light, dark, radius, spacing, type, plus `tokens.css` as the CSS variables and Tailwind theme);
+  bottom tabs under 768px, sidebar from 768px; System/Light/Dark switch saved in localStorage; logo; routes for every
+  tab, `/join`, `/admin`.
+- Evidence: 15 unit tests and 9 Playwright tests pass. Screenshots: `tmp/shell-390-light.png`, `shell-390-dark.png`,
+  `shell-1280-light.png`, `shell-1280-dark.png`.
+- Where the shell differs from the designs:
+  - Sidebar links and theme buttons are 44px tall (designs: 42px and 40px), because CLAUDE.md requires 44px targets.
+  - Sidebar is a fixed 220px (design uses a flex basis that resolves to about that at 1280px).
+  - Home has no search, map, bell, counts or check-in card yet, and the sidebar has no overdue badge: Steps 11, 14, 19.
+  - `/admin` uses the normal sidebar. Its own items (Project map, Members, Reminders) and team code card come with Step 06.
+  - Dark `muted` (`#2C2C2B`) and `secondary-foreground` (`#C4C3BF`) are my values: MainDark.dc.html doesn't include those
+    surfaces.
+- Decisions I made: fonts self-hosted through Fontsource instead of the designs' Google Fonts link, so the CSP needs no
+  third-party origin. Theme switch lives on the Team route, as in Team.dc.html. Step 01's health text left the page; the
+  e2e test now checks the API through the proxy.
+- Owner checks: open the four screenshots; resize a real browser; switch to dark mode on the Team tab.
