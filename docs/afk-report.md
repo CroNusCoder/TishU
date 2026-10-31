@@ -16,18 +16,22 @@ Cloudflare or GitHub. All checks pass: typecheck, lint, 346 unit tests (312 in t
 | 07 Join and sessions | `[x]` | c0b79fc |
 | 08 Devices and roles | `[x]` | fbdffdd |
 | 09 Project tree | `[x]` | 5f3abc0 |
-| Gate A | `[~]` security review done; domain, bootstrap and interns are yours | GATEHASH |
+| Gate A | `[~]` security review done; domain, bootstrap and interns are yours | 94cf30f |
 
 The security table is in `docs/security-gate-a.md`. The attack tests found 7 kinds of real gap, all now fixed. The most serious: a
 stolen device could get back in after "sign out everywhere", and simultaneous requests beat every throttle.
 
-### Three things to look at first
+### Four things to look at first
 
 1. **I broke one of your rules once.** My first Step 09 commit went in with a typecheck error, because that command didn't stop on a
    failed check. I amended that local, unpushed commit to fix it, and commits after that only ran if the checks exited cleanly.
 2. **I ran something close to your "never" list.** `wrangler deploy --dry-run --env staging` and `--env production`, once each, in
    Step 05. It builds locally and exits without contacting Cloudflare, so nothing reached either environment. I didn't run it again.
-3. **Your `.claude/settings.json` edit is still uncommitted.** It lets `git commit` run without asking. It's yours, so I left it out
+3. **A quoting bug tried to run `pnpm admin:bootstrap`, and it did not run.** While writing this report, backticks in my inline script
+   were executed by the shell, including `pnpm e2e\` and `pnpm admin:bootstrap\`. A stray backslash in each name made pnpm stop with
+   "Command not found" before anything ran. I checked afterwards: no bootstrap temp folder exists, and this machine has no Cloudflare
+   login, so it couldn't have reached anything. The only damage was garbled text in this report, now repaired.
+4. **Your `.claude/settings.json` edit is still uncommitted.** It lets `git commit` run without asking. It's yours, so I left it out
    of every commit. It's the only uncommitted change. Revert it if you only wanted that for this run.
 
 ### How to run it
@@ -283,16 +287,16 @@ The step entries below have the full list. These are the ones most likely to nee
   so it's clean. Commits now run only after the checks exit successfully.
 
 
-### Gate A · Before interns get codes (, GATEHASH)
+### Gate A · Before interns get codes (`[~]`, 94cf30f)
 
-- Built: , the table in , and fixes for what the attack tests found.
+- Built: `apps/worker/test/gate-a.test.ts`, the table in `docs/security-gate-a.md`, and fixes for what the attack tests found.
 - Evidence: 16 attack tests failed before any fix and all pass now, with 346 unit tests and 32 Playwright tests passing in total.
   The local pepper appears in no tracked file or commit, and no secret-like file is tracked.
 - Fixes: throttles count attempts atomically; sign-out-all, revoke and end date delete pairing codes; HEAD no longer uses up a clip;
-  all  responses are  and ; dead cookies get cleared; a 256 KB body limit; logs leave out query parameters;
-   added.
+  all `/api` responses are `no-store` and `nosniff`; dead cookies get cleared; a 256 KB body limit; logs leave out query parameters;
+  `Strict-Transport-Security` added.
 - Not built yet, so Gate C must check them: plain-text comments (Step 11), VAPID key (Step 16), private files (Step 22), and rate limits
   on search and upload (Steps 22 and 23).
-- Other files I changed: , only to keep its Commands list in sync ( re-seeds; ).
-- Decisions I made: Step 22 needs its own body limit, because uploads are bigger than 256 KB. A comment in  says so.
+- Other files I changed: `CLAUDE.md`, only to keep its Commands list in sync (`pnpm e2e` re-seeds; `pnpm admin:bootstrap`).
+- Decisions I made: Step 22 needs its own body limit, because uploads are bigger than 256 KB. A comment in `apps/worker/src/index.ts` says so.
 - Owner checks and waiting on owner: see the summary at the top.
