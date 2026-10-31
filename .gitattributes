@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+apps/worker/worker-configuration.d.ts linguist-generated
+apps/web/src/routeTree.gen.ts linguist-generated

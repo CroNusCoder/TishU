@@ -3,7 +3,7 @@
 `[ ]` not started · `[~]` built, waiting for the owner's checks · `[x]` done and committed
 
 ## Week 1 — Foundation
-- [ ] 01 Scaffold the monorepo
+- [x] 01 Scaffold the monorepo
 - [ ] 02 Database, schema and seed data
 - [ ] 03 Design tokens and the app shell
 - [ ] 04 Move Quick Send in
@@ -44,3 +44,4 @@
 
 ## Notes
 <!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. -->
+- 01: AFK run on native Windows with portable Node 22 in `.tools/`; TypeScript pinned to 6.0.x for typescript-eslint; @cloudflare/vitest-plugin replaces the renamed pool-workers package.

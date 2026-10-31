@@ -1,0 +1,23 @@
+{
+  "name": "@tishu/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/ensure-assets.mjs && wrangler dev --port 8787",
+    "types": "wrangler types",
+    "test": "node scripts/ensure-assets.mjs && vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@tishu/shared": "workspace:*",
+    "hono": "^4.13.14"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.4.11",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.5",
+    "wrangler": "^4.156.0"
+  }
+}
