@@ -1,5 +1,6 @@
 export const queryKeys = {
   me: ["me"],
+  changes: ["changes"],
   team: ["team"],
   projectTree: ["projects", "tree"],
   members: ["members"],

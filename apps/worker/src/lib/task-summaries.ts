@@ -28,8 +28,6 @@ export function selectTaskSummaries(
       createdBy: tasks.createdBy,
       promptId: prompts.id,
       promptTitle: prompts.title,
-      checklistDone: sql<number>`(SELECT COUNT(*) FROM checklist_items c WHERE c.task_id = ${tasks.id} AND c.done = 1)`,
-      checklistTotal: sql<number>`(SELECT COUNT(*) FROM checklist_items c WHERE c.task_id = ${tasks.id})`,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))

@@ -16,16 +16,18 @@ export async function loadAllowedProjectIds(
     return rows.map((r) => r.id);
   }
 
+  // CROSS JOIN fixes the order: walk these rows and look each one up by parent. Otherwise SQLite scans the whole team's
+  // projects for every row, which read 131 rows instead of 6 in test/rows-read.test.ts.
   const rows = await db.all<{ id: string }>(sql`
     WITH RECURSIVE allowed(id) AS (
       SELECT pa.project_id FROM project_access pa
       WHERE pa.member_id = ${member.id} AND pa.team_id = ${teamId}
       UNION
-      SELECT p.id FROM projects p JOIN allowed a ON p.parent_id = a.id
+      SELECT p.id FROM allowed a CROSS JOIN projects p ON p.parent_id = a.id
       WHERE p.team_id = ${teamId}
     )
     SELECT a.id FROM allowed a
-    JOIN projects p ON p.id = a.id
+    CROSS JOIN projects p ON p.id = a.id
     WHERE p.team_id = ${teamId} AND p.archived_at IS NULL`);
   return rows.map((r) => r.id);
 }
@@ -43,7 +45,7 @@ export function loadPeopleWhoCanSee(db: Db, teamId: string, projectId: string) {
     WITH RECURSIVE above(id) AS (
       SELECT ${projectId}
       UNION
-      SELECT p.parent_id FROM projects p JOIN above a ON p.id = a.id
+      SELECT p.parent_id FROM above a CROSS JOIN projects p ON p.id = a.id
       WHERE p.team_id = ${teamId} AND p.parent_id IS NOT NULL
     )
     SELECT m.id, m.name FROM members m

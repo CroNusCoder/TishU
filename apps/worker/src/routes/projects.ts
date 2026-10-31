@@ -36,7 +36,7 @@ function loadTreeRows(db: Db, auth: AuthContext, now: number) {
       : sql`SELECT project_id AS id FROM project_access
             WHERE member_id = ${auth.member.id} AND team_id = ${teamId}
             UNION
-            SELECT p.id FROM projects p JOIN allowed a ON p.parent_id = a.id
+            SELECT p.id FROM allowed a CROSS JOIN projects p ON p.parent_id = a.id
             WHERE p.team_id = ${teamId}`;
 
   return db.all<TreeRow>(sql`
@@ -45,18 +45,28 @@ function loadTreeRows(db: Db, auth: AuthContext, now: number) {
       branch(top, id) AS (
         SELECT p.id, p.id FROM projects p JOIN allowed a ON a.id = p.id
         WHERE p.team_id = ${teamId} AND p.archived_at IS NULL
-        UNION ALL
-        SELECT b.top, p.id FROM projects p JOIN branch b ON p.parent_id = b.id
+        UNION
+        SELECT b.top, p.id FROM branch b CROSS JOIN projects p ON p.parent_id = b.id
         WHERE p.team_id = ${teamId} AND p.archived_at IS NULL
+      ),
+      counts(project_id, open, overdue, done) AS (
+        SELECT
+          project_id,
+          COUNT(*) FILTER (WHERE status <> 'done'),
+          COUNT(*) FILTER (WHERE status <> 'done' AND due_at < ${now}),
+          COUNT(*) FILTER (WHERE status = 'done')
+        FROM tasks
+        WHERE team_id = ${teamId} AND archived_at IS NULL
+        GROUP BY project_id
       )
     SELECT
       p.id, p.parent_id, p.name, p.status, p.sort,
-      COUNT(t.id) FILTER (WHERE t.status <> 'done') AS open,
-      COUNT(t.id) FILTER (WHERE t.status <> 'done' AND t.due_at < ${now}) AS overdue,
-      COUNT(t.id) FILTER (WHERE t.status = 'done') AS done
-    FROM (SELECT DISTINCT top, id FROM branch) b
+      COALESCE(SUM(c.open), 0) AS open,
+      COALESCE(SUM(c.overdue), 0) AS overdue,
+      COALESCE(SUM(c.done), 0) AS done
+    FROM branch b
     JOIN projects p ON p.id = b.top
-    LEFT JOIN tasks t ON t.project_id = b.id AND t.team_id = ${teamId} AND t.archived_at IS NULL
+    LEFT JOIN counts c ON c.project_id = b.id
     GROUP BY p.id
     ORDER BY p.sort, p.name`);
 }
@@ -115,7 +125,7 @@ export async function loadSubtreeIds(db: Db, teamId: string, id: string) {
     WITH RECURSIVE subtree(id) AS (
       SELECT ${id}
       UNION
-      SELECT p.id FROM projects p JOIN subtree s ON p.parent_id = s.id
+      SELECT p.id FROM subtree s CROSS JOIN projects p ON p.parent_id = s.id
       WHERE p.team_id = ${teamId} AND p.archived_at IS NULL
     )
     SELECT id FROM subtree`);

@@ -77,7 +77,7 @@ async function loadProjectPath(db: Db, auth: AuthContext, projectId: string) {
     WITH RECURSIVE above(id, name, parent_id, depth) AS (
       SELECT id, name, parent_id, 0 FROM projects WHERE id = ${projectId} AND team_id = ${auth.team.id}
       UNION ALL
-      SELECT p.id, p.name, p.parent_id, a.depth + 1 FROM projects p JOIN above a ON p.id = a.parent_id
+      SELECT p.id, p.name, p.parent_id, a.depth + 1 FROM above a CROSS JOIN projects p ON p.id = a.parent_id
       WHERE p.team_id = ${auth.team.id}
     )
     SELECT id, name FROM above ORDER BY depth DESC`);
@@ -207,6 +207,8 @@ tasks.get("/:id", async (c) => {
     promptVersionId: task.promptVersionId,
     promptVersion: prompt?.version ?? null,
     checklist: items.map(({ id, label, done, sort }) => ({ id, label, done, sort })),
+    checklistDone: items.filter((item) => item.done).length,
+    checklistTotal: items.length,
     comments: commentRows.map((comment) => ({
       ...comment,
       mentions: mentionRows

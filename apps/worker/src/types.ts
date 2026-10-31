@@ -9,6 +9,7 @@ export type AuthContext = {
     teamCode: string;
     internsCanEditPrompts: boolean;
     internsCanAssign: boolean;
+    changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */
   allowedProjectIds: () => Promise<string[]>;

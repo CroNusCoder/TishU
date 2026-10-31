@@ -225,6 +225,7 @@ export const tasks = sqliteTable(
   (t) => [
     index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
     index("tasks_project_status_idx").on(t.projectId, t.status),
+    index("tasks_team_project_idx").on(t.teamId, t.projectId),
   ],
 );
 

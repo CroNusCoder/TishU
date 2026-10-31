@@ -20,7 +20,7 @@
 - [x] 10 Tasks API
 - [x] 11 Task screens
 - [x] 12 Prompts
-- [ ] 13 Cheap live updates
+- [x] 13 Cheap live updates
 - [ ] B  Gate B · The team uses it every day
 
 ## Week 4 — Notifications
@@ -58,3 +58,4 @@
 - 10: "this week" is the next 7 IST days; Home holds your own tasks; status and checklist for assignee, creator or admin, everything else for creator or admin.
 - 11: New task gains a Project field the design lacks; 44px controls override the designs' 34–40px; Edit task added under More options.
 - 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.
+- 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.

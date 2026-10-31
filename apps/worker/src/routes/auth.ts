@@ -95,6 +95,8 @@ join.post("/", async (c) => {
   );
   await db.batch([
     db.update(members).set({ status: "active" }).where(eq(members.id, member.id)),
+    // Their row on the Team and Members screens just changed.
+    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
     db.insert(sessions).values(session.row),
     db.insert(auditLog).values({
       id: ulid(now),

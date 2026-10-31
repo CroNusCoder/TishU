@@ -13,6 +13,7 @@ import {
   TeamIcon,
 } from "@/components/icons";
 import { api } from "@/lib/api";
+import { useChangePolling } from "@/lib/changes";
 import { useMe } from "@/lib/me";
 
 type NavItem = {
@@ -133,6 +134,8 @@ function BottomTabs() {
 }
 
 export function AppShell() {
+  // Quick Send has this shell too and works signed out, so there may be nobody to poll for.
+  useChangePolling(useMe() !== null);
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row">
       <Sidebar />

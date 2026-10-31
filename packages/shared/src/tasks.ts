@@ -69,8 +69,6 @@ export const taskSummarySchema = z.object({
   createdBy: z.string(),
   promptId: z.string().nullable(),
   promptTitle: z.string().nullable(),
-  checklistDone: z.number(),
-  checklistTotal: z.number(),
 });
 export type TaskSummary = z.infer<typeof taskSummarySchema>;
 
@@ -112,6 +110,8 @@ export const taskDetailSchema = taskSummarySchema.extend({
   promptVersionId: z.string().nullable(),
   promptVersion: z.number().nullable(),
   checklist: z.array(checklistItemSchema),
+  checklistDone: z.number(),
+  checklistTotal: z.number(),
   comments: z.array(commentSchema),
   /** Who can see this task's project, so who can be assigned or mentioned. */
   people: z.array(personSchema),
@@ -124,6 +124,12 @@ export const updateChecklistItemRequestSchema = z
   .object({ label: labelSchema.optional(), done: z.boolean().optional() })
   .strict()
   .refine((body) => Object.keys(body).length > 0);
+
+export const changesQuerySchema = z
+  .object({ since: z.coerce.number().int().nonnegative().optional() })
+  .strict();
+export const changesResponseSchema = z.object({ changed: z.boolean(), now: z.number() });
+export type ChangesResponse = z.infer<typeof changesResponseSchema>;
 
 export const idResponseSchema = z.object({ id: z.string() });
 
