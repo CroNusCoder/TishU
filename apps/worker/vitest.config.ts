@@ -6,7 +6,11 @@ export default defineConfig({
     cloudflareTest(async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") },
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+          // Fixed so tests don't depend on .dev.vars, which CI doesn't have.
+          CODE_PEPPER: "test-pepper",
+        },
       },
     })),
   ],

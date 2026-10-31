@@ -1,4 +1,6 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { memberOptionsResponseSchema, queryKeys } from "@tishu/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import {
   HomeIcon,
@@ -8,9 +10,10 @@ import {
   TasksIcon,
   TeamIcon,
 } from "@/components/icons";
+import { api } from "@/lib/api";
 
 type NavItem = {
-  to: "/" | "/prompts" | "/tasks" | "/send" | "/team";
+  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin";
   tab: string;
   sidebar: string;
   icon: ComponentType<IconProps>;
@@ -25,18 +28,48 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/team", tab: "Team", sidebar: "Team", icon: TeamIcon },
 ];
 
-function Sidebar() {
+// Admin.dc.html's sidebar. Project map and Reminders join it in Steps 18 and 17.
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
+  { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
+  { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
+  { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
+];
+
+function TeamCodeCard() {
+  const options = useQuery({
+    queryKey: queryKeys.memberOptions,
+    queryFn: () => api.get(memberOptionsResponseSchema, "/api/members/options"),
+  });
+  if (!options.data) return null;
   return (
-    <aside className="hidden w-[220px] flex-none flex-col gap-6 border-r border-border bg-card px-4 py-6 md:flex">
+    <div className="mt-auto flex flex-col gap-1.5 rounded-md bg-background p-3.5">
+      <div className="text-xs font-semibold text-muted-foreground">Team code</div>
+      <div className="font-mono text-[18px] font-bold tracking-[0.06em] break-all">
+        {options.data.teamCode}
+      </div>
+      <div className="text-xs leading-[1.45] text-muted-foreground">
+        Same for everyone. Useless without a member code.
+      </div>
+    </div>
+  );
+}
+
+function Sidebar() {
+  const isAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
+  const items = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+
+  return (
+    <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
       <div className="flex flex-col gap-0.5 px-2">
         <div className="flex items-center gap-2.5">
           <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
           <span className="text-lg font-bold tracking-[-0.02em] text-foreground">TishU</span>
         </div>
-        <div className="text-sm text-muted-foreground">Kovaan team</div>
+        <div className="text-sm text-muted-foreground">Kovaan team{isAdmin ? " · Admin" : ""}</div>
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {NAV_ITEMS.map(({ to, sidebar, icon: NavIcon }) => (
+        {items.map(({ to, sidebar, icon: NavIcon }) => (
           <Link
             key={to}
             to={to}
@@ -50,6 +83,7 @@ function Sidebar() {
           </Link>
         ))}
       </nav>
+      {isAdmin && <TeamCodeCard />}
     </aside>
   );
 }

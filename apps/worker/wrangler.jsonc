@@ -9,6 +9,7 @@
     "run_worker_first": ["/api/*"],
   },
   "observability": { "enabled": true },
+  "vars": { "ENVIRONMENT": "local" },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
     {
@@ -23,6 +24,7 @@
   "env": {
     "staging": {
       "name": "tishu-staging",
+      "vars": { "ENVIRONMENT": "staging" },
       // PLACEHOLDERS: replace with the real IDs after creating the staging resources.
       "d1_databases": [
         {
@@ -37,6 +39,7 @@
     },
     "production": {
       "name": "tishu-production",
+      "vars": { "ENVIRONMENT": "production" },
       // PLACEHOLDERS: replace with the real IDs after creating the production resources.
       "d1_databases": [
         {

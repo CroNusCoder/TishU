@@ -10,7 +10,7 @@
 - [~] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
-- [ ] 06 Members and member codes
+- [x] 06 Members and member codes
 - [ ] 07 Join, sessions and the first admin
 - [ ] 08 Devices, revoke, roles and project access
 - [ ] 09 The project tree
@@ -49,3 +49,4 @@
 - 03: fonts self-hosted for the CSP; 44px targets override the designs' 42px and 40px controls; two dark colours derived.
 - 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.
 - 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.
+- 06: last admin cannot be revoked; project chips offer leaf projects only; `pnpm e2e` re-seeds local data.

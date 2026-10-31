@@ -82,7 +82,7 @@
   - `pnpm e2e` now builds the web app first, since one test runs against the built app.
 - Owner checks: send from a phone-width window, open it in another browser, confirm a second open fails.
 
-### Step 05 · Automatic deploys to staging and production (`[~]`, COMMIT05)
+### Step 05 · Automatic deploys to staging and production (`[~]`, cb7491c)
 
 - Built: `.github/workflows/deploy.yml` (push to `main` → staging, `v*` tag → production), `env.production` with
   placeholder IDs, a Playwright smoke test for staging, `docs/deploy-setup.md`.
@@ -97,3 +97,22 @@
   - `pnpm typecheck` and `pnpm lint` now also cover the Playwright files, which they had been skipping.
 - Owner checks: after the setup below, watch the Action go green, open the staging URL, try Quick Send there.
 - Waiting on owner: everything in `docs/deploy-setup.md`: Cloudflare resources, API token, GitHub repo, secrets, push.
+
+### Step 06 · Members and member codes (COMMIT06)
+
+- Built: admin-only `GET/POST /api/members`, `GET /api/members/options`, `POST /api/members/:id/code`,
+  `POST /api/members/:id/revoke`; codes stored only as HMAC-SHA-256 with `CODE_PEPPER`; the Members page with Add member
+  panel, both codes and the ready-to-copy message; audit rows; temporary local-only dev sign-in.
+- Evidence: 71 worker tests, 19 shared tests, 18 Playwright tests pass. Screenshot: `tmp/admin-1440-codes.png`.
+- Decisions I made:
+  - The last active admin can't be revoked (409): nothing inside the app could recover the team.
+  - Regenerating deletes unused codes, and a revoked member becomes invited again.
+  - The project chips offer leaf projects only, matching the 7 in Admin.dc.html rather than "KovaanOS" and "Labs".
+  - Design shows "Message to send her". It says "Message to send" here, since the app doesn't know anyone's pronouns.
+  - `Internship ends` uses a native date picker rather than free text.
+  - Formatting dates with `Intl` for now rather than date-fns-tz: IST has a fixed offset, and it adds no dependency.
+    date-fns can come with the calendar (Step 20).
+  - `apps/worker/.dev.vars` is generated with a random `CODE_PEPPER` on first `pnpm dev` or `pnpm db:seed`.
+  - `pnpm e2e` now re-seeds the local database first, which wipes local data.
+- Owner checks: add a test member locally at `/admin`, then confirm the database holds a hash and not the code:
+  `pnpm --filter @tishu/worker exec wrangler d1 execute DB --local --command "SELECT code_hash FROM member_codes"`.
