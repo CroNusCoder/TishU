@@ -144,6 +144,13 @@ export const BellIcon = ({ size }: IconProps) => (
   </Icon>
 );
 
+export const CheckinIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M4 5h16v11H8l-4 4z" />
+    <path d="M8 9h8M8 12h5" />
+  </Icon>
+);
+
 export const ProjectsIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <rect x="3" y="9" width="6" height="6" rx="1.5" />

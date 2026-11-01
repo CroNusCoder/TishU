@@ -1,4 +1,6 @@
 import {
+  type Checkin,
+  formatIstTime,
   idResponseSchema,
   listTasksResponseSchema,
   type ProjectNode,
@@ -9,11 +11,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { todayQuery } from "@/components/CheckIn";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import {
   ancestors,
+  branchIds,
   type BranchSummary,
   flatten,
   NEXT_TEXT,
@@ -111,7 +115,9 @@ function SidePanel({
   now,
   canReorder,
   onMove,
+  allCheckins,
 }: {
+  allCheckins: Checkin[];
   project: ProjectNode;
   summary: BranchSummary | undefined;
   roots: ProjectNode[];
@@ -124,6 +130,8 @@ function SidePanel({
   const position = siblings.findIndex((sibling) => sibling.id === project.id);
   const people = summary?.people ?? [];
   const tasks = summary?.tasks ?? [];
+  const inBranch = new Set(branchIds(project));
+  const checkins = allCheckins.filter((checkin) => inBranch.has(checkin.projectId));
   const label = "text-sm font-semibold text-muted-foreground";
 
   return (
@@ -185,7 +193,31 @@ function SidePanel({
         )}
       </div>
 
-      {/* Today's check-ins go here in Step 19. */}
+      <div className="flex flex-col gap-2">
+        <div className={label}>Today’s check-ins</div>
+        {checkins.length === 0 ? (
+          <div className="text-base text-muted-foreground">No check-ins here today.</div>
+        ) : (
+          checkins.map((checkin) => (
+            <div
+              key={checkin.memberId}
+              data-testid="map-checkin"
+              className="flex flex-col gap-1 rounded-md bg-background px-3 py-2.5 text-sm leading-normal break-words"
+            >
+              <span>
+                <b className="font-semibold">{checkin.memberName}</b>{" "}
+                <span className="text-muted-foreground">
+                  · {checkin.projectName} · {formatIstTime(checkin.createdAt)}
+                </span>
+              </span>
+              {checkin.done && <span>{checkin.done}</span>}
+              {checkin.blocked && (
+                <span className="font-semibold text-danger">Blocked: {checkin.blocked}</span>
+              )}
+            </div>
+          ))
+        )}
+      </div>
 
       <div className="flex flex-col gap-2.5">
         <div className={label}>Tasks</div>
@@ -386,6 +418,8 @@ export function ProjectMap() {
     queryFn: () => api.get(listTasksResponseSchema, "/api/tasks?scope=everyone"),
   });
 
+  const today = useQuery({ ...todayQuery, enabled: isLaptop });
+
   const roots = useMemo(() => tree.data?.roots ?? [], [tree.data]);
   const now = tasks.dataUpdatedAt;
   const summaries = useMemo(
@@ -501,6 +535,7 @@ export function ProjectMap() {
               now={now}
               canReorder={canReorder}
               onMove={move}
+              allCheckins={today.data?.feed ?? []}
             />
           )}
         </div>

@@ -1,29 +1,72 @@
-import { checkinRequestSchema, istDay } from "@tishu/shared";
-import { and, eq } from "drizzle-orm";
+import { checkinRequestSchema, istDay, type TodayResponse } from "@tishu/shared";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
-import { checkins as checkinsTable, projects, teams } from "../db/schema";
+import { checkins as checkinsTable, members, projects, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import { notifyAdmins, runtimeFor, snippet } from "../notify";
 import type { AppEnv } from "../types";
 
 export const checkins = new Hono<AppEnv>();
 
-// A thin API for now, so permissions can be enforced and tested. Step 19 adds the rest.
+checkins.get("/today", async (c) => {
+  const { member, team, allowedProjectIds } = c.var.auth;
+  const db = getDb(c.env);
+  const day = istDay(Date.now());
+
+  const [rows, people, allowed] = await Promise.all([
+    db
+      .select({
+        memberId: checkinsTable.memberId,
+        memberName: members.name,
+        projectId: checkinsTable.projectId,
+        projectName: projects.name,
+        done: checkinsTable.done,
+        blocked: checkinsTable.blocked,
+        next: checkinsTable.next,
+        createdAt: checkinsTable.createdAt,
+      })
+      .from(checkinsTable)
+      .innerJoin(members, eq(members.id, checkinsTable.memberId))
+      .innerJoin(projects, eq(projects.id, checkinsTable.projectId))
+      .where(and(eq(checkinsTable.teamId, team.id), eq(checkinsTable.day, day)))
+      .orderBy(asc(checkinsTable.createdAt), asc(checkinsTable.id)),
+    db
+      .select({ id: members.id, name: members.name })
+      .from(members)
+      .where(
+        and(eq(members.teamId, team.id), eq(members.status, "active"), ne(members.role, "admin")),
+      )
+      .orderBy(asc(members.name), asc(members.id)),
+    allowedProjectIds(),
+  ]);
+
+  const postedIds = new Set(rows.map((row) => row.memberId));
+  return c.json<TodayResponse>({
+    day,
+    expected: people.length,
+    posted: people.filter((person) => postedIds.has(person.id)).length,
+    mine: rows.find((row) => row.memberId === member.id) ?? null,
+    // Words about a project stay with those who can see that project.
+    feed: rows.filter((row) => allowed.includes(row.projectId)),
+    missing: people.filter((person) => !postedIds.has(person.id)),
+  });
+});
 
 checkins.post("/", async (c) => {
   const { member, team, allowedProjectIds } = c.var.auth;
   const body = await parseJson(c, checkinRequestSchema);
   if (!(await allowedProjectIds()).includes(body.projectId)) throw apiError(404, "not_found");
 
+  // The server's clock decides the IST day, so nobody can post for yesterday. Posting again the same day edits it.
   const now = Date.now();
   const day = istDay(now);
   const fields = {
     projectId: body.projectId,
-    done: body.done ?? null,
-    blocked: body.blocked ?? null,
-    next: body.next ?? null,
+    done: body.done || null,
+    blocked: body.blocked || null,
+    next: body.next || null,
   };
   const db = getDb(c.env);
   const [previous] = await db
@@ -64,7 +107,7 @@ checkins.post("/", async (c) => {
         kind: "blocked",
         title: member.name,
         body: `is blocked on ${project?.name ?? "a project"}: ${snippet(fields.blocked)}`,
-        link: "/",
+        link: "/checkin",
       },
       now,
     );

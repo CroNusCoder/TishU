@@ -1,5 +1,6 @@
 export * from "./api";
 export * from "./auth";
+export * from "./checkins";
 export * from "./codes";
 export * from "./dates";
 export * from "./members";

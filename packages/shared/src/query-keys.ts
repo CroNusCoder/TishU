@@ -8,6 +8,7 @@ export const queryKeys = {
   members: ["members"],
   memberOptions: ["members", "options"],
   home: ["home"],
+  checkinsToday: ["checkins", "today"],
   unread: ["notifications", "unread"],
   allNotifications: ["notifications"],
   notifications: (filter: "all" | "deadlines" | "updates") => ["notifications", filter] as const,

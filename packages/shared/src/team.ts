@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, roleSchema } from "./members";
+import { roleSchema } from "./members";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
@@ -46,12 +46,3 @@ export const pairRequestSchema = z.object({
   deviceName: z.string().trim().min(1).max(80).nullable().optional(),
 });
 export type PairRequest = z.input<typeof pairRequestSchema>;
-
-// Thin for now. Step 19 adds the rest of this API.
-
-export const checkinRequestSchema = z.object({
-  projectId: idSchema,
-  done: z.string().trim().max(2000).nullable().optional(),
-  blocked: z.string().trim().max(2000).nullable().optional(),
-  next: z.string().trim().max(2000).nullable().optional(),
-});

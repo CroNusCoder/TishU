@@ -9,7 +9,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { BellIcon, ClockIcon, ProjectsIcon } from "@/components/icons";
+import { checkinSummary, todayQuery } from "@/components/CheckIn";
+import {
+  BellIcon,
+  CheckinIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  ProjectsIcon,
+} from "@/components/icons";
 import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -76,6 +83,29 @@ function HomeTask({
 const STATS = "flex flex-col gap-0.5 rounded-lg p-3";
 const headerButton =
   "relative flex size-11 flex-none items-center justify-center rounded-md border border-border bg-card text-foreground hover:text-foreground";
+
+function CheckinCard() {
+  const today = useQuery(todayQuery).data;
+  return (
+    <Link
+      to="/checkin"
+      className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3 text-foreground no-underline hover:text-foreground"
+    >
+      <span className="flex size-9 flex-none items-center justify-center rounded-md bg-ok-soft text-ok">
+        <CheckinIcon size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
+        <span className="text-base font-semibold">Daily check-in</span>
+        <span className="text-sm text-muted-foreground">
+          {today ? checkinSummary(today) : "\u00A0"}
+        </span>
+      </span>
+      <span className="flex-none text-muted-foreground">
+        <ChevronRightIcon size={16} />
+      </span>
+    </Link>
+  );
+}
 
 function Bell() {
   const unread = useQuery(unreadQuery).data?.unread ?? 0;
@@ -151,7 +181,7 @@ export function Home() {
       </header>
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
-        {/* The check-in card goes here in Step 19. */}
+        <CheckinCard />
         {data && (
           <div className="grid grid-cols-3 gap-2.5">
             <div className={cn(STATS, "bg-danger-soft text-danger")}>
