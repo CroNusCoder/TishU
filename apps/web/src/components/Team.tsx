@@ -17,6 +17,7 @@ import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "react";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
+import { ListSkeleton } from "@/components/Skeleton";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -337,6 +338,7 @@ export function Team() {
         <h1 className="text-title font-bold tracking-[-0.02em]">Team</h1>
       </div>
 
+      {team.isPending && <ListSkeleton className="max-w-md" />}
       {team.isError && (
         <p role="alert" className="text-sm text-danger">
           Couldn&apos;t load your team. Reload to try again.

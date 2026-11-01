@@ -104,6 +104,22 @@ test.describe("on a laptop", () => {
   });
 });
 
+test("moving from phone to laptop width brings up the wired tree", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/map");
+  await expect(page.getByRole("button", { name: /^KovaanOS/ })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const map = page.getByTestId("project-map");
+  const labs = map.getByRole("button", { name: /Coding Lab/ });
+  await expect(labs).toBeVisible();
+  // Inside the canvas, not fitted to a size it no longer has.
+  const canvas = await map.boundingBox();
+  const box = await labs.boundingBox();
+  if (!canvas || !box) throw new Error("No map");
+  expect(box.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

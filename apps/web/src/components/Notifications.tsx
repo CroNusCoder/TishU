@@ -15,6 +15,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon, BellIcon } from "@/components/icons";
 import { PushOnLine } from "@/components/PushCard";
+import { ListSkeleton } from "@/components/Skeleton";
 import { unreadQuery } from "@/lib/notifications";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ const SOON = { glyph: "◷", tone: "bg-warn-soft text-warn" };
 const UPDATE = { glyph: "✓", tone: "bg-ok-soft text-ok" };
 const COMMENT = { glyph: "”", tone: "bg-accent text-link" };
 const PEOPLE = { glyph: "+", tone: "bg-accent text-link" };
-const SUMMARY = { glyph: "☰", tone: "bg-muted text-muted-foreground" };
+const SUMMARY = { glyph: "☰", tone: "bg-muted text-secondary-foreground" };
 
 const ICONS: Record<NotificationKind, { glyph: string; tone: string }> = {
   assigned: UPDATE,
@@ -102,7 +103,7 @@ function Row({
   const className = cn(
     "flex items-start gap-3 px-3.5 py-3 text-left no-underline",
     !first && "border-t border-muted",
-    unread ? "bg-accent/40" : "bg-card",
+    unread ? "bg-accent/30" : "bg-card",
   );
 
   // Links are written by the server, and only ever point inside the app.
@@ -206,6 +207,7 @@ export function Notifications() {
       </header>
 
       <div className="flex flex-col gap-3.5 px-4 pt-1 pb-6">
+        {list.isPending && <ListSkeleton />}
         {list.isError && (
           <p role="alert" className="px-1 text-sm text-danger">
             Couldn&apos;t load your notifications. Reload to try again.

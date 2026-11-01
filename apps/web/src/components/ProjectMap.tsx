@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { todayQuery } from "@/components/CheckIn";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import {
@@ -293,7 +294,7 @@ function FoldList({
           onClick={() => setChanged(new Map(changed).set(node.id, !open))}
           className={cn(
             "m-[3px] flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-foreground",
-            open && canOpen ? "border-accent bg-accent/40" : "border-border bg-card",
+            open && canOpen ? "border-accent bg-accent/30" : "border-border bg-card",
           )}
         >
           <span
@@ -315,7 +316,7 @@ function FoldList({
                 className={cn(
                   "rounded-[5px] px-1.5 py-px text-tab font-semibold",
                   node.children.length > 0
-                    ? "bg-muted text-muted-foreground"
+                    ? "bg-muted text-secondary-foreground"
                     : STATUS_PILL[node.status],
                 )}
               >
@@ -481,6 +482,7 @@ export function ProjectMap() {
           {empty && (
             <p className="text-base text-muted-foreground">You aren&apos;t on any projects yet.</p>
           )}
+          {tree.isPending && <ListSkeleton rows={5} />}
           {roots.length > 0 && <FoldList roots={roots} summaries={summaries} now={now} />}
         </div>
       </div>
@@ -510,6 +512,7 @@ export function ProjectMap() {
           Couldn&apos;t save the new order. Try again.
         </p>
       )}
+      {tree.isPending && <ListSkeleton rows={5} />}
       {empty && (
         <p className="text-base text-muted-foreground">You aren&apos;t on any projects yet.</p>
       )}

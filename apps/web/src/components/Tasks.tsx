@@ -10,7 +10,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarIcon, ClockIcon, SearchIcon } from "@/components/icons";
-import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
+import { ListSkeleton } from "@/components/Skeleton";
+import {
+  aboveStretch,
+  Avatar,
+  NewTaskButton,
+  NewTaskFab,
+  PromptChip,
+  stretchedLink,
+} from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { canWork, DUE_CHIP, dueText, dueTone, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
@@ -43,12 +51,15 @@ function PhoneCard({
   return (
     <div
       data-testid="task-card"
-      className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
+      data-card
+      className="relative flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
     >
       <Link
         to="/tasks/$id"
         params={{ id: task.id }}
+        data-stretched
         className={cn(
+          stretchedLink,
           "text-md leading-[1.35] font-semibold no-underline",
           done
             ? "text-muted-foreground line-through hover:text-muted-foreground"
@@ -81,7 +92,10 @@ function PhoneCard({
             <button
               type="button"
               onClick={onAction}
-              className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground"
+              className={cn(
+                aboveStretch,
+                "min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground",
+              )}
             >
               {next.label}
             </button>
@@ -95,11 +109,16 @@ function PhoneCard({
 function BoardCard({ task, now }: { task: TaskSummary; now: number }) {
   const done = task.status === "done";
   return (
-    <article className="flex flex-col gap-2.5 rounded-md border border-border bg-card p-3">
+    <article
+      data-card
+      className="relative flex flex-col gap-2.5 rounded-md border border-border bg-card p-3"
+    >
       <Link
         to="/tasks/$id"
         params={{ id: task.id }}
+        data-stretched
         className={cn(
+          stretchedLink,
           "text-base leading-[1.4] font-semibold no-underline",
           done
             ? "text-muted-foreground hover:text-muted-foreground"
@@ -232,9 +251,16 @@ export function Tasks() {
               Couldn&apos;t save that. Try again.
             </p>
           )}
+          {list.isPending && <ListSkeleton />}
           {list.data && inStatus(tab).length === 0 && (
             <p className="text-base text-muted-foreground">
-              Nothing {tab === "done" ? "done" : STATUS_LABELS[tab].toLowerCase()} yet.
+              {words
+                ? "No tasks match that."
+                : tab === "done"
+                  ? "Nothing finished yet."
+                  : tab === "doing"
+                    ? "Nothing in progress. Start something from To do."
+                    : "Nothing to do. Add a task when something comes up."}
             </p>
           )}
           {inStatus(tab).map((task) => (
@@ -260,7 +286,7 @@ export function Tasks() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-muted-foreground">
+            <label className="focus-box flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-muted-foreground">
               <SearchIcon size={16} />
               <span className="sr-only">Search tasks</span>
               <input
@@ -294,6 +320,10 @@ export function Tasks() {
                   {inStatus(status).length}
                 </span>
               </h2>
+              {list.isPending && <ListSkeleton rows={2} />}
+              {list.data && inStatus(status).length === 0 && (
+                <p className="px-1.5 pb-1 text-sm text-secondary-foreground">Nothing here yet.</p>
+              )}
               {inStatus(status).map((task) => (
                 <BoardCard key={task.id} task={task} now={now} />
               ))}

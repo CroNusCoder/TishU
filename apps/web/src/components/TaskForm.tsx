@@ -37,7 +37,7 @@ const notifyBox = "size-[22px] flex-none accent-primary";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const dateBox =
-  "flex h-12 min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground";
+  "focus-box flex h-12 min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground";
 const dateInput =
   "w-full min-w-0 bg-transparent text-md font-medium text-foreground outline-none [color-scheme:inherit]";
 

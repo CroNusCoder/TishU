@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { CopyIcon, PlusIcon, SearchIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
+import { aboveStretch, stretchedLink } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
@@ -43,13 +45,15 @@ function PromptCard({
   return (
     <article
       data-testid="prompt-card"
-      className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
+      data-card
+      className="relative flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
     >
       <div className="flex items-start justify-between gap-2.5">
         <Link
           to="/prompts/$id"
           params={{ id: prompt.id }}
-          className="text-[16px] leading-[1.3] font-semibold no-underline"
+          data-stretched
+          className={cn(stretchedLink, "text-[16px] leading-[1.3] font-semibold no-underline")}
         >
           {prompt.title}
         </Link>
@@ -59,8 +63,8 @@ function PromptCard({
           </span>
         )}
       </div>
-      <div className="line-clamp-2 rounded-md bg-background p-2.5 font-mono text-[12.5px] leading-[1.55] text-secondary-foreground">
-        {prompt.body}
+      <div className="rounded-md bg-background p-2.5 font-mono text-[12.5px] leading-[1.55] text-secondary-foreground">
+        <div className="line-clamp-2">{prompt.body}</div>
       </div>
       <div className="flex items-center justify-between gap-2.5">
         <div className="text-xs text-muted-foreground">
@@ -70,7 +74,10 @@ function PromptCard({
           type="button"
           aria-label={`Copy ${prompt.title}`}
           onClick={() => copy(prompt.body)}
-          className="flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground"
+          className={cn(
+            aboveStretch,
+            "flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground",
+          )}
         >
           <CopyIcon size={15} />
           {copied ? "Copied" : "Copy"}
@@ -125,7 +132,7 @@ export function Prompts() {
             </Link>
           )}
         </div>
-        <label className="flex h-[46px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 text-muted-foreground">
+        <label className="focus-box flex h-[46px] items-center gap-2.5 rounded-md border border-border bg-card px-3.5 text-muted-foreground">
           <SearchIcon size={18} />
           <span className="sr-only">Search prompts</span>
           <input
@@ -166,6 +173,7 @@ export function Prompts() {
             Couldn&apos;t load prompts. Reload to try again.
           </p>
         )}
+        {list.isPending && <ListSkeleton />}
         {list.data && prompts.length === 0 && (
           <p className="text-base text-muted-foreground">
             No prompts yet.{me?.can.editPrompts ? " Add one you use often." : ""}

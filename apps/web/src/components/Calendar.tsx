@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { dayTitle, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDay } from "@/lib/calendar";
 import { dueTone, type DueTone } from "@/lib/tasks";
@@ -148,6 +149,7 @@ export function Calendar() {
           {picked === today ? "Today · " : ""}
           {dayTitle(picked)}
         </h2>
+        {list.isPending && <ListSkeleton rows={2} />}
         {list.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load this month. Reload to try again.

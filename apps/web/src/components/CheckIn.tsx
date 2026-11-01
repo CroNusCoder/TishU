@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import { BackIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -186,6 +187,7 @@ export function CheckIn() {
       </header>
 
       <div className="flex flex-col gap-[18px] px-4 pt-2 pb-6">
+        {today.isPending && <ListSkeleton />}
         {today.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load today&apos;s check-ins. Reload to try again.

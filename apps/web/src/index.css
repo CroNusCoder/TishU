@@ -26,7 +26,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Boxes holding an input that hides its own outline, so focus still shows. */
+  .focus-box:focus-within {
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 }

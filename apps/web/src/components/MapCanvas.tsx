@@ -47,7 +47,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         onClick={data.onSelect}
         className={cn(
           "flex size-full cursor-pointer flex-col justify-center gap-0.5 rounded-lg px-4 text-left text-base leading-5 text-foreground",
-          selected ? "border-2 border-primary bg-accent/40" : "border border-border bg-card",
+          selected ? "border-2 border-primary bg-accent/30" : "border border-border bg-card",
         )}
       >
         <span className="flex flex-wrap items-center gap-1.5">
@@ -56,7 +56,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
             <span
               className={cn(
                 "rounded-xs px-[7px] py-0.5 text-xs font-semibold",
-                branch > 0 ? "bg-muted text-muted-foreground" : STATUS_PILL[project.status],
+                branch > 0 ? "bg-muted text-secondary-foreground" : STATUS_PILL[project.status],
               )}
             >
               {branch > 0 ? `${branch} projects` : STATUS_LABELS[project.status]}

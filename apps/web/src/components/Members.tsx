@@ -17,6 +17,7 @@ import {
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -452,6 +453,7 @@ export function Members() {
             {actionError}
           </p>
         )}
+        {list.isPending && <ListSkeleton />}
         {list.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load members. Reload to try again.

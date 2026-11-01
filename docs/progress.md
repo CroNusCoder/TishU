@@ -38,7 +38,7 @@
 ## Week 6 — Files, search, polish and launch
 - [x] 22 Attachments
 - [x] 23 Search
-- [ ] 24 Polish and accessibility
+- [x] 24 Polish and accessibility
 - [ ] 25 Load test, backups and runbook
 - [ ] C  Gate C · Launch
 
@@ -70,3 +70,4 @@
 - 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
 - 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.
 - 23: FTS5 as the guide says, which conflicts with Step 25's d1 export: the index can be rebuilt, so Step 25 must export around it; every result reloads from its real table with the access rules.
+- 24: axe finds no serious issues on any screen, at both sizes and in both themes; dark primary darkened slightly to pass 4.5:1; whole cards are tap targets.

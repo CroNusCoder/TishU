@@ -140,8 +140,18 @@ export function AppShell() {
   useChangePolling(useMe() !== null);
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row">
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:font-semibold focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
       <Sidebar />
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
         <Outlet />
       </main>
       <BottomTabs />

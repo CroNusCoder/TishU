@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon, PlusIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -192,6 +193,7 @@ export function Templates() {
       </header>
 
       <div className="flex flex-col gap-4 px-4 pt-2 pb-6">
+        {list.isPending && <ListSkeleton />}
         {list.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load templates. Reload to try again.
@@ -215,7 +217,7 @@ export function Templates() {
                   className={cn(
                     "flex min-h-[84px] w-[150px] flex-none cursor-pointer flex-col gap-1 rounded-lg p-3 text-left text-foreground",
                     on
-                      ? "border-[1.5px] border-primary bg-accent/40"
+                      ? "border-[1.5px] border-primary bg-accent/30"
                       : "border border-border bg-card",
                   )}
                 >

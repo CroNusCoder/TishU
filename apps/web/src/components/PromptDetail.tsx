@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BackIcon, PencilIcon, TasksIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ export function PromptDetail({ id }: { id: string }) {
         )}
       </header>
 
+      {query.isPending && <ListSkeleton className="px-5 pt-2" rows={3} />}
       {query.isError && (
         <p role="alert" className="px-5 text-base text-danger">
           We couldn&apos;t find that prompt. It may have been archived.

@@ -25,8 +25,14 @@ export function Avatar({
   );
 }
 
+/** On a card's main link, so the whole card is the tap target. The card needs `data-card` and `relative`. */
+export const stretchedLink = "after:absolute after:inset-0 after:content-['']";
+
+/** Anything else in a stretched card, so it stays tappable on its own. */
+export const aboveStretch = "relative z-[1]";
+
 const promptChip =
-  "inline-flex items-center gap-1.5 self-start rounded-xs bg-accent px-2 py-1 text-xs font-medium text-link no-underline";
+  "relative z-[1] inline-flex min-h-11 items-center gap-1.5 self-start rounded-xs bg-accent px-2 py-1 text-xs font-medium text-link no-underline";
 
 export function PromptChip({ title, id }: { title: string; id?: string | null | undefined }) {
   if (!id) {

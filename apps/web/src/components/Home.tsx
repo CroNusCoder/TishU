@@ -18,8 +18,16 @@ import {
   ProjectsIcon,
   SearchIcon,
 } from "@/components/icons";
-import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
+import {
+  aboveStretch,
+  Avatar,
+  NewTaskButton,
+  NewTaskFab,
+  PromptChip,
+  stretchedLink,
+} from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { ListSkeleton } from "@/components/Skeleton";
 import { useMe } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
 import { useSetTaskStatus } from "@/lib/tasks";
@@ -44,14 +52,18 @@ function HomeTask({
   return (
     <div
       data-testid="home-task"
-      className="flex items-start gap-3 rounded-lg border border-border bg-card p-3.5"
+      data-card
+      className="relative flex items-start gap-3 rounded-lg border border-border bg-card p-3.5"
     >
       {/* The box is 24px as designed; the button around it makes the 44px target. */}
       <button
         type="button"
         aria-label={`Mark done: ${task.title}`}
         onClick={onDone}
-        className="-m-2.5 flex size-11 flex-none cursor-pointer items-center justify-center"
+        className={cn(
+          aboveStretch,
+          "-m-2.5 flex size-11 flex-none cursor-pointer items-center justify-center",
+        )}
       >
         <span className="mt-px size-6 rounded-md border-2 border-control bg-card" />
       </button>
@@ -59,7 +71,11 @@ function HomeTask({
         <Link
           to="/tasks/$id"
           params={{ id: task.id }}
-          className="text-md leading-[1.35] font-semibold text-foreground no-underline hover:text-foreground"
+          data-stretched
+          className={cn(
+            stretchedLink,
+            "text-md leading-[1.35] font-semibold text-foreground no-underline hover:text-foreground",
+          )}
         >
           {task.title}
         </Link>
@@ -203,6 +219,7 @@ export function Home() {
           </div>
         )}
 
+        {home.isPending && <ListSkeleton />}
         {home.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load your tasks. Reload to try again.

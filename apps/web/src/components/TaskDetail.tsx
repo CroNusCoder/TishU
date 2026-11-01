@@ -23,6 +23,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ArrowIcon, BackIcon, CloseIcon, MoreIcon, PaperclipIcon } from "@/components/icons";
+import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
@@ -289,7 +290,7 @@ function CommentBox({ task, upload }: { task: Task; upload: ReturnType<typeof us
           That comment didn&apos;t send. Try again.
         </p>
       )}
-      <div className="flex min-h-[46px] items-center gap-2 rounded-md border border-border bg-background pr-1.5 pl-3">
+      <div className="focus-box flex min-h-[46px] items-center gap-2 rounded-md border border-border bg-background pr-1.5 pl-3">
         <label className="min-w-0 flex-1">
           <span className="sr-only">Write a comment</span>
           <input
@@ -603,6 +604,7 @@ export function TaskDetail({ id }: { id: string }) {
         {task?.can.edit && <MoreMenu task={task} />}
       </header>
 
+      {query.isPending && <ListSkeleton className="px-5 pt-2" rows={4} />}
       {query.isError && (
         <p role="alert" className="px-5 text-base text-danger">
           We couldn&apos;t find that task. It may have been archived, or you may not have access.

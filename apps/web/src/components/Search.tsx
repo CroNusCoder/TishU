@@ -118,8 +118,9 @@ export function Search() {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-card md:border-x md:border-border">
+      <h1 className="sr-only">Search</h1>
       <header className="flex items-center gap-2 border-b border-border px-4 pt-4 pb-2.5">
-        <label className="flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-3 text-muted-foreground">
+        <label className="focus-box flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-3 text-muted-foreground">
           <SearchIcon size={18} />
           <input
             type="search"

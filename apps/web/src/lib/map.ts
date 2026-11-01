@@ -17,7 +17,7 @@ export const STATUS_LABELS: Record<ProjectStatus, string> = {
 export const STATUS_PILL: Record<ProjectStatus, string> = {
   live: "bg-ok-soft text-ok",
   building: "bg-accent text-link",
-  planned: "bg-muted text-muted-foreground",
+  planned: "bg-muted text-secondary-foreground",
 };
 
 export type NextTone = "overdue" | "today" | "later" | "none";

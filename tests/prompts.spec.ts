@@ -85,6 +85,26 @@ test("add a prompt, fill it in, edit, restore, and assign it as a task", async (
   await expect(page.getByTestId("prompt-preview")).toContainText("Act as an HR interviewer");
 });
 
+test("a long prompt's preview shows exactly two lines", async ({ page }) => {
+  await page.goto("/prompts");
+  const preview = page
+    .getByTestId("prompt-card")
+    .filter({ hasText: "MCQ generator" })
+    .locator(".line-clamp-2");
+  await expect(preview).toBeVisible();
+  const { height, lineHeight } = await preview.evaluate((el) => ({
+    height: el.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+  }));
+  expect(Math.round(height / lineHeight)).toBe(2);
+  // And the box around it stops there, so no third line shows in its padding.
+  const outer = await preview.evaluate((el) => {
+    const parent = el.parentElement as HTMLElement;
+    return parent.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+  });
+  expect(outer).toBeGreaterThan(0);
+});
+
 test("the library searches and filters by tag", async ({ page }) => {
   await page.goto("/prompts");
   await expect(page.getByTestId("prompt-card").filter({ hasText: "MCQ generator" })).toBeVisible();
