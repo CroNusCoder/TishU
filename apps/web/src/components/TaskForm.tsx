@@ -31,6 +31,9 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
   high: "High",
 };
 const DEFAULT_TIME = "21:00";
+const notifyRow =
+  "flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3.5 text-md [&:not(:first-child)]:border-t [&:not(:first-child)]:border-muted";
+const notifyBox = "size-[22px] flex-none accent-primary";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const dateBox =
@@ -64,6 +67,9 @@ export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: str
   const [time, setTime] = useState(existing?.time ?? DEFAULT_TIME);
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
   const [today] = useState(() => istDay(Date.now()));
+  const [notifyAssignee, setNotifyAssignee] = useState(true);
+  const [remindBefore, setRemindBefore] = useState(task?.remindBefore ?? true);
+  const [remindAtDeadline, setRemindAtDeadline] = useState(task?.remindAtDeadline ?? true);
   const prompts = useQuery(promptsQuery);
   // `undefined` until someone chooses, so "Assign as task" can preselect once the list has loaded.
   const [chosenVersion, setChosenVersion] = useState<string | null | undefined>(
@@ -116,6 +122,9 @@ export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: str
           priority,
           dueAt,
           promptVersionId,
+          notifyAssignee,
+          remindBefore,
+          remindAtDeadline,
         });
         return made.id;
       }
@@ -128,6 +137,8 @@ export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: str
       if (priority !== task.priority) change.priority = priority;
       if (dueAt !== task.dueAt) change.dueAt = dueAt;
       if (promptVersionId !== task.promptVersionId) change.promptVersionId = promptVersionId;
+      if (remindBefore !== task.remindBefore) change.remindBefore = remindBefore;
+      if (remindAtDeadline !== task.remindAtDeadline) change.remindAtDeadline = remindAtDeadline;
       if (Object.keys(change).length > 0) {
         await api.patch(okResponseSchema, `/api/tasks/${task.id}`, change);
       }
@@ -374,10 +385,41 @@ export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: str
           </div>
         </div>
 
-        {!task && assigneeName && (
-          <p className="text-sm text-muted-foreground">
-            This goes straight onto {assigneeName === "you" ? "your" : `${assigneeName}'s`} list.
-          </p>
+        {assigneeName && (
+          <div className="flex flex-col gap-2">
+            <span className={fieldLabel}>Notify {assigneeName} in TishU</span>
+            <div className="flex flex-col rounded-md border border-border bg-card">
+              {!task && (
+                <label className={notifyRow}>
+                  When assigned
+                  <input
+                    type="checkbox"
+                    checked={notifyAssignee}
+                    onChange={(e) => setNotifyAssignee(e.target.checked)}
+                    className={notifyBox}
+                  />
+                </label>
+              )}
+              <label className={notifyRow}>
+                3 hours before deadline
+                <input
+                  type="checkbox"
+                  checked={remindBefore}
+                  onChange={(e) => setRemindBefore(e.target.checked)}
+                  className={notifyBox}
+                />
+              </label>
+              <label className={notifyRow}>
+                If still not done at deadline
+                <input
+                  type="checkbox"
+                  checked={remindAtDeadline}
+                  onChange={(e) => setRemindAtDeadline(e.target.checked)}
+                  className={notifyBox}
+                />
+              </label>
+            </div>
+          </div>
         )}
         {save.isError && (
           <p role="alert" className="text-sm text-danger">

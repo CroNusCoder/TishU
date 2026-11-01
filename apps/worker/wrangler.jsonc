@@ -9,6 +9,7 @@
     "run_worker_first": ["/api/*"],
   },
   "observability": { "enabled": true },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ENVIRONMENT": "local",
     "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
@@ -28,6 +29,7 @@
   "env": {
     "staging": {
       "name": "tishu-staging",
+      "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "staging",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
@@ -46,6 +48,7 @@
     },
     "production": {
       "name": "tishu-production",
+      "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",

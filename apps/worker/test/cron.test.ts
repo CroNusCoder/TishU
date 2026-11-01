@@ -1,0 +1,658 @@
+import { env } from "cloudflare:workers";
+import { istDateTime } from "@tishu/shared";
+import { and, eq, isNull } from "drizzle-orm";
+import { ulid } from "ulid";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { lastCronRun, runCron, scheduled } from "../src/cron";
+import {
+  checkins,
+  memberCodes,
+  members,
+  notifications,
+  pushSubscriptions,
+  reminders,
+  sessions,
+  tasks,
+} from "../src/db/schema";
+import type { Runtime } from "../src/notify";
+import { toBase64Url } from "../src/push";
+import { as, db, makeTeam, signIn } from "./helpers";
+
+type Team = Awaited<ReturnType<typeof makeTeam>>;
+
+// A run looks across every team, and storage is shared within a file, so each test starts empty.
+beforeEach(async () => {
+  await db().run("DELETE FROM teams");
+  await db().run("DELETE FROM cron_runs");
+});
+
+// All of these are IST. A fake clock is passed straight to runCron and set for the API calls.
+const DAY = "2026-06-10";
+const at = (time: string, day = DAY) => istDateTime(day, time);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+const runtime = (fetchFn?: Runtime["fetchFn"]): Runtime & { pending: Promise<unknown>[] } => {
+  const pending: Promise<unknown>[] = [];
+  return {
+    db: db(),
+    keys: fetchFn
+      ? {
+          VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY,
+          VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY,
+          VAPID_SUBJECT: "https://tishu.test",
+        }
+      : {},
+    waitUntil: (work) => pending.push(work),
+    ...(fetchFn ? { fetchFn } : {}),
+    pending,
+  };
+};
+
+async function withClock<T>(now: number, work: () => Promise<T>) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  try {
+    return await work();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function addTask(
+  team: Team,
+  now: number,
+  fields: Record<string, unknown>,
+  who = team.adminId,
+) {
+  return withClock(now, async () => {
+    const res = await as(who, "/api/tasks", {
+      body: { projectId: team.projectA, title: "Draft MCQs", assigneeId: team.internId, ...fields },
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  });
+}
+
+const patch = (team: Team, now: number, id: string, body: unknown) =>
+  withClock(now, () => as(team.adminId, `/api/tasks/${id}`, { method: "PATCH", body }));
+
+const unsent = async (id: string) => {
+  const rows = await db()
+    .select()
+    .from(reminders)
+    .where(and(eq(reminders.taskId, id), isNull(reminders.sentAt)));
+  return rows.map((r) => [r.kind, r.memberId, r.fireAt] as const).sort((a, b) => a[2] - b[2]);
+};
+
+const inbox = async (memberId: string, kind?: string) => {
+  const rows = await db().select().from(notifications).where(eq(notifications.memberId, memberId));
+  return rows.filter((n) => !kind || n.kind === kind);
+};
+
+async function fakeSubscription(team: Team, memberId: string) {
+  const session = await signIn(memberId);
+  const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+    "deriveBits",
+  ])) as CryptoKeyPair;
+  await db()
+    .insert(pushSubscriptions)
+    .values({
+      id: ulid(),
+      teamId: team.teamId,
+      memberId,
+      sessionId: session.row.id,
+      platform: "web",
+      endpoint: `https://fcm.googleapis.com/fcm/send/${memberId}`,
+      p256dh: toBase64Url(
+        new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer),
+      ),
+      auth: toBase64Url(crypto.getRandomValues(new Uint8Array(16))),
+      createdAt: Date.now(),
+    });
+}
+
+describe("saving a task writes its reminders", () => {
+  const NOW = at("09:00");
+
+  it("3 hours before by default, and at the deadline", async () => {
+    const team = await makeTeam();
+    const dueAt = at("21:00");
+    const id = await addTask(team, NOW, { dueAt });
+    expect(await unsent(id)).toEqual([
+      ["due_soon", team.internId, dueAt - 3 * HOUR],
+      ["missed", team.internId, dueAt],
+    ]);
+  });
+
+  it("no assignee or no deadline means no reminders", async () => {
+    const team = await makeTeam();
+    expect(
+      await unsent(await addTask(team, NOW, { assigneeId: null, dueAt: at("21:00") })),
+    ).toEqual([]);
+    expect(await unsent(await addTask(team, NOW, { dueAt: null }))).toEqual([]);
+  });
+
+  it("skips anything already past", async () => {
+    const team = await makeTeam();
+    const soon = await addTask(team, NOW, { dueAt: NOW + HOUR });
+    expect((await unsent(soon)).map((r) => r[0])).toEqual(["missed"]);
+    expect(await unsent(await addTask(team, NOW, { dueAt: NOW - HOUR }))).toEqual([]);
+  });
+
+  it("honours the new task form's choices", async () => {
+    const team = await makeTeam();
+    const dueAt = at("21:00");
+    const none = await addTask(team, NOW, { dueAt, remindBefore: false, remindAtDeadline: false });
+    expect(await unsent(none)).toEqual([]);
+    const onlyDeadline = await addTask(team, NOW, { dueAt, remindBefore: false });
+    expect((await unsent(onlyDeadline)).map((r) => r[0])).toEqual(["missed"]);
+  });
+
+  it("changing the deadline rewrites them", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, NOW, { dueAt: at("21:00") });
+    const later = at("23:00");
+    await patch(team, NOW, id, { dueAt: later });
+    expect((await unsent(id)).map((r) => r[2])).toEqual([later - 3 * HOUR, later]);
+    await patch(team, NOW, id, { dueAt: null });
+    expect(await unsent(id)).toEqual([]);
+  });
+
+  it("changing the assignee moves them to the new person", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, NOW, { dueAt: at("21:00") });
+    await patch(team, NOW, id, { assigneeId: team.adminId });
+    expect((await unsent(id)).map((r) => r[1])).toEqual([team.adminId, team.adminId]);
+    await patch(team, NOW, id, { assigneeId: null });
+    expect(await unsent(id)).toEqual([]);
+  });
+
+  it("finishing removes them, and reopening brings them back", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, NOW, { dueAt: at("21:00") });
+    await patch(team, NOW, id, { status: "done" });
+    expect(await unsent(id)).toEqual([]);
+    await patch(team, NOW, id, { status: "doing" });
+    expect(await unsent(id)).toHaveLength(2);
+  });
+
+  it("changing something else leaves them alone, and archiving removes them", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, NOW, { dueAt: at("21:00") });
+    const before = await db().select().from(reminders).where(eq(reminders.taskId, id));
+    await patch(team, NOW, id, { title: "New title" });
+    const after = await db().select().from(reminders).where(eq(reminders.taskId, id));
+    expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id));
+
+    await withClock(NOW, () => as(team.adminId, `/api/tasks/${id}/archive`, { body: {} }));
+    expect(await unsent(id)).toEqual([]);
+  });
+});
+
+describe("sending reminders", () => {
+  const NOW = at("09:00");
+
+  it("a task due in 3 hours 10 minutes reminds within 15 minutes, not before", async () => {
+    const team = await makeTeam();
+    const dueAt = NOW + 3 * HOUR + 10 * MINUTE;
+    await addTask(team, NOW, { dueAt });
+
+    await runCron(runtime(), NOW + 5 * MINUTE);
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+
+    await runCron(runtime(), NOW + 15 * MINUTE);
+    const [note] = await inbox(team.internId, "due_soon");
+    expect(note).toMatchObject({ title: "Due soon:", kind: "due_soon" });
+    expect(note?.body).toContain("Draft MCQs");
+    expect(note?.link).toMatch(/^\/tasks\//);
+  });
+
+  it("only sends once, whatever runs after it", async () => {
+    const team = await makeTeam();
+    await addTask(team, NOW, { dueAt: at("21:00") });
+    await runCron(runtime(), at("18:00"));
+    await runCron(runtime(), at("18:05"));
+    await runCron(runtime(), at("18:10"));
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
+  });
+
+  it("a missed deadline reaches the assignee and admins, once each", async () => {
+    const team = await makeTeam();
+    await addTask(team, NOW, { dueAt: at("21:00") });
+    const second = await team.addMember("Second", "admin");
+    await runCron(runtime(), at("21:01"));
+    for (const person of [team.internId, team.adminId, second]) {
+      const [note] = await inbox(person, "missed");
+      expect(note).toMatchObject({ title: "Missed deadline:", body: "Draft MCQs · Intern" });
+    }
+    expect(await inbox(team.memberId, "missed")).toEqual([]);
+  });
+
+  it("an admin who is the assignee is told once, not twice", async () => {
+    const team = await makeTeam();
+    await addTask(team, NOW, { dueAt: at("21:00"), assigneeId: team.adminId });
+    await runCron(runtime(), at("21:01"));
+    expect(await inbox(team.adminId, "missed")).toHaveLength(1);
+  });
+
+  it("a finished task sends nothing, even if a row is somehow left behind", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, NOW, { dueAt: at("21:00") });
+    await db().update(tasks).set({ status: "done" }).where(eq(tasks.id, id));
+    await runCron(runtime(), at("21:01"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+    expect(await inbox(team.internId, "missed")).toEqual([]);
+    expect(await unsent(id)).toEqual([]);
+  });
+
+  it("stops at its budget and the next run carries on", async () => {
+    const team = await makeTeam();
+    const dueAt = at("21:00");
+    for (let i = 0; i < 22; i += 1) {
+      await db()
+        .insert(reminders)
+        .values({
+          id: ulid(),
+          teamId: team.teamId,
+          taskId: await addTask(team, NOW, {
+            title: `T${i}`,
+            dueAt: at("23:00"),
+            remindBefore: false,
+          }),
+          memberId: team.internId,
+          kind: "due_soon",
+          fireAt: dueAt,
+        });
+    }
+    await runCron(runtime(), at("21:30"));
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(15);
+    await runCron(runtime(), at("21:35"));
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(22);
+  });
+});
+
+describe("quiet hours: reminders wait until morning, and the inbox still updates", () => {
+  const NOW = at("09:00");
+
+  it("a reminder at 11 PM goes to the inbox now, and the push at 7 AM", async () => {
+    const team = await makeTeam();
+    await fakeSubscription(team, team.internId);
+    const dueAt = at("02:00", "2026-06-11");
+    // Only the 3-hours-before reminder, so the pushes counted below are this one's.
+    await addTask(team, NOW, { dueAt, remindAtDeadline: false });
+
+    const calls: string[] = [];
+    const fetchFn = async (url: string) => {
+      calls.push(url);
+      return { status: 201 };
+    };
+
+    let run = runtime(fetchFn);
+    await runCron(run, dueAt - 3 * HOUR);
+    await Promise.all(run.pending);
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
+    expect(calls).toEqual([]);
+
+    run = runtime(fetchFn);
+    await runCron(run, at("06:55", "2026-06-11"));
+    await Promise.all(run.pending);
+    expect(calls).toEqual([]);
+
+    run = runtime(fetchFn);
+    await runCron(run, at("07:00", "2026-06-11"));
+    await Promise.all(run.pending);
+    expect(calls).toHaveLength(1);
+    // No second inbox row: only the push was held back.
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
+  });
+
+  it("a deadline missed overnight is pushed in the morning too", async () => {
+    const team = await makeTeam();
+    await fakeSubscription(team, team.internId);
+    const dueAt = at("02:00", "2026-06-11");
+    await addTask(team, NOW, { dueAt, remindBefore: false });
+    const calls: string[] = [];
+    const fetchFn = async (url: string) => {
+      calls.push(url);
+      return { status: 201 };
+    };
+    let run = runtime(fetchFn);
+    await runCron(run, dueAt + 5 * MINUTE);
+    await Promise.all(run.pending);
+    expect(calls).toEqual([]);
+    expect(await inbox(team.internId, "missed")).toHaveLength(1);
+
+    run = runtime(fetchFn);
+    await runCron(run, at("07:00", "2026-06-11"));
+    await Promise.all(run.pending);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("a push held until morning is dropped if the task got done overnight", async () => {
+    const team = await makeTeam();
+    await fakeSubscription(team, team.internId);
+    const dueAt = at("02:00", "2026-06-11");
+    const id = await addTask(team, NOW, { dueAt });
+    const calls: string[] = [];
+    const fetchFn = async (url: string) => {
+      calls.push(url);
+      return { status: 201 };
+    };
+
+    await runCron(runtime(fetchFn), dueAt - 3 * HOUR);
+    await db().update(tasks).set({ status: "done" }).where(eq(tasks.id, id));
+    const run = runtime(fetchFn);
+    await runCron(run, at("07:00", "2026-06-11"));
+    await Promise.all(run.pending);
+    expect(calls).toEqual([]);
+  });
+
+  it("a reminder outside quiet hours pushes straight away", async () => {
+    const team = await makeTeam();
+    await fakeSubscription(team, team.internId);
+    await addTask(team, NOW, { dueAt: at("21:00") });
+    const calls: string[] = [];
+    const run = runtime(async (url) => {
+      calls.push(url);
+      return { status: 201 };
+    });
+    await runCron(run, at("18:00"));
+    await Promise.all(run.pending);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("the 9 AM summary, at 03:30 UTC", () => {
+  const SUMMARY = at("09:00");
+
+  it("is exactly 9 AM IST", () => {
+    expect(new Date(SUMMARY).toISOString()).toBe("2026-06-10T03:30:00.000Z");
+  });
+
+  it("lists what's due today, and a task due 23:30 IST counts as today", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { title: "Tonight", dueAt: at("21:00") });
+    await addTask(team, at("08:00"), { title: "Late", dueAt: at("23:30") });
+    await addTask(team, at("08:00"), { title: "Tomorrow", dueAt: at("00:30", "2026-06-11") });
+    await runCron(runtime(), SUMMARY);
+    const [note] = await inbox(team.internId, "summary");
+    expect(note).toMatchObject({ title: "Due today:", kind: "summary" });
+    expect(note?.body).toContain("Tonight (9 PM)");
+    expect(note?.body).toContain("Late (11:30 PM)");
+    expect(note?.body).not.toContain("Tomorrow");
+  });
+
+  it("mentions anything overdue", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00", "2026-06-09"), {
+      title: "Old",
+      dueAt: at("20:00", "2026-06-09"),
+    });
+    await runCron(runtime(), SUMMARY);
+    const [note] = await inbox(team.internId, "summary");
+    expect(note).toMatchObject({ title: "Overdue:", body: "1 overdue" });
+  });
+
+  it("nobody gets a summary of nothing", async () => {
+    const team = await makeTeam();
+    await runCron(runtime(), SUMMARY);
+    expect(await inbox(team.internId, "summary")).toEqual([]);
+  });
+
+  it("sends once a day, not before its time, and not hours late", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+
+    await runCron(runtime(), at("08:55"));
+    expect(await inbox(team.internId, "summary")).toEqual([]);
+
+    await runCron(runtime(), at("09:00"));
+    await runCron(runtime(), at("09:05"));
+    expect(await inbox(team.internId, "summary")).toHaveLength(1);
+
+    // Too late the next day, if the cron was down all morning.
+    const next = await makeTeam();
+    await addTask(next, at("08:00"), { dueAt: at("21:00") });
+    await runCron(runtime(), at("12:00"));
+    expect(await inbox(next.internId, "summary")).toEqual([]);
+  });
+
+  it("a run a little late, after a cron outage, still sends", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+    await runCron(runtime(), at("11:00"));
+    expect(await inbox(team.internId, "summary")).toHaveLength(1);
+  });
+
+  it("sends again the next day", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00", "2026-06-11") });
+    await runCron(runtime(), at("09:00"));
+    expect(await inbox(team.internId, "summary")).toEqual([]);
+    await runCron(runtime(), at("09:00", "2026-06-11"));
+    expect(await inbox(team.internId, "summary")).toHaveLength(1);
+  });
+
+  it("respects turning it off", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+    await db().update(members).set({ notifySummary: false }).where(eq(members.id, team.internId));
+    await runCron(runtime(), SUMMARY);
+    expect(await inbox(team.internId, "summary")).toEqual([]);
+  });
+});
+
+describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
+  const NUDGE = at("19:00");
+
+  it("is exactly 7 PM IST", () => {
+    expect(new Date(NUDGE).toISOString()).toBe("2026-06-10T13:30:00.000Z");
+  });
+
+  it("reaches anyone who hasn't posted today, once", async () => {
+    const team = await makeTeam();
+    await db().insert(checkins).values({
+      id: ulid(),
+      teamId: team.teamId,
+      memberId: team.memberId,
+      projectId: team.projectA,
+      day: DAY,
+      createdAt: NUDGE,
+    });
+    await runCron(runtime(), NUDGE);
+    await runCron(runtime(), NUDGE + 5 * MINUTE);
+    expect(await inbox(team.internId, "nudge")).toHaveLength(1);
+    expect(await inbox(team.adminId, "nudge")).toHaveLength(1);
+    expect(await inbox(team.memberId, "nudge")).toEqual([]);
+  });
+
+  it("yesterday's check-in doesn't count", async () => {
+    const team = await makeTeam();
+    await db().insert(checkins).values({
+      id: ulid(),
+      teamId: team.teamId,
+      memberId: team.internId,
+      projectId: team.projectA,
+      day: "2026-06-09",
+      createdAt: NUDGE,
+    });
+    await runCron(runtime(), NUDGE);
+    expect(await inbox(team.internId, "nudge")).toHaveLength(1);
+  });
+
+  it("not before 7 PM, and nobody who's been revoked or hasn't joined", async () => {
+    const team = await makeTeam();
+    const invited = await team.addMember("Invited", "intern", "invited");
+    const revoked = await team.addMember("Revoked", "intern", "revoked");
+    await runCron(runtime(), at("18:55"));
+    expect(await inbox(team.internId, "nudge")).toEqual([]);
+    await runCron(runtime(), NUDGE);
+    expect(await inbox(invited, "nudge")).toEqual([]);
+    expect(await inbox(revoked, "nudge")).toEqual([]);
+  });
+});
+
+describe("the unused-code warning", () => {
+  const NOW = at("12:00");
+
+  it("warns admins 6 hours before expiry, once", async () => {
+    const team = await makeTeam();
+    const newcomer = await team.addMember("Newcomer", "intern", "invited");
+    await team.codeFor(newcomer, 48, NOW - 42 * HOUR);
+
+    await runCron(runtime(), NOW - 5 * MINUTE);
+    expect(await inbox(team.adminId, "code_unused")).toEqual([]);
+
+    await runCron(runtime(), NOW);
+    await runCron(runtime(), NOW + 5 * MINUTE);
+    const notes = await inbox(team.adminId, "code_unused");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ title: "Newcomer", link: "/admin" });
+    expect(await inbox(team.internId, "code_unused")).toEqual([]);
+  });
+
+  it("not for a code that's been used or has already expired", async () => {
+    const team = await makeTeam();
+    const used = await team.addMember("Used", "intern", "active");
+    await team.codeFor(used, 48, NOW - 42 * HOUR);
+    await db().update(memberCodes).set({ usedAt: NOW }).where(eq(memberCodes.memberId, used));
+    const expired = await team.addMember("Expired", "intern", "invited");
+    await team.codeFor(expired, 1, NOW - 2 * HOUR);
+    await runCron(runtime(), NOW);
+    expect(await inbox(team.adminId, "code_unused")).toEqual([]);
+  });
+});
+
+describe("once a day", () => {
+  it("signs out anyone past their end date, and the team sees it", async () => {
+    const team = await makeTeam();
+    const leaver = await team.addMember("Leaver", "intern", "active", at("08:00"));
+    await signIn(leaver);
+    await runCron(runtime(), at("12:00"));
+    const [row] = await db().select().from(members).where(eq(members.id, leaver));
+    expect(row?.status).toBe("revoked");
+    expect(await db().select().from(sessions).where(eq(sessions.memberId, leaver))).toEqual([]);
+  });
+
+  it("only looks once per IST day", async () => {
+    const team = await makeTeam();
+    await runCron(runtime(), at("12:00"));
+    const late = await team.addMember("Late", "intern", "active", at("12:30"));
+    await runCron(runtime(), at("13:00"));
+    let [row] = await db().select().from(members).where(eq(members.id, late));
+    expect(row?.status).toBe("active");
+    await runCron(runtime(), at("00:05", "2026-06-11"));
+    [row] = await db().select().from(members).where(eq(members.id, late));
+    expect(row?.status).toBe("revoked");
+  });
+});
+
+describe("the run itself", () => {
+  it("saves its run time", async () => {
+    await runCron(runtime(), at("12:00"));
+    expect(await lastCronRun(db())).toBe(at("12:00"));
+    await runCron(runtime(), at("12:05"));
+    expect(await lastCronRun(db())).toBe(at("12:05"));
+  });
+
+  it("the scheduled handler runs it, at the time the trigger gives", async () => {
+    const work: Promise<unknown>[] = [];
+    scheduled(
+      {
+        scheduledTime: at("15:00"),
+        cron: "*/5 * * * *",
+        noRetry: () => undefined,
+      } as ScheduledController,
+      env,
+      { waitUntil: (p: Promise<unknown>) => work.push(p) } as unknown as ExecutionContext,
+    );
+    await Promise.all(work);
+    expect(await lastCronRun(db())).toBe(at("15:00"));
+  });
+
+  it("the admin dashboard's warning: over 15 minutes old, or never run", async () => {
+    const team = await makeTeam();
+    const health = (now: number) =>
+      withClock(now, async () => {
+        const res = await as(team.adminId, "/api/team/health");
+        expect(res.status).toBe(200);
+        return (await res.json()) as { lastCronAt: number | null; stale: boolean };
+      });
+    await runCron(runtime(), at("12:00"));
+    expect(await health(at("12:14"))).toEqual({ lastCronAt: at("12:00"), stale: false });
+    expect(await health(at("12:16"))).toEqual({ lastCronAt: at("12:00"), stale: true });
+  });
+
+  it("the health check is for admins", async () => {
+    const team = await makeTeam();
+    expect((await as(team.internId, "/api/team/health")).status).toBe(403);
+    expect((await as(team.memberId, "/api/team/health")).status).toBe(403);
+  });
+});
+
+describe("preferences", () => {
+  const prefs = async (who: string) =>
+    ((await (await as(who, "/api/me")).json()) as { preferences: Record<string, unknown> })
+      .preferences;
+
+  it("default to on, with the plan's quiet hours, and can be changed", async () => {
+    const team = await makeTeam();
+    expect(await prefs(team.internId)).toEqual({
+      summary: true,
+      taskDone: true,
+      overdue: true,
+      quietHours: { start: "22:00", end: "07:00" },
+    });
+    const res = await as(team.internId, "/api/me/preferences", {
+      method: "PATCH",
+      body: { summary: false, quietHours: { start: "23:00", end: "06:30" } },
+    });
+    expect(res.status).toBe(200);
+    expect(await prefs(team.internId)).toEqual({
+      summary: false,
+      taskDone: true,
+      overdue: true,
+      quietHours: { start: "23:00", end: "06:30" },
+    });
+    expect((await prefs(team.adminId)).summary).toBe(true);
+  });
+
+  it.each([
+    ["nothing", {}],
+    ["a bad time", { quietHours: { start: "25:00", end: "07:00" } }],
+    ["a wrong type", { summary: "yes" }],
+    ["something unknown", { role: "admin" }],
+  ])("rejects %s", async (_name, body) => {
+    const team = await makeTeam();
+    const res = await as(team.internId, "/api/me/preferences", { method: "PATCH", body });
+    expect(res.status).toBe(400);
+  });
+
+  it("turning off done alerts stops them for that person only", async () => {
+    const team = await makeTeam();
+    const second = await team.addMember("Second", "admin");
+    const id = await addTask(team, Date.now(), {}, team.adminId);
+    await db().update(members).set({ notifyDone: false }).where(eq(members.id, team.adminId));
+    await as(team.internId, `/api/tasks/${id}`, { method: "PATCH", body: { status: "done" } });
+    expect(await inbox(team.adminId, "done")).toEqual([]);
+    expect(await inbox(second, "done")).toEqual([]);
+  });
+
+  it("turning off overdue alerts stops the missed-deadline alert, for that person only", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("09:00"), { dueAt: at("21:00") });
+    await db().update(members).set({ notifyOverdue: false }).where(eq(members.id, team.adminId));
+    await runCron(runtime(), at("21:01"));
+    expect(await inbox(team.adminId, "missed")).toEqual([]);
+    expect(await inbox(team.internId, "missed")).toHaveLength(1);
+  });
+
+  it("the new task form can skip telling the assignee", async () => {
+    const team = await makeTeam();
+    await addTask(team, Date.now(), { notifyAssignee: false });
+    expect(await inbox(team.internId, "assigned")).toEqual([]);
+    await addTask(team, Date.now(), {});
+    expect(await inbox(team.internId, "assigned")).toHaveLength(1);
+  });
+});

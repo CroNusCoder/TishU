@@ -1,8 +1,9 @@
 import type { NotificationKind } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
+import { inIds } from "./auth/access";
 import { type Db, getDb } from "./db/client";
-import { notifications, teams } from "./db/schema";
+import { members, notifications, teams } from "./db/schema";
 import { describeError } from "./lib/http";
 import { type FetchFn, type PushKeys, sendPushes } from "./push";
 
@@ -34,6 +35,28 @@ export const runtimeFor = (c: {
 export const snippet = (text: string, length = 120) =>
   text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 
+/** Team.dc.html's toggles. Everything else always goes through. */
+const OPT_OUT_COLUMNS = {
+  summary: members.notifySummary,
+  done: members.notifyDone,
+  missed: members.notifyOverdue,
+};
+
+async function withoutThoseWhoOptedOut(
+  db: Db,
+  teamId: string,
+  memberIds: string[],
+  kind: NotificationKind,
+) {
+  if (memberIds.length === 0 || !(kind in OPT_OUT_COLUMNS)) return memberIds;
+  const column = OPT_OUT_COLUMNS[kind as keyof typeof OPT_OUT_COLUMNS];
+  const rows = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.teamId, teamId), inIds(members.id, memberIds), eq(column, false)));
+  return memberIds.filter((id) => !rows.some((row) => row.id === id));
+}
+
 /**
  * Writes one inbox row per person, then pushes to their devices inside `waitUntil`. Nobody is notified of their own action, so
  * pass who did it as `actorId`; scheduled alerts pass `null`. Updates `changed_at` so the bell refreshes on everyone's next
@@ -46,7 +69,8 @@ export async function notify(
   now = Date.now(),
 ) {
   const { db } = runtime;
-  const recipients = [...new Set(memberIds)].filter((id) => id !== actorId);
+  const wanted = [...new Set(memberIds)].filter((id) => id !== actorId);
+  const recipients = await withoutThoseWhoOptedOut(db, teamId, wanted, notice.kind);
   if (recipients.length === 0) return recipients;
   try {
     await db.batch([

@@ -1,4 +1,6 @@
 import {
+  DEFAULT_QUIET_HOURS,
+  updatePreferencesRequestSchema,
   joinRequestSchema,
   type JoinResponse,
   type MeResponse,
@@ -142,7 +144,28 @@ me.get("/", async (c) => {
       assignOthers: canAssignOthers(c.var.auth),
       editPrompts: canEditPrompts(c.var.auth),
     },
+    preferences: {
+      summary: member.notifySummary,
+      taskDone: member.notifyDone,
+      overdue: member.notifyOverdue,
+      quietHours: member.quietHours ?? DEFAULT_QUIET_HOURS,
+    },
   });
+});
+
+me.patch("/preferences", async (c) => {
+  const { member, team } = c.var.auth;
+  const body = await parseJson(c, updatePreferencesRequestSchema);
+  await getDb(c.env)
+    .update(members)
+    .set({
+      ...(body.summary !== undefined && { notifySummary: body.summary }),
+      ...(body.taskDone !== undefined && { notifyDone: body.taskDone }),
+      ...(body.overdue !== undefined && { notifyOverdue: body.overdue }),
+      ...(body.quietHours !== undefined && { quietHours: body.quietHours }),
+    })
+    .where(and(eq(members.id, member.id), eq(members.teamId, team.id)));
+  return c.json({ ok: true });
 });
 
 export const logout = new Hono<AppEnv>();

@@ -23,6 +23,9 @@ export const createTaskRequestSchema = z.object({
   dueAt: dueAtSchema.optional(),
   promptVersionId: idSchema.nullable().optional(),
   checklist: z.array(labelSchema).max(100).optional(),
+  notifyAssignee: z.boolean().optional(),
+  remindBefore: z.boolean().optional(),
+  remindAtDeadline: z.boolean().optional(),
 });
 export type CreateTaskRequest = z.input<typeof createTaskRequestSchema>;
 
@@ -36,6 +39,8 @@ export const updateTaskRequestSchema = z
     priority: taskPrioritySchema.optional(),
     dueAt: dueAtSchema.optional(),
     promptVersionId: idSchema.nullable().optional(),
+    remindBefore: z.boolean().optional(),
+    remindAtDeadline: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0);
@@ -109,6 +114,8 @@ export const taskDetailSchema = taskSummarySchema.extend({
   projectPath: z.array(z.string()),
   promptVersionId: z.string().nullable(),
   promptVersion: z.number().nullable(),
+  remindBefore: z.boolean(),
+  remindAtDeadline: z.boolean(),
   checklist: z.array(checklistItemSchema),
   checklistDone: z.number(),
   checklistTotal: z.number(),

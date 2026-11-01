@@ -3,6 +3,7 @@ export const queryKeys = {
   changes: ["changes"],
   push: ["push"],
   team: ["team"],
+  teamHealth: ["team", "health"],
   projectTree: ["projects", "tree"],
   members: ["members"],
   memberOptions: ["members", "options"],

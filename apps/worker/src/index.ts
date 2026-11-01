@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { writeGuard } from "./auth/guards";
+import { scheduled } from "./cron";
 import { requireAuth } from "./auth/sessions";
 import { describeError } from "./lib/http";
 import { join, logout, me } from "./routes/auth";
@@ -70,4 +71,4 @@ app.onError((error, c) => {
   return c.json({ error: "server_error" }, 500);
 });
 
-export default app;
+export default { fetch: app.fetch, scheduled };

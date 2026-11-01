@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @tishu/worker db:generate",
     "db:migrate": "pnpm --filter @tishu/worker db:migrate",
     "db:seed": "pnpm --filter @tishu/worker db:seed",
+    "cron": "pnpm --filter @tishu/worker cron",
     "e2e": "pnpm --filter @tishu/web build && pnpm db:migrate && pnpm db:seed && playwright test",
     "admin:bootstrap": "pnpm --filter @tishu/worker admin:bootstrap"
   },

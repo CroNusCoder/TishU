@@ -27,7 +27,7 @@
 - [x] 14 Inbox
 - [x] 15 Make it installable
 - [~] 16 Web push
-- [ ] 17 Scheduled reminders
+- [x] 17 Scheduled reminders
 
 ## Week 5 — Map and team rhythm
 - [ ] 18 Project map
@@ -63,3 +63,4 @@
 - 14: notify() runs after the save and a failure there is only logged; a mentioned person gets one notification; everyone notified must still be able to see the task.
 - 15: Lighthouse has no PWA check since v12, so Chrome's Page.getInstallabilityErrors stands in; the service worker never touches /api; icons upscaled from the 256px logo.
 - 16: built and tested without a real phone; one VAPID pair for all environments; endpoints limited to real push services; the owner must add the secret for staging and production.
+- 17: unused-code warning checks every run, not daily, to honour 6 hours; the deadline toggle defaults on though the design shows off; nobody gets a summary of nothing; 15 people per run.

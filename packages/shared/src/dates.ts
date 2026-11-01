@@ -146,6 +146,17 @@ export function isQuietHour(
   return from <= until ? current >= from && current < until : current >= from || current < until;
 }
 
+/** When someone's current quiet hours end. */
+export function quietHoursEnd(
+  now: number,
+  quietHours: { start: string; end: string } | null | undefined,
+) {
+  const { end } = quietHours ?? DEFAULT_QUIET_HOURS;
+  const today = istDay(now);
+  const later = istDateTime(today, end);
+  return later > now ? later : istDateTime(addIstDays(today, 1), end);
+}
+
 /** A form's date and time, read as IST whatever the device's own time zone is. `time` is `HH:mm`. */
 export function istDateTime(day: string, time: string) {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);

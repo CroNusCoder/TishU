@@ -36,6 +36,7 @@ One Cloudflare Worker serves the web app and the API. A phone app (Expo) comes a
 - `pnpm db:generate`    drizzle-kit migration from schema changes
 - `pnpm db:migrate`     apply migrations to the LOCAL D1
 - `pnpm db:seed`        local sample data
+- `pnpm cron`           run the cron once against `pnpm dev`
 - `pnpm e2e`            Playwright (re-seeds the local database first)
 - `pnpm admin:bootstrap --env <staging|production>`  first admin; only the owner runs it
 

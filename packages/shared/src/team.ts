@@ -20,6 +20,12 @@ export const teamResponseSchema = z.object({
 });
 export type TeamResponse = z.infer<typeof teamResponseSchema>;
 
+export const teamHealthResponseSchema = z.object({
+  lastCronAt: z.number().nullable(),
+  stale: z.boolean(),
+});
+export type TeamHealthResponse = z.infer<typeof teamHealthResponseSchema>;
+
 export const updateSettingsRequestSchema = z
   .object({
     internsCanEditPrompts: z.boolean().optional(),

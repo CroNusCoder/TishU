@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/ensure-assets.mjs && node scripts/ensure-dev-vars.mjs && wrangler dev --port 8787",
+    "dev": "node scripts/ensure-assets.mjs && node scripts/ensure-dev-vars.mjs && wrangler dev --port 8787 --test-scheduled",
     "types": "wrangler types",
+    "cron": "node scripts/run-cron.mjs",
     "test": "node scripts/ensure-assets.mjs && vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

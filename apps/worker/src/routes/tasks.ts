@@ -22,6 +22,7 @@ import {
   members,
   mentions,
   prompts,
+  reminders,
   promptVersions,
   tasks as tasksTable,
   teams,
@@ -29,6 +30,7 @@ import {
 import { apiError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
+import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
 
@@ -149,6 +151,13 @@ tasks.post("/", async (c) => {
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
 
   const id = ulid(now);
+  const remindBefore = body.remindBefore ?? true;
+  const remindAtDeadline = body.remindAtDeadline ?? true;
+  const dueAt = body.dueAt ?? null;
+  const toRemind = remindersFor(
+    { id, teamId: auth.team.id, assigneeId, dueAt, status: "todo", remindBefore, remindAtDeadline },
+    now,
+  );
   await db.batch([
     db.insert(tasksTable).values({
       id,
@@ -159,11 +168,14 @@ tasks.post("/", async (c) => {
       assigneeId,
       createdBy: auth.member.id,
       priority: body.priority ?? "normal",
-      dueAt: body.dueAt ?? null,
+      dueAt,
       promptVersionId: body.promptVersionId ?? null,
+      remindBefore,
+      remindAtDeadline,
       createdAt: now,
       updatedAt: now,
     }),
+    ...toRemind.map((row) => db.insert(reminders).values(row)),
     ...(body.checklist ?? []).map((label, sort) =>
       db
         .insert(checklistItems)
@@ -171,11 +183,13 @@ tasks.post("/", async (c) => {
     ),
     touchTeam(db, auth.team.id, now),
   ]);
-  await notifyAboutTask(runtimeFor(c), auth, { id, projectId: body.projectId }, [assigneeId], {
-    kind: "assigned",
-    title: auth.member.name,
-    body: `assigned you "${body.title}"`,
-  });
+  if (body.notifyAssignee !== false) {
+    await notifyAboutTask(runtimeFor(c), auth, { id, projectId: body.projectId }, [assigneeId], {
+      kind: "assigned",
+      title: auth.member.name,
+      body: `assigned you "${body.title}"`,
+    });
+  }
   return c.json({ id, assigneeId }, 201);
 });
 
@@ -247,6 +261,8 @@ tasks.get("/:id", async (c) => {
         .map(({ id, name }) => ({ id, name })),
     })),
     people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
+    remindBefore: task.remindBefore,
+    remindAtDeadline: task.remindAtDeadline,
     can: { edit: canEditTask(auth, task), work: canWorkOnTask(auth, task) },
   });
 });
@@ -278,12 +294,34 @@ tasks.patch("/:id", async (c) => {
       ? { status, doneAt: status === "done" ? now : null }
       : {};
 
+  const updateTask = db
+    .update(tasksTable)
+    .set({ ...fields, ...statusChange, updatedAt: now })
+    .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id)));
+  const remindersChange =
+    fields.dueAt !== undefined ||
+    fields.assigneeId !== undefined ||
+    fields.remindBefore !== undefined ||
+    fields.remindAtDeadline !== undefined ||
+    statusChange.status !== undefined;
   await db.batch([
-    db
-      .update(tasksTable)
-      .set({ ...fields, ...statusChange, updatedAt: now })
-      .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+    updateTask,
     touchTeam(db, auth.team.id, now),
+    ...(remindersChange
+      ? rewriteReminders(
+          db,
+          {
+            id: task.id,
+            teamId: auth.team.id,
+            assigneeId,
+            dueAt: fields.dueAt === undefined ? task.dueAt : fields.dueAt,
+            status: statusChange.status ?? task.status,
+            remindBefore: fields.remindBefore ?? task.remindBefore,
+            remindAtDeadline: fields.remindAtDeadline ?? task.remindAtDeadline,
+          },
+          now,
+        )
+      : []),
   ]);
 
   const saved = { id: task.id, projectId };
@@ -323,6 +361,7 @@ tasks.post("/:id/archive", async (c) => {
       .update(tasksTable)
       .set({ archivedAt: now, updatedAt: now })
       .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+    clearReminders(db, { id: task.id, teamId: auth.team.id }),
     touchTeam(db, auth.team.id, now),
   ]);
   return c.json({ ok: true });

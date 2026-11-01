@@ -15,6 +15,13 @@
       "when": 1793490187373,
       "tag": "0001_fixed_johnny_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793492691515,
+      "tag": "0002_sweet_imperial_guard",
+      "breakpoints": true
     }
   ]
 }

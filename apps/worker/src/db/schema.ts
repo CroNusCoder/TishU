@@ -42,6 +42,9 @@ export const members = sqliteTable(
       .notNull()
       .default("invited"),
     quietHours: text("quiet_hours", { mode: "json" }).$type<{ start: string; end: string }>(),
+    notifySummary: integer("notify_summary", { mode: "boolean" }).notNull().default(true),
+    notifyDone: integer("notify_done", { mode: "boolean" }).notNull().default(true),
+    notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [index("members_team_idx").on(t.teamId)],
@@ -58,6 +61,7 @@ export const memberCodes = sqliteTable(
     codeHash: text("code_hash").notNull(),
     expiresAt: integer("expires_at").notNull(),
     usedAt: integer("used_at"),
+    warnedAt: integer("warned_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -217,6 +221,8 @@ export const tasks = sqliteTable(
       .default("normal"),
     dueAt: integer("due_at"),
     promptVersionId: text("prompt_version_id").references(() => promptVersions.id),
+    remindBefore: integer("remind_before", { mode: "boolean" }).notNull().default(true),
+    remindAtDeadline: integer("remind_at_deadline", { mode: "boolean" }).notNull().default(true),
     doneAt: integer("done_at"),
     archivedAt: integer("archived_at"),
     createdAt: createdAt(),
@@ -354,7 +360,10 @@ export const notifications = sqliteTable(
     readAt: integer("read_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("notifications_member_read_idx").on(t.memberId, t.readAt)],
+  (t) => [
+    index("notifications_member_read_idx").on(t.memberId, t.readAt),
+    index("notifications_member_kind_idx").on(t.memberId, t.kind, t.createdAt),
+  ],
 );
 
 export const pushSubscriptions = sqliteTable(
