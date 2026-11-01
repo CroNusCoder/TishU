@@ -16,6 +16,7 @@ import {
   type Role,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -220,6 +221,14 @@ function AddMemberForm({
               );
             })}
           </div>
+          {projects.length === 0 && (
+            <Link
+              to="/admin/projects"
+              className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"
+            >
+              Create a project first
+            </Link>
+          )}
         </div>
       )}
       <div className="grid grid-cols-2 gap-2.5">

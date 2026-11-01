@@ -124,6 +124,29 @@ function CheckinCard() {
   );
 }
 
+/** Tasks and interns both need a project, so a new team's admin starts here. */
+function FirstProjectCard() {
+  return (
+    <Link
+      to="/admin/projects"
+      className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3 text-foreground no-underline hover:text-foreground"
+    >
+      <span className="flex size-9 flex-none items-center justify-center rounded-md bg-accent text-link">
+        <ProjectsIcon size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
+        <span className="text-base font-semibold">Create your first project</span>
+        <span className="text-sm text-muted-foreground">
+          Tasks and interns need a project to belong to.
+        </span>
+      </span>
+      <span className="flex-none text-muted-foreground">
+        <ChevronRightIcon size={16} />
+      </span>
+    </Link>
+  );
+}
+
 function Bell() {
   const unread = useQuery(unreadQuery).data?.unread ?? 0;
   return (
@@ -201,6 +224,7 @@ export function Home() {
       </header>
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
+        {me?.member.role === "admin" && me.projects.length === 0 && <FirstProjectCard />}
         <CheckinCard />
         {data && (
           <div className="grid grid-cols-3 gap-2.5">

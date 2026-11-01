@@ -1,7 +1,7 @@
 import { memberOptionsResponseSchema, queryKeys } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { homeQuery } from "@/components/Home";
 import {
   HomeIcon,
@@ -42,6 +42,36 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
 ];
 
+// So an admin on any other screen can reach these. The designs only show them once you're already in the admin area.
+const ADMIN_LINKS: NavItem[] = [
+  { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
+  { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
+  { to: "/map", tab: "Map", sidebar: "Project map", icon: ProjectsIcon },
+];
+
+function SidebarLink({
+  item: { to, sidebar, icon: NavIcon },
+  children,
+}: {
+  item: NavItem;
+  children?: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      activeOptions={{ exact: to !== "/tasks" && to !== "/prompts" }}
+      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
+      activeProps={{
+        className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
+      }}
+    >
+      <NavIcon size={18} />
+      {sidebar}
+      {children}
+    </Link>
+  );
+}
+
 function TeamCodeCard() {
   const options = useQuery({
     queryKey: queryKeys.memberOptions,
@@ -81,27 +111,25 @@ function Sidebar() {
         )}
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {items.map(({ to, sidebar, icon: NavIcon }) => (
-          <Link
-            key={to}
-            to={to}
-            activeOptions={{ exact: to !== "/tasks" && to !== "/prompts" }}
-            className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
-            activeProps={{
-              className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
-            }}
-          >
-            <NavIcon size={18} />
-            {sidebar}
-            {to === "/" && overdue > 0 && (
+        {items.map((item) => (
+          <SidebarLink key={item.to} item={item}>
+            {item.to === "/" && overdue > 0 && (
               <span className="ml-auto rounded-lg bg-danger-soft px-[7px] py-px text-xs font-bold text-danger">
                 <span className="sr-only">, overdue: </span>
                 {overdue}
               </span>
             )}
-          </Link>
+          </SidebarLink>
         ))}
       </nav>
+      {!isAdmin && me?.member.role === "admin" && (
+        <nav aria-label="Admin" className="flex flex-col gap-0.5">
+          <div className="px-3 pb-1 text-sm font-semibold text-muted-foreground">Admin</div>
+          {ADMIN_LINKS.map((item) => (
+            <SidebarLink key={item.to} item={item} />
+          ))}
+        </nav>
+      )}
       {isAdmin && <TeamCodeCard />}
     </aside>
   );

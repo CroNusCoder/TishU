@@ -193,6 +193,30 @@ function InternSettings({
   );
 }
 
+/** The bottom tabs have no room for these, so this is how an admin reaches them on a phone. */
+function AdminLinks() {
+  const button =
+    "flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-center text-base font-semibold text-foreground no-underline hover:text-foreground";
+  return (
+    <section className="flex max-w-md flex-col gap-2.5">
+      <h2 className={sectionTitle}>Admin</h2>
+      <div className={`${card} p-3.5`}>
+        <div className="grid grid-cols-3 gap-2">
+          <Link to="/admin" className={button}>
+            Members
+          </Link>
+          <Link to="/admin/projects" className={button}>
+            Projects
+          </Link>
+          <Link to="/map" className={button}>
+            Project map
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PreferencesCard() {
   const queryClient = useQueryClient();
   const preferences = useMe()?.preferences;
@@ -428,6 +452,7 @@ export function Team() {
               </div>
             </section>
           )}
+          {isAdmin && <AdminLinks />}
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
           {isAdmin && data && <InternSettings settings={data.settings} />}

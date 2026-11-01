@@ -80,6 +80,12 @@ test("an intern sees the team but no admin controls", async ({ browser, request 
   await expect(intern.page.getByText("Interns can")).toHaveCount(0);
   await expect(intern.page.getByRole("link", { name: /Add member/ })).toHaveCount(0);
   await expect(intern.page.getByRole("button", { name: "Add a device" })).toBeVisible();
+  await expect(intern.page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
+
+  await intern.page.setViewportSize({ width: 1280, height: 800 });
+  await expect(intern.page.getByRole("link", { name: "Due soon" })).toBeVisible();
+  await expect(intern.page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
+  await intern.page.setViewportSize({ width: 390, height: 844 });
 
   await intern.page.goto("/admin");
   await expect(intern.page.getByRole("heading", { name: "Due soon" })).toBeVisible();
@@ -156,6 +162,7 @@ test("people and settings sit side by side on a laptop, in one column on a phone
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Members",
     "Add someone",
+    "Admin",
     "Interns can",
     "Notifications",
     "Your devices",
