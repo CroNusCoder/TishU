@@ -8,7 +8,8 @@ import {
 } from "@tishu/shared";
 import { and, asc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { ulid } from "ulid";
-import { getDb, type Db } from "./db/client";
+import { loadPeopleWhoCanSee } from "./auth/access";
+import { type Db, getDb } from "./db/client";
 import {
   auditLog,
   checkins,
@@ -22,7 +23,8 @@ import {
   tasks,
   teams,
 } from "./db/schema";
-import { notify, type Runtime } from "./notify";
+import { describeError } from "./lib/http";
+import { notify, notifyAdmins, type Runtime } from "./notify";
 import { sendPushes } from "./push";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
@@ -99,16 +101,6 @@ export async function endInternships(db: Db, now: number) {
   return ended.length;
 }
 
-async function activeAdmins(db: Db, teamId: string) {
-  const rows = await db
-    .select({ id: members.id })
-    .from(members)
-    .where(
-      and(eq(members.teamId, teamId), eq(members.role, "admin"), eq(members.status, "active")),
-    );
-  return rows.map((row) => row.id);
-}
-
 type Budget = { left: number };
 
 type DueRow = {
@@ -122,6 +114,7 @@ type DueRow = {
   dueAt: number | null;
   archivedAt: number | null;
   assigneeName: string | null;
+  projectId: string;
 };
 
 /** The words for a reminder, so a held-back push says the same as the inbox did. */
@@ -176,6 +169,7 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
       dueAt: tasks.dueAt,
       archivedAt: tasks.archivedAt,
       assigneeName: members.name,
+      projectId: tasks.projectId,
     })
     .from(reminders)
     .innerJoin(tasks, eq(tasks.id, reminders.taskId))
@@ -199,23 +193,32 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
           { teamId: row.teamId, memberIds: [row.memberId], message },
           now,
           runtime.fetchFn,
+        ).catch((error: Error) =>
+          console.error("Couldn't send a held push:", describeError(error)),
         ),
       );
       continue;
     }
 
-    const memberIds =
-      row.kind === "missed"
-        ? [row.memberId, ...(await activeAdmins(db, row.teamId))]
-        : [row.memberId];
     const message = reminderMessage(row.kind, row, now);
-    const kind = row.kind === "missed" ? "missed" : "due_soon";
-    const sent = await notify(
-      runtime,
-      { teamId: row.teamId, actorId: null, memberIds },
-      { kind, ...message },
-      now,
-    );
+    // Someone revoked, or taken off the project since, couldn't open it. Admins still hear about a missed deadline.
+    const people = await loadPeopleWhoCanSee(db, row.teamId, row.projectId);
+    const assignee = people.some((person) => person.id === row.memberId) ? [row.memberId] : [];
+    const target = { teamId: row.teamId, actorId: null };
+    const sent =
+      row.kind === "missed"
+        ? await notifyAdmins(
+            runtime,
+            { ...target, also: assignee },
+            { kind: "missed", ...message },
+            now,
+          )
+        : await notify(
+            runtime,
+            { ...target, memberIds: assignee },
+            { kind: "due_soon", ...message },
+            now,
+          );
     budget.left -= sent.length;
     await holdPushes(db, { recipients: sent, task: row, kind: row.kind }, now);
   }
@@ -247,9 +250,9 @@ async function warnUnusedCodes(runtime: Runtime, now: number, budget: Budget) {
 
   for (const code of codes) {
     await db.update(memberCodes).set({ warnedAt: now }).where(eq(memberCodes.id, code.id));
-    const sent = await notify(
+    const sent = await notifyAdmins(
       runtime,
-      { teamId: code.teamId, actorId: null, memberIds: await activeAdmins(db, code.teamId) },
+      { teamId: code.teamId, actorId: null },
       {
         kind: "code_unused",
         title: code.name,
@@ -399,5 +402,11 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     keys: env,
     waitUntil: (work) => ctx.waitUntil(work),
   };
-  ctx.waitUntil(runCron(runtime, controller.scheduledTime));
+  ctx.waitUntil(
+    runCron(runtime, controller.scheduledTime).catch((error: Error) => {
+      // Logs the cause, not Drizzle's message, which holds query parameters. Rethrown so Workers Logs marks the run failed.
+      console.error("Cron run failed:", describeError(error));
+      throw error;
+    }),
+  );
 }

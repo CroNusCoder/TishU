@@ -27,7 +27,7 @@ import {
   tasks as tasksTable,
   teams,
 } from "../db/schema";
-import { apiError, parseJson, parseQuery } from "../lib/http";
+import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
@@ -82,16 +82,21 @@ async function notifyAboutTask(
 ) {
   const recipients = memberIds.filter((id): id is string => id !== null && id !== auth.member.id);
   if (recipients.length === 0) return;
-  const people = await loadPeopleWhoCanSee(runtime.db, auth.team.id, task.projectId);
-  await notify(
-    runtime,
-    {
-      teamId: auth.team.id,
-      actorId: auth.member.id,
-      memberIds: recipients.filter((id) => people.some((person) => person.id === id)),
-    },
-    { ...notice, title: auth.member.name, link: `/tasks/${task.id}` },
-  );
+  // The change is already saved, so a failure here mustn't look like the change failed.
+  try {
+    const people = await loadPeopleWhoCanSee(runtime.db, auth.team.id, task.projectId);
+    await notify(
+      runtime,
+      {
+        teamId: auth.team.id,
+        actorId: auth.member.id,
+        memberIds: recipients.filter((id) => people.some((person) => person.id === id)),
+      },
+      { ...notice, title: auth.member.name, link: `/tasks/${task.id}` },
+    );
+  } catch (error) {
+    console.error("Couldn't notify about a task:", describeError(error as Error));
+  }
 }
 
 const touchTeam = (db: Db, teamId: string, now: number) =>

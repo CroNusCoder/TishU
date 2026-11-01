@@ -656,3 +656,26 @@ describe("preferences", () => {
     expect(await inbox(team.internId, "assigned")).toHaveLength(1);
   });
 });
+
+describe("who a reminder can reach", () => {
+  const NOW = at("09:00");
+
+  it("not someone revoked, though admins still hear about the missed deadline", async () => {
+    const team = await makeTeam();
+    await addTask(team, NOW, { dueAt: at("21:00") });
+    await db().update(members).set({ status: "revoked" }).where(eq(members.id, team.internId));
+    await runCron(runtime(), at("18:00"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+    await runCron(runtime(), at("21:01"));
+    expect(await inbox(team.internId, "missed")).toEqual([]);
+    expect(await inbox(team.adminId, "missed")).toHaveLength(1);
+  });
+
+  it("not someone taken off the project since", async () => {
+    const team = await makeTeam();
+    await addTask(team, NOW, { dueAt: at("21:00") });
+    await db().run(`DELETE FROM project_access WHERE member_id = '${team.internId}'`);
+    await runCron(runtime(), at("18:00"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+  });
+});

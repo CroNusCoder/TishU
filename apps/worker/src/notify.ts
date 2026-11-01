@@ -70,9 +70,9 @@ export async function notify(
 ) {
   const { db } = runtime;
   const wanted = [...new Set(memberIds)].filter((id) => id !== actorId);
-  const recipients = await withoutThoseWhoOptedOut(db, teamId, wanted, notice.kind);
-  if (recipients.length === 0) return recipients;
   try {
+    const recipients = await withoutThoseWhoOptedOut(db, teamId, wanted, notice.kind);
+    if (recipients.length === 0) return recipients;
     await db.batch([
       db.update(teams).set({ changedAt: now }).where(eq(teams.id, teamId)),
       // One statement each: a single insert for a whole team would pass D1's limit of 100 bound parameters.
@@ -102,8 +102,35 @@ export async function notify(
         runtime.fetchFn,
       ).catch((error: Error) => console.error("Couldn't send pushes:", describeError(error))),
     );
+    return recipients;
   } catch (error) {
     console.error("Couldn't write notifications:", describeError(error as Error));
+    return [];
   }
-  return recipients;
+}
+
+/** The same, for every active admin on the team. Finding them can fail too, and that's no reason to fail the action. */
+export async function notifyAdmins(
+  runtime: Runtime,
+  { teamId, actorId, also = [] }: { teamId: string; actorId: string | null; also?: string[] },
+  notice: Notice,
+  now = Date.now(),
+) {
+  try {
+    const admins = await runtime.db
+      .select({ id: members.id })
+      .from(members)
+      .where(
+        and(eq(members.teamId, teamId), eq(members.role, "admin"), eq(members.status, "active")),
+      );
+    return await notify(
+      runtime,
+      { teamId, actorId, memberIds: [...also, ...admins.map((admin) => admin.id)] },
+      notice,
+      now,
+    );
+  } catch (error) {
+    console.error("Couldn't find admins to notify:", describeError(error as Error));
+    return [];
+  }
 }

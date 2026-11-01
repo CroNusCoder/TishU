@@ -22,7 +22,7 @@ import {
   teamRule,
 } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
-import { notify, runtimeFor } from "../notify";
+import { notifyAdmins, runtimeFor } from "../notify";
 import {
   auditLog,
   members,
@@ -111,15 +111,9 @@ join.post("/", async (c) => {
     }),
   ]);
 
-  const admins = await db
-    .select({ id: members.id })
-    .from(members)
-    .where(
-      and(eq(members.teamId, team.id), eq(members.role, "admin"), eq(members.status, "active")),
-    );
-  await notify(
+  await notifyAdmins(
     runtimeFor(c),
-    { teamId: team.id, actorId: member.id, memberIds: admins.map((admin) => admin.id) },
+    { teamId: team.id, actorId: member.id },
     { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
     now,
   );

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it, vi } from "vitest";
 import { notifications, teams } from "../src/db/schema";
-import { notify, type Runtime, snippet } from "../src/notify";
+import { notify, notifyAdmins, type Runtime, snippet } from "../src/notify";
 import { as, call, db, makeTeam } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
@@ -384,5 +384,39 @@ describe("notify()", () => {
   it("snippet keeps short text and shortens long text", () => {
     expect(snippet("short")).toBe("short");
     expect(snippet("x".repeat(200))).toHaveLength(120);
+  });
+});
+
+describe("a notification failure", () => {
+  // A database that refuses everything.
+  const failing = (): Runtime => ({
+    db: new Proxy(db(), {
+      get() {
+        throw new Error("D1 is down");
+      },
+    }),
+    keys: {},
+    waitUntil: () => undefined,
+  });
+
+  it("notify() and notifyAdmins() log it and carry on", async () => {
+    const team = await makeTeam();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(
+      notify(
+        failing(),
+        { teamId: team.teamId, actorId: null, memberIds: [team.adminId] },
+        { kind: "done", title: "T" },
+      ),
+    ).resolves.toEqual([]);
+    await expect(
+      notifyAdmins(
+        failing(),
+        { teamId: team.teamId, actorId: null },
+        { kind: "joined", title: "T" },
+      ),
+    ).resolves.toEqual([]);
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
   });
 });

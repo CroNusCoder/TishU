@@ -3,9 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
-import { checkins as checkinsTable, members, projects, teams } from "../db/schema";
+import { checkins as checkinsTable, projects, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
-import { notify, runtimeFor, snippet } from "../notify";
+import { notifyAdmins, runtimeFor, snippet } from "../notify";
 import type { AppEnv } from "../types";
 
 export const checkins = new Hono<AppEnv>();
@@ -57,15 +57,9 @@ checkins.post("/", async (c) => {
       .select({ name: projects.name })
       .from(projects)
       .where(and(eq(projects.id, fields.projectId), eq(projects.teamId, team.id)));
-    const admins = await db
-      .select({ id: members.id })
-      .from(members)
-      .where(
-        and(eq(members.teamId, team.id), eq(members.role, "admin"), eq(members.status, "active")),
-      );
-    await notify(
+    await notifyAdmins(
       runtimeFor(c),
-      { teamId: team.id, actorId: member.id, memberIds: admins.map((admin) => admin.id) },
+      { teamId: team.id, actorId: member.id },
       {
         kind: "blocked",
         title: member.name,
