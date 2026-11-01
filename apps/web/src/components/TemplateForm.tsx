@@ -1,6 +1,7 @@
 import {
   idResponseSchema,
   listMembersResponseSchema,
+  MAX_TEMPLATE_STEPS,
   queryKeys,
   type SaveTemplateRequest,
   type Template,
@@ -182,7 +183,7 @@ export function TemplateForm({ template }: { template?: Template }) {
           ))}
           <button
             type="button"
-            disabled={steps.length >= 50}
+            disabled={steps.length >= MAX_TEMPLATE_STEPS}
             onClick={() => setSteps([...steps, blankStep(steps.at(-1)?.day ?? "1")])}
             className="min-h-11 cursor-pointer rounded-md border border-dashed border-control text-base text-muted-foreground disabled:opacity-50"
           >

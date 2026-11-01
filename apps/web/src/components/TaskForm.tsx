@@ -91,7 +91,9 @@ export function TaskForm({
   const chosenPrompt = prompts.data?.prompts.find((p) => p.currentVersionId === promptVersionId);
 
   const projects = me?.projects ?? [];
-  const chosenProject = projectId || projects[0]?.id || "";
+  const chosenProject = projects.some((project) => project.id === projectId)
+    ? projectId
+    : (projects[0]?.id ?? "");
   const people = useQuery({
     queryKey: queryKeys.projectPeople(chosenProject),
     enabled: chosenProject !== "",

@@ -7,7 +7,7 @@ import {
   normalizeMemberCode,
   normalizeTeamCode,
 } from "@tishu/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { canAssignOthers, canEditPrompts } from "../auth/permissions";
@@ -37,11 +37,12 @@ import type { AppEnv } from "../types";
 
 async function projectNames(db: Db, teamId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  return db
-    .select({ id: projects.id, name: projects.name })
+  const rows = await db
+    .select({ id: projects.id, name: projects.name, sort: projects.sort })
     .from(projects)
-    .where(and(eq(projects.teamId, teamId), inArray(projects.id, ids)))
-    .orderBy(asc(projects.sort));
+    .where(and(eq(projects.teamId, teamId), inArray(projects.id, ids)));
+  // Sorted here: D1 counts rows SQLite sorts as rows read, and this runs on every Home load.
+  return rows.sort((a, b) => a.sort - b.sort).map(({ id, name }) => ({ id, name }));
 }
 
 // The same answer for a wrong team code, wrong member code, expired code or used code.

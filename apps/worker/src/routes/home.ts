@@ -25,6 +25,8 @@ home.get("/", async (c) => {
   });
 
   const body: HomeResponse = { overdue: [], today: [], week: [] };
+  // One person's tasks for a week, so a short list: cheaper sorted here than in SQL.
+  rows.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0) || a.id.localeCompare(b.id));
   for (const row of rows) {
     // The query only returns tasks with a deadline no later than the end of the week.
     const bucket = row.dueAt === null ? "later" : dueBucket(row.dueAt, now);

@@ -182,6 +182,15 @@ describe("D1 rows read", () => {
 
     const alone = await measure(team.internId, ["/api/home"]);
     console.log("ROWS home alone, /api/me being cached", JSON.stringify(alone));
+
+    // Everything Home asks for, now it has a bell and a check-in card.
+    const screen = ["/api/me", "/api/home", "/api/notifications/unread", "/api/checkins/today"];
+    const full = await measure(team.internId, screen);
+    console.log("ROWS whole Home screen, intern on one lab", JSON.stringify(full));
+    expect(full.rows).toBeLessThan(100);
+    const refetch = await measure(team.internId, screen.slice(1));
+    console.log("ROWS Home refetch after a change", JSON.stringify(refetch));
+    expect(refetch.rows).toBeLessThan(100);
   });
 
   it("an intern given the whole tree costs more, because access is worked out per project", async () => {

@@ -441,3 +441,47 @@ describe("the local seed", () => {
     expect(weekly?.nextRunAt).toBeGreaterThan(Date.now());
   });
 });
+
+describe("what the list gives away", () => {
+  it("a repeat's project stays hidden from someone who can't see it", async () => {
+    const team = await makeTeam();
+    await save(team.adminId, {
+      title: "T",
+      steps: [{ dayOffset: 0, title: "S" }],
+      repeat: { weekday: FRIDAY, time: "18:00", projectId: team.projectB },
+    });
+    const [forIntern] = await list(team.internId);
+    expect(forIntern?.repeat).toMatchObject({ projectId: null, projectName: null });
+    const [forAdmin] = await list(team.adminId);
+    expect(forAdmin?.repeat).toMatchObject({ projectId: team.projectB, projectName: "Project B" });
+  });
+});
+
+describe("how much one request can do", () => {
+  it("refuses more steps than fit in the CPU limit", async () => {
+    const team = await makeTeam();
+    const steps = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ dayOffset: i, title: `S${i}` }));
+    expect(
+      (await as(team.adminId, "/api/templates", { body: { title: "T", steps: steps(26) } })).status,
+    ).toBe(400);
+    expect(
+      (await as(team.adminId, "/api/templates", { body: { title: "T", steps: steps(25) } })).status,
+    ).toBe(201);
+  });
+
+  it("a cron run stops when it's done enough, and the next one carries on", async () => {
+    const team = await makeTeam();
+    const when = istDateTime("2026-06-12", "18:00");
+    const repeat = { weekday: FRIDAY, time: "18:00", projectId: team.projectA };
+    const big = Array.from({ length: 25 }, (_, i) => ({ dayOffset: 0, title: `S${i}` }));
+    for (const title of ["First", "Second"])
+      await save(team.adminId, { title, steps: big, repeat });
+    await db().update(templates).set({ nextRunAt: when }).where(eq(templates.teamId, team.teamId));
+
+    await runCron(runtime(), when - 24 * 3_600_000);
+    expect(await taskRows(team.teamId)).toHaveLength(25);
+    await runCron(runtime(), when - 24 * 3_600_000 + 5 * 60_000);
+    expect(await taskRows(team.teamId)).toHaveLength(50);
+  });
+});

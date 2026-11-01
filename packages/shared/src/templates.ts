@@ -2,6 +2,8 @@ import { z } from "zod";
 import { isIsoDay } from "./dates";
 import { idSchema } from "./members";
 
+export const MAX_TEMPLATE_STEPS = 25;
+
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const stepSchema = z.object({
@@ -22,7 +24,8 @@ const repeatSchema = z.object({
 
 export const saveTemplateRequestSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  steps: z.array(stepSchema).min(1).max(50),
+  // Each step becomes a task and two reminders, all in one request with 10 ms of CPU.
+  steps: z.array(stepSchema).min(1).max(MAX_TEMPLATE_STEPS),
   repeat: repeatSchema.nullable().optional(),
 });
 export type SaveTemplateRequest = z.input<typeof saveTemplateRequestSchema>;
@@ -56,7 +59,8 @@ export const templateSchema = z.object({
     .object({
       weekday: z.number(),
       time: z.string(),
-      projectId: z.string(),
+      /** Both null for someone who can't see that project. */
+      projectId: z.string().nullable(),
       projectName: z.string().nullable(),
     })
     .nullable(),

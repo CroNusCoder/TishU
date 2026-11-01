@@ -104,8 +104,9 @@ async function findTemplate(db: Db, teamId: string, rawId: string) {
 export const templates = new Hono<AppEnv>();
 
 templates.get("/", async (c) => {
-  const { team } = c.var.auth;
+  const { team, allowedProjectIds } = c.var.auth;
   const db = getDb(c.env);
+  const allowed = await allowedProjectIds();
   const [rows, people, promptRows, projectRows] = await Promise.all([
     db
       .select()
@@ -141,8 +142,10 @@ templates.get("/", async (c) => {
       row.repeatRule && row.projectId
         ? {
             ...row.repeatRule,
-            projectId: row.projectId,
-            projectName: projectRows.find((p) => p.id === row.projectId)?.name ?? null,
+            projectId: allowed.includes(row.projectId) ? row.projectId : null,
+            projectName: allowed.includes(row.projectId)
+              ? (projectRows.find((p) => p.id === row.projectId)?.name ?? null)
+              : null,
           }
         : null,
     nextRunAt: row.nextRunAt,

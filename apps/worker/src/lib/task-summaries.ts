@@ -6,8 +6,9 @@ import { members, projects, prompts, promptVersions, tasks } from "../db/schema"
 const MAX_TASKS = 200;
 
 /**
- * What the lists show about a task. Always limited to this team and the projects given, and leaves out anything
- * archived. Open tasks come first, soonest deadline first, then the most recently finished.
+ * What the lists show about a task. Always limited to this team and the projects given, and leaves out anything archived. Add
+ * `.orderBy(...TASK_ORDER)` for a list that can be long; a short one is cheaper sorted by its caller, because D1 counts the rows SQLite
+ * sorts as rows read.
  */
 export function selectTaskSummaries(
   db: Db,
@@ -42,12 +43,14 @@ export function selectTaskSummaries(
         where,
       ),
     )
-    .orderBy(
-      asc(sql`${tasks.status} = 'done'`),
-      desc(tasks.doneAt),
-      asc(sql`${tasks.dueAt} IS NULL`),
-      asc(tasks.dueAt),
-      asc(tasks.id),
-    )
     .limit(MAX_TASKS);
 }
+
+/** Open tasks first, soonest deadline first, then the most recently finished. */
+export const TASK_ORDER = [
+  asc(sql`${tasks.status} = 'done'`),
+  desc(tasks.doneAt),
+  asc(sql`${tasks.dueAt} IS NULL`),
+  asc(tasks.dueAt),
+  asc(tasks.id),
+] as const;

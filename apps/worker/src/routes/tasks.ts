@@ -28,7 +28,7 @@ import {
   teams,
 } from "../db/schema";
 import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
-import { selectTaskSummaries } from "../lib/task-summaries";
+import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
 import type { AppEnv, AuthContext } from "../types";
@@ -139,7 +139,7 @@ tasks.get("/", async (c) => {
       query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
       query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
     ),
-  });
+  }).orderBy(...TASK_ORDER);
   return c.json<ListTasksResponse>({ tasks: rows });
 });
 

@@ -37,10 +37,11 @@ checkins.get("/today", async (c) => {
       .from(members)
       .where(
         and(eq(members.teamId, team.id), eq(members.status, "active"), ne(members.role, "admin")),
-      )
-      .orderBy(asc(members.name), asc(members.id)),
+      ),
     allowedProjectIds(),
   ]);
+  // Sorted here: D1 counts rows SQLite sorts as rows read, and Home asks for this on every change.
+  people.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
   const postedIds = new Set(rows.map((row) => row.memberId));
   return c.json<TodayResponse>({

@@ -151,6 +151,8 @@ export async function runRepeatingTemplates(runtime: Runtime, now: number, limit
 
   let used = 0;
   for (const template of due) {
+    // Whatever's left stays due, and the next run picks it up.
+    if (used >= limit) break;
     const { nextRunAt: occurrence, repeatRule: repeat, projectId } = template;
     if (occurrence === null || !repeat || !projectId) continue;
 
