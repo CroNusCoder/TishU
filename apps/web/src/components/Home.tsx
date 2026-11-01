@@ -9,10 +9,11 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ClockIcon } from "@/components/icons";
+import { BellIcon, ClockIcon } from "@/components/icons";
 import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
+import { unreadQuery } from "@/lib/notifications";
 import { useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -73,6 +74,29 @@ function HomeTask({
 }
 
 const STATS = "flex flex-col gap-0.5 rounded-lg p-3";
+const headerButton =
+  "relative flex size-11 flex-none items-center justify-center rounded-md border border-border bg-card text-foreground hover:text-foreground";
+
+function Bell() {
+  const unread = useQuery(unreadQuery).data?.unread ?? 0;
+  return (
+    <Link
+      to="/notifications"
+      aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
+      className={headerButton}
+    >
+      <BellIcon size={20} />
+      {unread > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-sm bg-badge px-[5px] text-tab font-bold text-white"
+        >
+          {unread}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 export function Home() {
   const me = useMe();
@@ -117,7 +141,10 @@ export function Home() {
           )}
           <h1 className="text-title font-bold tracking-[-0.02em]">Due soon</h1>
         </div>
-        <NewTaskButton />
+        <div className="flex items-center gap-2">
+          <Bell />
+          <NewTaskButton />
+        </div>
       </header>
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">

@@ -137,6 +137,13 @@ export const PencilIcon = ({ size }: IconProps) => (
   </Icon>
 );
 
+export const BellIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
+    <path d="M10 20a2 2 0 0 0 4 0" />
+  </Icon>
+);
+
 export const ProjectsIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <rect x="3" y="9" width="6" height="6" rx="1.5" />

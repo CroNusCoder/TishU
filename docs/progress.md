@@ -24,7 +24,7 @@
 - [ ] B  Gate B · The team uses it every day
 
 ## Week 4 — Notifications
-- [ ] 14 Inbox
+- [x] 14 Inbox
 - [ ] 15 Make it installable
 - [ ] 16 Web push
 - [ ] 17 Scheduled reminders
@@ -60,3 +60,4 @@
 - 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.
 - 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.
 - B: skipped on the AFK run, left `[ ]`: it needs 2–3 days of real use and the owner's feedback list.
+- 14: notify() runs after the save and a failure there is only logged; a mentioned person gets one notification; everyone notified must still be able to see the task.

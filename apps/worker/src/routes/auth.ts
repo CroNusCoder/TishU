@@ -20,6 +20,7 @@ import {
   teamRule,
 } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
+import { notify } from "../notify";
 import {
   auditLog,
   members,
@@ -107,6 +108,19 @@ join.post("/", async (c) => {
       at: now,
     }),
   ]);
+
+  const admins = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(eq(members.teamId, team.id), eq(members.role, "admin"), eq(members.status, "active")),
+    );
+  await notify(
+    db,
+    { teamId: team.id, actorId: member.id, memberIds: admins.map((admin) => admin.id) },
+    { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
+    now,
+  );
 
   setSessionCookie(c, session.token, session.expiresAt, now);
   return c.json<JoinResponse>({

@@ -28,6 +28,7 @@ import {
 } from "../db/schema";
 import { apiError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
+import { type Notice, notify, snippet } from "../notify";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
 
@@ -67,6 +68,28 @@ async function checkPromptVersion(db: Db, teamId: string, versionId: string) {
     .from(promptVersions)
     .where(and(eq(promptVersions.id, versionId), eq(promptVersions.teamId, teamId)));
   if (!version) throw apiError(400, "bad_request");
+}
+
+/** Tells people about something on a task, as long as they can still see it. */
+async function notifyAboutTask(
+  db: Db,
+  auth: AuthContext,
+  task: { id: string; projectId: string },
+  memberIds: (string | null)[],
+  notice: Omit<Notice, "link">,
+) {
+  const recipients = memberIds.filter((id): id is string => id !== null && id !== auth.member.id);
+  if (recipients.length === 0) return;
+  const people = await loadPeopleWhoCanSee(db, auth.team.id, task.projectId);
+  await notify(
+    db,
+    {
+      teamId: auth.team.id,
+      actorId: auth.member.id,
+      memberIds: recipients.filter((id) => people.some((person) => person.id === id)),
+    },
+    { ...notice, title: auth.member.name, link: `/tasks/${task.id}` },
+  );
 }
 
 const touchTeam = (db: Db, teamId: string, now: number) =>
@@ -148,6 +171,11 @@ tasks.post("/", async (c) => {
     ),
     touchTeam(db, auth.team.id, now),
   ]);
+  await notifyAboutTask(db, auth, { id, projectId: body.projectId }, [assigneeId], {
+    kind: "assigned",
+    title: auth.member.name,
+    body: `assigned you "${body.title}"`,
+  });
   return c.json({ id, assigneeId }, 201);
 });
 
@@ -257,6 +285,29 @@ tasks.patch("/:id", async (c) => {
       .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
     touchTeam(db, auth.team.id, now),
   ]);
+
+  const saved = { id: task.id, projectId };
+  const title = fields.title ?? task.title;
+  if (assigneeId !== task.assigneeId) {
+    await notifyAboutTask(db, auth, saved, [assigneeId], {
+      kind: "assigned",
+      title: auth.member.name,
+      body: `assigned you "${title}"`,
+    });
+  }
+  if (statusChange.status === "doing") {
+    await notifyAboutTask(db, auth, saved, [task.createdBy], {
+      kind: "started",
+      title: auth.member.name,
+      body: `started "${title}"`,
+    });
+  } else if (statusChange.status === "done") {
+    await notifyAboutTask(db, auth, saved, [task.createdBy], {
+      kind: "done",
+      title: auth.member.name,
+      body: `finished "${title}"`,
+    });
+  }
   return c.json({ ok: true });
 });
 
@@ -380,5 +431,20 @@ tasks.post("/:id/comments", async (c) => {
     ),
     touchTeam(db, auth.team.id, now),
   ]);
+
+  // Someone mentioned hears about it once, as a mention.
+  const words = snippet(body.body);
+  await notifyAboutTask(db, auth, task, mentioned, {
+    kind: "mention",
+    title: auth.member.name,
+    body: `mentioned you on "${task.title}": ${words}`,
+  });
+  await notifyAboutTask(
+    db,
+    auth,
+    task,
+    [task.assigneeId, task.createdBy].filter((id) => id === null || !mentioned.includes(id)),
+    { kind: "comment", title: auth.member.name, body: `on "${task.title}": ${words}` },
+  );
   return c.json({ id, mentions: mentioned }, 201);
 });

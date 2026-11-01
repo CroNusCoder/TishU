@@ -1,10 +1,11 @@
 import { checkinRequestSchema, istDay } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
-import { checkins as checkinsTable, teams } from "../db/schema";
+import { checkins as checkinsTable, members, projects, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
+import { notify, snippet } from "../notify";
 import type { AppEnv } from "../types";
 
 export const checkins = new Hono<AppEnv>();
@@ -25,6 +26,16 @@ checkins.post("/", async (c) => {
     next: body.next ?? null,
   };
   const db = getDb(c.env);
+  const [previous] = await db
+    .select({ blocked: checkinsTable.blocked })
+    .from(checkinsTable)
+    .where(
+      and(
+        eq(checkinsTable.memberId, member.id),
+        eq(checkinsTable.day, day),
+        eq(checkinsTable.teamId, team.id),
+      ),
+    );
   await db.batch([
     db
       .insert(checkinsTable)
@@ -39,5 +50,30 @@ checkins.post("/", async (c) => {
       .onConflictDoUpdate({ target: [checkinsTable.memberId, checkinsTable.day], set: fields }),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
   ]);
+
+  // Editing the same check-in shouldn't repeat the alert unless the reason changed.
+  if (fields.blocked && fields.blocked !== previous?.blocked) {
+    const [project] = await db
+      .select({ name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.id, fields.projectId), eq(projects.teamId, team.id)));
+    const admins = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(
+        and(eq(members.teamId, team.id), eq(members.role, "admin"), eq(members.status, "active")),
+      );
+    await notify(
+      db,
+      { teamId: team.id, actorId: member.id, memberIds: admins.map((admin) => admin.id) },
+      {
+        kind: "blocked",
+        title: member.name,
+        body: `is blocked on ${project?.name ?? "a project"}: ${snippet(fields.blocked)}`,
+        link: "/",
+      },
+      now,
+    );
+  }
   return c.json({ day }, 201);
 });
