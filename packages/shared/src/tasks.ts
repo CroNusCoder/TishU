@@ -56,6 +56,7 @@ export const listTasksQuerySchema = z
     scope: z.enum(["mine", "everyone"]).default("everyone"),
     status: taskStatusSchema.optional(),
     projectId: idSchema.optional(),
+    dueFrom: z.coerce.number().int().positive().optional(),
     dueBefore: z.coerce.number().int().positive().optional(),
   })
   .strict();

@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ClockIcon, SearchIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, SearchIcon } from "@/components/icons";
 import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -169,6 +169,16 @@ export function Tasks() {
     </select>
   );
 
+  const calendarLink = (
+    <Link
+      to="/tasks/calendar"
+      aria-label="Calendar view"
+      className="flex size-11 flex-none items-center justify-center rounded-sm border border-border bg-card text-foreground hover:text-foreground md:rounded-lg"
+    >
+      <CalendarIcon size={18} />
+    </Link>
+  );
+
   return (
     <>
       {/* Phone */}
@@ -183,7 +193,10 @@ export function Tasks() {
               )}
               <h1 className="text-title font-bold tracking-[-0.02em]">Tasks</h1>
             </div>
-            {scopePicker}
+            <div className="flex gap-2">
+              {calendarLink}
+              {scopePicker}
+            </div>
           </div>
           <div
             role="tablist"
@@ -258,6 +271,7 @@ export function Tasks() {
                 className="w-[180px] bg-transparent text-base text-foreground outline-none"
               />
             </label>
+            {calendarLink}
             {scopePicker}
             <NewTaskButton />
           </div>

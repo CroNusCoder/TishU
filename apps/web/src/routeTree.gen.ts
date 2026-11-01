@@ -25,6 +25,7 @@ import { Route as AppPromptsIdRouteImport } from './routes/_app/prompts.$id'
 import { Route as AppPromptsNewRouteImport } from './routes/_app/prompts.new'
 import { Route as AppTasksIndexRouteImport } from './routes/_app/tasks.index'
 import { Route as AppTasksIdRouteImport } from './routes/_app/tasks.$id'
+import { Route as AppTasksCalendarRouteImport } from './routes/_app/tasks.calendar'
 import { Route as AppTasksNewRouteImport } from './routes/_app/tasks.new'
 import { Route as AppPromptsIdEditRouteImport } from './routes/_app/prompts.$id_.edit'
 import { Route as AppPromptsIdFillRouteImport } from './routes/_app/prompts.$id_.fill'
@@ -109,6 +110,11 @@ const AppTasksIdRoute = AppTasksIdRouteImport.update({
   path: '/tasks/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTasksCalendarRoute = AppTasksCalendarRouteImport.update({
+  id: '/tasks/calendar',
+  path: '/tasks/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTasksNewRoute = AppTasksNewRouteImport.update({
   id: '/tasks/new',
   path: '/tasks/new',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/prompts/$id': typeof AppPromptsIdRoute
   '/prompts/new': typeof AppPromptsNewRoute
   '/tasks/$id': typeof AppTasksIdRoute
+  '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
   '/prompts/': typeof AppPromptsIndexRoute
   '/tasks/': typeof AppTasksIndexRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/prompts/$id': typeof AppPromptsIdRoute
   '/prompts/new': typeof AppPromptsNewRoute
   '/tasks/$id': typeof AppTasksIdRoute
+  '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
   '/prompts': typeof AppPromptsIndexRoute
   '/tasks': typeof AppTasksIndexRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_app/prompts/$id': typeof AppPromptsIdRoute
   '/_app/prompts/new': typeof AppPromptsNewRoute
   '/_app/tasks/$id': typeof AppTasksIdRoute
+  '/_app/tasks/calendar': typeof AppTasksCalendarRoute
   '/_app/tasks/new': typeof AppTasksNewRoute
   '/_app/prompts/': typeof AppPromptsIndexRoute
   '/_app/tasks/': typeof AppTasksIndexRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/prompts/$id'
     | '/prompts/new'
     | '/tasks/$id'
+    | '/tasks/calendar'
     | '/tasks/new'
     | '/prompts/'
     | '/tasks/'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/prompts/$id'
     | '/prompts/new'
     | '/tasks/$id'
+    | '/tasks/calendar'
     | '/tasks/new'
     | '/prompts'
     | '/tasks'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_app/prompts/$id'
     | '/_app/prompts/new'
     | '/_app/tasks/$id'
+    | '/_app/tasks/calendar'
     | '/_app/tasks/new'
     | '/_app/prompts/'
     | '/_app/tasks/'
@@ -382,6 +394,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tasks/calendar': {
+      id: '/_app/tasks/calendar'
+      path: '/tasks/calendar'
+      fullPath: '/tasks/calendar'
+      preLoaderRoute: typeof AppTasksCalendarRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/new': {
       id: '/_app/tasks/new'
       path: '/tasks/new'
@@ -425,6 +444,7 @@ interface AppRouteChildren {
   AppPromptsIdRoute: typeof AppPromptsIdRoute
   AppPromptsNewRoute: typeof AppPromptsNewRoute
   AppTasksIdRoute: typeof AppTasksIdRoute
+  AppTasksCalendarRoute: typeof AppTasksCalendarRoute
   AppTasksNewRoute: typeof AppTasksNewRoute
   AppPromptsIndexRoute: typeof AppPromptsIndexRoute
   AppTasksIndexRoute: typeof AppTasksIndexRoute
@@ -445,6 +465,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPromptsIdRoute: AppPromptsIdRoute,
   AppPromptsNewRoute: AppPromptsNewRoute,
   AppTasksIdRoute: AppTasksIdRoute,
+  AppTasksCalendarRoute: AppTasksCalendarRoute,
   AppTasksNewRoute: AppTasksNewRoute,
   AppPromptsIndexRoute: AppPromptsIndexRoute,
   AppTasksIndexRoute: AppTasksIndexRoute,

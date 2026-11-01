@@ -10,7 +10,7 @@ import {
   updateChecklistItemRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
@@ -136,6 +136,7 @@ tasks.get("/", async (c) => {
     where: and(
       query.scope === "mine" ? eq(tasksTable.assigneeId, auth.member.id) : undefined,
       query.status ? eq(tasksTable.status, query.status) : undefined,
+      query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
       query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
     ),
   });

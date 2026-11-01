@@ -14,6 +14,7 @@ export const queryKeys = {
   notifications: (filter: "all" | "deadlines" | "updates") => ["notifications", filter] as const,
   allTasks: ["tasks"],
   tasks: (scope: "mine" | "everyone") => ["tasks", scope] as const,
+  calendar: (month: string) => ["tasks", "calendar", month] as const,
   task: (id: string) => ["task", id] as const,
   prompts: ["prompts"],
   prompt: (id: string) => ["prompt", id] as const,

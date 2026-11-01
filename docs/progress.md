@@ -32,7 +32,7 @@
 ## Week 5 — Map and team rhythm
 - [x] 18 Project map
 - [x] 19 Daily check-ins
-- [ ] 20 Calendar
+- [x] 20 Calendar
 - [ ] 21 Templates
 
 ## Week 6 — Files, search, polish and launch
@@ -66,3 +66,4 @@
 - 17: unused-code warning checks every run, not daily, to honour 6 hours; the deadline toggle defaults on though the design shows off; nobody gets a summary of nothing; 15 people per run.
 - 18: no new API, built from the tree and the tasks list; people on a project are those with tasks in it; Move up and down alongside dragging; React Flow's attribution stays.
 - 19: the count leaves out admins, as the design does; the feed shows only projects you can see; the design's Reply button isn't built.
+- 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.

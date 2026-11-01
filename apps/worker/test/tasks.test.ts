@@ -591,3 +591,19 @@ describe("GET /api/me", () => {
     expect(await can(team.internId)).toEqual({ assignOthers: true, editPrompts: false });
   });
 });
+
+describe("a calendar month's tasks", () => {
+  it("dueFrom and dueBefore pick a range, including its start and not its end", async () => {
+    const team = await makeTeam();
+    const make = (title: string, dueAt: number | null) =>
+      create(team.adminId, { projectId: team.projectA, title, dueAt });
+    await make("Before", 999);
+    await make("Start", 1000);
+    await make("Inside", 1500);
+    await make("End", 2000);
+    await make("No date", null);
+    const titles = (await list(team.adminId, "?dueFrom=1000&dueBefore=2000")).map((t) => t.title);
+    expect(titles.sort()).toEqual(["Inside", "Start"]);
+    expect((await as(team.adminId, "/api/tasks?dueFrom=soon")).status).toBe(400);
+  });
+});
