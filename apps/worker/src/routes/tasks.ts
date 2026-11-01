@@ -32,6 +32,13 @@ import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
+import {
+  addToSearch,
+  moveTaskChildren,
+  removeFromSearch,
+  removeTaskChildren,
+  taskSearchText,
+} from "../search";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
 
@@ -183,6 +190,13 @@ tasks.post("/", async (c) => {
       updatedAt: now,
     }),
     ...toRemind.map((row) => db.insert(reminders).values(row)),
+    addToSearch(db, {
+      kind: "task",
+      refId: id,
+      teamId: auth.team.id,
+      projectId: body.projectId,
+      text: taskSearchText({ title: body.title, details: body.details || null }),
+    }),
     ...(body.checklist ?? []).map((label, sort) =>
       db
         .insert(checklistItems)
@@ -320,6 +334,9 @@ tasks.patch("/:id", async (c) => {
     .update(tasksTable)
     .set({ ...fields, ...statusChange, updatedAt: now })
     .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id)));
+  const textChanged = fields.title !== undefined || fields.details !== undefined;
+  const moved = fields.projectId !== undefined && fields.projectId !== task.projectId;
+  const childMoves = moved ? await moveTaskChildren(db, auth.team.id, task.id, projectId) : [];
   const remindersChange =
     fields.dueAt !== undefined ||
     fields.assigneeId !== undefined ||
@@ -329,6 +346,22 @@ tasks.patch("/:id", async (c) => {
   await db.batch([
     updateTask,
     touchTeam(db, auth.team.id, now),
+    ...(textChanged || moved
+      ? [
+          removeFromSearch(db, task.id),
+          addToSearch(db, {
+            kind: "task",
+            refId: task.id,
+            teamId: auth.team.id,
+            projectId,
+            text: taskSearchText({
+              title: fields.title ?? task.title,
+              details: fields.details === undefined ? task.details : fields.details,
+            }),
+          }),
+        ]
+      : []),
+    ...childMoves,
     ...(remindersChange
       ? rewriteReminders(
           db,
@@ -377,6 +410,7 @@ tasks.post("/:id/archive", async (c) => {
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
   if (!canEditTask(auth, task)) throw apiError(403, "forbidden");
+  const childRemovals = await removeTaskChildren(db, auth.team.id, task.id);
 
   await db.batch([
     db
@@ -384,6 +418,8 @@ tasks.post("/:id/archive", async (c) => {
       .set({ archivedAt: now, updatedAt: now })
       .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
     clearReminders(db, { id: task.id, teamId: auth.team.id }),
+    removeFromSearch(db, task.id),
+    ...childRemovals,
     touchTeam(db, auth.team.id, now),
   ]);
   return c.json({ ok: true });
@@ -490,6 +526,13 @@ tasks.post("/:id/comments", async (c) => {
     ...mentioned.map((memberId) =>
       db.insert(mentions).values({ teamId: auth.team.id, commentId: id, memberId }),
     ),
+    addToSearch(db, {
+      kind: "comment",
+      refId: id,
+      teamId: auth.team.id,
+      projectId: task.projectId,
+      text: body.body,
+    }),
     touchTeam(db, auth.team.id, now),
   ]);
 

@@ -37,7 +37,7 @@
 
 ## Week 6 — Files, search, polish and launch
 - [x] 22 Attachments
-- [ ] 23 Search
+- [x] 23 Search
 - [ ] 24 Polish and accessibility
 - [ ] 25 Load test, backups and runbook
 - [ ] C  Gate C · Launch
@@ -69,3 +69,4 @@
 - 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.
 - 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
 - 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.
+- 23: FTS5 as the guide says, which conflicts with Step 25's d1 export: the index can be rebuilt, so Step 25 must export around it; every result reloads from its real table with the access rules.

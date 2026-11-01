@@ -210,6 +210,8 @@ describe("D1 rows read", () => {
     console.log("ROWS tasks everyone admin", JSON.stringify(list));
     const mine = await measure(team.internId, ["/api/tasks?scope=mine"]);
     console.log("ROWS tasks mine intern", JSON.stringify(mine));
+    const found = await measure(team.adminId, ["/api/search?q=task"]);
+    console.log("ROWS search admin", JSON.stringify(found));
     const tree = await measure(team.adminId, ["/api/projects/tree"]);
     console.log("ROWS tree admin", JSON.stringify(tree));
     expect(list.rows).toBeLessThan(1000);

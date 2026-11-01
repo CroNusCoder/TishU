@@ -17,6 +17,7 @@ export const queryKeys = {
   calendar: (month: string) => ["tasks", "calendar", month] as const,
   task: (id: string) => ["task", id] as const,
   prompts: ["prompts"],
+  search: (query: string) => ["search", query] as const,
   templates: ["templates"],
   prompt: (id: string) => ["prompt", id] as const,
   projectPeople: (id: string) => ["projects", id, "people"] as const,

@@ -1,6 +1,7 @@
 import { nextWeeklyAt } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
 import { adminCodeStatements, insert } from "./bootstrap";
+import { SEARCH_BACKFILL } from "./search-backfill";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
 
@@ -17,6 +18,7 @@ export async function buildSeed(now: number, pepper: string) {
     "DELETE FROM teams;",
     "DELETE FROM join_attempts;",
     "DELETE FROM cron_runs;",
+    "DELETE FROM search_index;",
   ];
 
   const teamId = ulid(now);
@@ -214,6 +216,8 @@ export async function buildSeed(now: number, pepper: string) {
     [2, "Load test with 300 dummy users", interns.bilal],
     [4, "Final check and go live", owner],
   ]);
+
+  statements.push(...SEARCH_BACKFILL);
 
   return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
 }

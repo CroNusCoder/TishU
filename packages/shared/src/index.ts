@@ -12,6 +12,7 @@ export * from "./prompts";
 export * from "./push";
 export * from "./query-keys";
 export * from "./quicksend";
+export * from "./search";
 export * from "./tasks";
 export * from "./team";
 export * from "./templates";

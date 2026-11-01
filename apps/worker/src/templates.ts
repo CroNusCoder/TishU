@@ -15,6 +15,7 @@ import {
 } from "./db/schema";
 import { notify, type Runtime } from "./notify";
 import { remindersFor } from "./reminders";
+import { addToSearch } from "./search";
 
 // Steps from "Use template" are due at the same time New task suggests.
 export const DEFAULT_DUE_TIME = "21:00";
@@ -90,6 +91,15 @@ export async function createTasksFrom(
   await db.batch([
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, template.teamId)),
     ...rows.map((row) => db.insert(tasks).values(row)),
+    ...rows.map((row) =>
+      addToSearch(db, {
+        kind: "task",
+        refId: row.id,
+        teamId: row.teamId,
+        projectId: row.projectId,
+        text: row.title,
+      }),
+    ),
     ...rows.flatMap((row) =>
       remindersFor({ ...row, status: "todo", remindBefore: true, remindAtDeadline: true }, now).map(
         (reminder) => db.insert(reminders).values(reminder),

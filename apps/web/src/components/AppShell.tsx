@@ -111,7 +111,7 @@ function BottomTabs() {
   // Task and prompt screens have their own bottom bar or none, as in the designs.
   const hidden = useLocation({
     select: (location) =>
-      /^\/((tasks|prompts)\/.+|notifications|checkin|templates)/.test(location.pathname),
+      /^\/((tasks|prompts)\/.+|notifications|checkin|templates|search)/.test(location.pathname),
   });
   if (hidden) return null;
   return (

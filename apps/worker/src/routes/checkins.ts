@@ -6,6 +6,7 @@ import { getDb } from "../db/client";
 import { checkins as checkinsTable, members, projects, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import { notifyAdmins, runtimeFor, snippet } from "../notify";
+import { addToSearch, checkinSearchText, removeFromSearch } from "../search";
 import type { AppEnv } from "../types";
 
 export const checkins = new Hono<AppEnv>();
@@ -71,7 +72,7 @@ checkins.post("/", async (c) => {
   };
   const db = getDb(c.env);
   const [previous] = await db
-    .select({ blocked: checkinsTable.blocked })
+    .select({ id: checkinsTable.id, blocked: checkinsTable.blocked })
     .from(checkinsTable)
     .where(
       and(
@@ -80,11 +81,21 @@ checkins.post("/", async (c) => {
         eq(checkinsTable.teamId, team.id),
       ),
     );
+  // Posting again keeps the row, so it keeps its id.
+  const checkinId = previous?.id ?? ulid(now);
   await db.batch([
+    removeFromSearch(db, checkinId),
+    addToSearch(db, {
+      kind: "checkin",
+      refId: checkinId,
+      teamId: team.id,
+      projectId: fields.projectId,
+      text: checkinSearchText(fields),
+    }),
     db
       .insert(checkinsTable)
       .values({
-        id: ulid(now),
+        id: checkinId,
         teamId: team.id,
         memberId: member.id,
         day,

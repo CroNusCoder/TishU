@@ -16,6 +16,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   ProjectsIcon,
+  SearchIcon,
 } from "@/components/icons";
 import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
 import { api } from "@/lib/api";
@@ -172,6 +173,9 @@ export function Home() {
           <h1 className="text-title font-bold tracking-[-0.02em]">Due soon</h1>
         </div>
         <div className="flex items-center gap-2">
+          <Link to="/search" aria-label="Search" className={headerButton}>
+            <SearchIcon size={20} />
+          </Link>
           <Link to="/map" aria-label="Project map" className={headerButton}>
             <ProjectsIcon size={20} />
           </Link>

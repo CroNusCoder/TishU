@@ -23,6 +23,7 @@ import {
   teams,
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
+import { addToSearch, promptSearchText, removeFromSearch } from "../search";
 import type { AppEnv } from "../types";
 
 const MAX_PROMPTS = 200;
@@ -72,7 +73,12 @@ async function findPrompt(db: Db, teamId: string, rawId: string) {
   const id = idSchema.safeParse(rawId);
   if (!id.success) throw apiError(404, "not_found");
   const [prompt] = await db
-    .select({ id: promptsTable.id, currentVersion: promptsTable.currentVersion })
+    .select({
+      id: promptsTable.id,
+      title: promptsTable.title,
+      tag: promptsTable.tag,
+      currentVersion: promptsTable.currentVersion,
+    })
     .from(promptsTable)
     .where(
       and(
@@ -132,6 +138,13 @@ prompts.post("/", requirePromptEditor, async (c) => {
       body: body.body,
       authorId: member.id,
       createdAt: now,
+    }),
+    addToSearch(db, {
+      kind: "prompt",
+      refId: id,
+      teamId: team.id,
+      projectId: null,
+      text: promptSearchText({ title: body.title, tag: body.tag ?? null, body: body.body }),
     }),
     touchTeam(db, team.id, now),
   ]);
@@ -202,9 +215,8 @@ prompts.patch("/:id", requirePromptEditor, async (c) => {
   const prompt = await findPrompt(db, team.id, c.req.param("id"));
 
   // Each edit of the text makes a version. Saving the same text, or only a new title or tag, doesn't.
-  const textChanged =
-    body.body !== undefined &&
-    body.body !== (await loadBody(db, team.id, prompt.id, prompt.currentVersion));
+  const currentBody = await loadBody(db, team.id, prompt.id, prompt.currentVersion);
+  const textChanged = body.body !== undefined && body.body !== currentBody;
   const version = textChanged ? prompt.currentVersion + 1 : prompt.currentVersion;
 
   const updatePrompt = db
@@ -215,6 +227,20 @@ prompts.patch("/:id", requirePromptEditor, async (c) => {
       ...(body.tag !== undefined && { tag: body.tag }),
     })
     .where(and(eq(promptsTable.id, prompt.id), eq(promptsTable.teamId, team.id)));
+
+  // Replaced each time, as a title or tag is searched as well as the text.
+  const removeOld = removeFromSearch(db, prompt.id);
+  const addNew = addToSearch(db, {
+    kind: "prompt",
+    refId: prompt.id,
+    teamId: team.id,
+    projectId: null,
+    text: promptSearchText({
+      title: body.title ?? prompt.title,
+      tag: body.tag === undefined ? prompt.tag : body.tag,
+      body: body.body ?? currentBody ?? "",
+    }),
+  });
 
   if (textChanged) {
     await db.batch([
@@ -229,10 +255,12 @@ prompts.patch("/:id", requirePromptEditor, async (c) => {
         createdAt: now,
       }),
       updatePrompt,
+      removeOld,
+      addNew,
       touchTeam(db, team.id, now),
     ]);
   } else {
-    await db.batch([updatePrompt, touchTeam(db, team.id, now)]);
+    await db.batch([updatePrompt, removeOld, addNew, touchTeam(db, team.id, now)]);
   }
   return c.json({ version });
 });
@@ -268,6 +296,14 @@ prompts.post("/:id/restore", requirePromptEditor, async (c) => {
       .update(promptsTable)
       .set({ currentVersion: version })
       .where(and(eq(promptsTable.id, prompt.id), eq(promptsTable.teamId, team.id))),
+    removeFromSearch(db, prompt.id),
+    addToSearch(db, {
+      kind: "prompt",
+      refId: prompt.id,
+      teamId: team.id,
+      projectId: null,
+      text: promptSearchText({ title: prompt.title, tag: prompt.tag, body: oldBody }),
+    }),
     touchTeam(db, team.id, now),
   ]);
   return c.json({ version });
@@ -283,6 +319,7 @@ prompts.post("/:id/archive", requirePromptEditor, async (c) => {
       .update(promptsTable)
       .set({ archivedAt: now })
       .where(and(eq(promptsTable.id, prompt.id), eq(promptsTable.teamId, team.id))),
+    removeFromSearch(db, prompt.id),
     touchTeam(db, team.id, now),
   ]);
   return c.json({ ok: true });

@@ -17,6 +17,7 @@ import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
@@ -71,6 +72,11 @@ const AppMapRoute = AppMapRouteImport.update({
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSendRoute = AppSendRouteImport.update({
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/checkin': typeof AppCheckinRoute
   '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
+  '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
   '/admin/projects': typeof AppAdminProjectsRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/checkin': typeof AppCheckinRoute
   '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
+  '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/_app/checkin': typeof AppCheckinRoute
   '/_app/map': typeof AppMapRoute
   '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/search': typeof AppSearchRoute
   '/_app/send': typeof AppSendRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/checkin'
     | '/map'
     | '/notifications'
+    | '/search'
     | '/send'
     | '/team'
     | '/admin/projects'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/checkin'
     | '/map'
     | '/notifications'
+    | '/search'
     | '/send'
     | '/team'
     | '/'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/_app/checkin'
     | '/_app/map'
     | '/_app/notifications'
+    | '/_app/search'
     | '/_app/send'
     | '/_app/team'
     | '/_app/'
@@ -372,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/send': {
@@ -494,6 +513,7 @@ interface AppRouteChildren {
   AppCheckinRoute: typeof AppCheckinRoute
   AppMapRoute: typeof AppMapRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppSendRoute: typeof AppSendRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -518,6 +538,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCheckinRoute: AppCheckinRoute,
   AppMapRoute: AppMapRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppSearchRoute: AppSearchRoute,
   AppSendRoute: AppSendRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,

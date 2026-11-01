@@ -14,6 +14,7 @@ import { takeAttempt, type ThrottleRule } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
 import { attachments, tasks, teams } from "../db/schema";
 import { apiError, describeError } from "../lib/http";
+import { addToSearch, removeFromSearch } from "../search";
 import type { AppEnv, AuthContext } from "../types";
 
 // Tech-plan §12: search and upload are rate-limited per person.
@@ -121,6 +122,13 @@ taskFiles.post("/:id/files", async (c) => {
         uploadedBy: auth.member.id,
         createdAt: now,
       }),
+      addToSearch(db, {
+        kind: "file",
+        refId: id,
+        teamId: auth.team.id,
+        projectId: task.projectId,
+        text: filename,
+      }),
       db.update(teams).set({ changedAt: now }).where(eq(teams.id, auth.team.id)),
     ]);
   } catch (error) {
@@ -177,6 +185,7 @@ files.delete("/:id", async (c) => {
     db
       .delete(attachments)
       .where(and(eq(attachments.id, attachment.id), eq(attachments.teamId, auth.team.id))),
+    removeFromSearch(db, attachment.id),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, auth.team.id)),
   ]);
   return c.json({ ok: true });

@@ -9,6 +9,7 @@ import {
 import { and, asc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
+import { clearOldAttempts } from "./auth/throttle";
 import { type Db, getDb } from "./db/client";
 import {
   auditLog,
@@ -369,6 +370,7 @@ async function runDaily(db: Db, now: number) {
     .from(cronRuns)
     .where(eq(cronRuns.name, LAST_DAILY));
   if (last && istDay(last.at) === istDay(now)) return;
+  await clearOldAttempts(db, now);
   const handled = await endInternships(db, now);
   if (handled < END_INTERNSHIPS_BATCH) await saveRun(db, LAST_DAILY, now);
 }

@@ -55,7 +55,7 @@ describe("schema", () => {
     ]) {
       expect(tables).toContain(table);
     }
-    expect(tables).not.toContain("search_index");
+    expect(tables).toContain("search_index");
   });
 
   it("has the indexes the build guide asks for, on the right columns", async () => {
@@ -82,6 +82,8 @@ describe("schema", () => {
     const withoutTeam: string[] = [];
     for (const table of await names("table")) {
       if (table === "teams" || table === "d1_migrations") continue;
+      // FTS5's own storage behind search_index, which itself has a team_id.
+      if (/^search_index_(data|idx|content|docsize|config)$/.test(table)) continue;
       const { results } = await env.DB.prepare("SELECT name FROM pragma_table_info(?)")
         .bind(table)
         .all<{ name: string }>();
