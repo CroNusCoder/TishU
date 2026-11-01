@@ -43,6 +43,8 @@ export function createApiClient(fetchFn: FetchLike, baseUrl = "") {
       send(schema, path, { method: "POST", body }),
     patch: <T extends z.ZodType>(schema: T, path: string, body?: unknown) =>
       send(schema, path, { method: "PATCH", body }),
+    put: <T extends z.ZodType>(schema: T, path: string, body?: unknown) =>
+      send(schema, path, { method: "PUT", body }),
     delete: <T extends z.ZodType>(schema: T, path: string) =>
       send(schema, path, { method: "DELETE" }),
   };

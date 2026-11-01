@@ -1,0 +1,41 @@
+import { Link } from "@tanstack/react-router";
+
+const page =
+  "flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center";
+const homeLink =
+  "flex min-h-11 items-center rounded-md bg-primary px-5 text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground";
+
+export function NotFound() {
+  return (
+    <main className={page}>
+      <img src="/logo-mark.png" alt="" className="size-14 rounded-xl" />
+      <h1 className="text-title font-bold tracking-[-0.02em]">We can’t find that page</h1>
+      <p className="max-w-sm text-md leading-normal text-muted-foreground">
+        The link may be old, or it may be something you don’t have access to.
+      </p>
+      <Link to="/" className={homeLink}>
+        Go to Home
+      </Link>
+    </main>
+  );
+}
+
+/** For anything unexpected while loading a screen. Says nothing technical, as there's nothing to do with it but try again. */
+export function ErrorScreen() {
+  return (
+    <main className={page}>
+      <img src="/logo-mark.png" alt="" className="size-14 rounded-xl" />
+      <h1 className="text-title font-bold tracking-[-0.02em]">Something went wrong</h1>
+      <p role="alert" className="max-w-sm text-md leading-normal text-muted-foreground">
+        That didn’t load. Check your connection, then try again.
+      </p>
+      <button
+        type="button"
+        onClick={() => location.reload()}
+        className={`${homeLink} cursor-pointer`}
+      >
+        Try again
+      </button>
+    </main>
+  );
+}

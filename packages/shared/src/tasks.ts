@@ -1,0 +1,152 @@
+import { z } from "zod";
+import { attachmentSchema } from "./files";
+import { idSchema } from "./members";
+
+export const TASK_STATUSES = ["todo", "doing", "done"] as const;
+export const taskStatusSchema = z.enum(TASK_STATUSES);
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+export const TASK_PRIORITIES = ["low", "normal", "high"] as const;
+export const taskPrioritySchema = z.enum(TASK_PRIORITIES);
+export type TaskPriority = z.infer<typeof taskPrioritySchema>;
+
+const titleSchema = z.string().trim().min(1).max(200);
+const detailsSchema = z.string().trim().max(10_000).nullable();
+const dueAtSchema = z.number().int().positive().nullable();
+const labelSchema = z.string().trim().min(1).max(200);
+
+export const createTaskRequestSchema = z.object({
+  projectId: idSchema,
+  title: titleSchema,
+  details: detailsSchema.optional(),
+  assigneeId: idSchema.nullable().optional(),
+  priority: taskPrioritySchema.optional(),
+  dueAt: dueAtSchema.optional(),
+  promptVersionId: idSchema.nullable().optional(),
+  checklist: z.array(labelSchema).max(100).optional(),
+  notifyAssignee: z.boolean().optional(),
+  remindBefore: z.boolean().optional(),
+  remindAtDeadline: z.boolean().optional(),
+});
+export type CreateTaskRequest = z.input<typeof createTaskRequestSchema>;
+
+export const updateTaskRequestSchema = z
+  .object({
+    status: taskStatusSchema.optional(),
+    projectId: idSchema.optional(),
+    title: titleSchema.optional(),
+    details: detailsSchema.optional(),
+    assigneeId: idSchema.nullable().optional(),
+    priority: taskPrioritySchema.optional(),
+    dueAt: dueAtSchema.optional(),
+    promptVersionId: idSchema.nullable().optional(),
+    remindBefore: z.boolean().optional(),
+    remindAtDeadline: z.boolean().optional(),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0);
+export type UpdateTaskRequest = z.input<typeof updateTaskRequestSchema>;
+
+export const createTaskResponseSchema = z.object({
+  id: z.string(),
+  assigneeId: z.string().nullable(),
+});
+
+export const listTasksQuerySchema = z
+  .object({
+    scope: z.enum(["mine", "everyone"]).default("everyone"),
+    status: taskStatusSchema.optional(),
+    projectId: idSchema.optional(),
+    dueFrom: z.coerce.number().int().positive().optional(),
+    dueBefore: z.coerce.number().int().positive().optional(),
+  })
+  .strict();
+
+export const taskSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  priority: taskPrioritySchema,
+  dueAt: z.number().nullable(),
+  doneAt: z.number().nullable(),
+  projectId: z.string(),
+  projectName: z.string(),
+  assigneeId: z.string().nullable(),
+  assigneeName: z.string().nullable(),
+  createdBy: z.string(),
+  promptId: z.string().nullable(),
+  promptTitle: z.string().nullable(),
+});
+export type TaskSummary = z.infer<typeof taskSummarySchema>;
+
+export const listTasksResponseSchema = z.object({ tasks: z.array(taskSummarySchema) });
+export type ListTasksResponse = z.infer<typeof listTasksResponseSchema>;
+
+export const homeResponseSchema = z.object({
+  overdue: z.array(taskSummarySchema),
+  today: z.array(taskSummarySchema),
+  week: z.array(taskSummarySchema),
+});
+export type HomeResponse = z.infer<typeof homeResponseSchema>;
+
+const personSchema = z.object({ id: z.string(), name: z.string() });
+
+export const checklistItemSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  done: z.boolean(),
+  sort: z.number(),
+});
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;
+
+export const commentSchema = z.object({
+  id: z.string(),
+  authorId: z.string(),
+  authorName: z.string(),
+  body: z.string(),
+  createdAt: z.number(),
+  mentions: z.array(personSchema),
+});
+export type TaskComment = z.infer<typeof commentSchema>;
+
+export const taskDetailSchema = taskSummarySchema.extend({
+  details: z.string().nullable(),
+  createdByName: z.string(),
+  /** Names from the top of the tree down, leaving out anything this member can't see. */
+  projectPath: z.array(z.string()),
+  promptVersionId: z.string().nullable(),
+  promptVersion: z.number().nullable(),
+  remindBefore: z.boolean(),
+  remindAtDeadline: z.boolean(),
+  checklist: z.array(checklistItemSchema),
+  checklistDone: z.number(),
+  checklistTotal: z.number(),
+  comments: z.array(commentSchema),
+  files: z.array(attachmentSchema),
+  /** Who can see this task's project, so who can be assigned or mentioned. */
+  people: z.array(personSchema),
+  can: z.object({ edit: z.boolean(), work: z.boolean() }),
+});
+export type TaskDetail = z.infer<typeof taskDetailSchema>;
+
+export const addChecklistItemRequestSchema = z.object({ label: labelSchema });
+export const updateChecklistItemRequestSchema = z
+  .object({ label: labelSchema.optional(), done: z.boolean().optional() })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0);
+
+export const changesQuerySchema = z
+  .object({ since: z.coerce.number().int().nonnegative().optional() })
+  .strict();
+export const changesResponseSchema = z.object({ changed: z.boolean(), now: z.number() });
+export type ChangesResponse = z.infer<typeof changesResponseSchema>;
+
+export const idResponseSchema = z.object({ id: z.string() });
+
+export const createCommentRequestSchema = z.object({ body: z.string().trim().min(1).max(5000) });
+export const createCommentResponseSchema = z.object({
+  id: z.string(),
+  mentions: z.array(z.string()),
+});
+
+export const projectPeopleResponseSchema = z.object({ people: z.array(personSchema) });

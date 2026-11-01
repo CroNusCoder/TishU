@@ -24,8 +24,9 @@ function PairScreen() {
 
   const pair = useMutation({
     mutationFn: () => api.post(joinResponseSchema, "/api/pair", { code }),
-    onSuccess: async (result) => {
-      queryClient.setQueryData(queryKeys.me, result);
+    onSuccess: async () => {
+      // A pairing's answer has less than /api/me's, so fetch the full record.
+      queryClient.removeQueries({ queryKey: queryKeys.me });
       await navigate({ to: "/", replace: true });
     },
   });

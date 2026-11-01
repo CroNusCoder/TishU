@@ -23,6 +23,13 @@ export async function parseJson<T extends z.ZodType>(c: Context, schema: T): Pro
   return parsed.data;
 }
 
+/** Parses and validates a query string, with the same rule as `parseJson`. */
+export function parseQuery<T extends z.ZodType>(c: Context, schema: T): z.output<T> {
+  const parsed = schema.safeParse(c.req.query());
+  if (!parsed.success) throw apiError(400, "bad_request");
+  return parsed.data;
+}
+
 /**
  * What to log for an unexpected error. Drizzle puts query parameters in its message, which can include hashes and
  * personal details, so log the underlying cause instead.

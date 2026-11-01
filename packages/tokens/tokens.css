@@ -13,6 +13,7 @@
   --secondary-foreground: #55534e;
   --primary: #2b66c2;
   --primary-foreground: #ffffff;
+  --focus: #2b66c2;
   --accent: #ebf2fc;
   --link: #2b66c2;
   --link-hover: #1f539e;
@@ -35,8 +36,9 @@
   --muted: #2c2c2b;
   --muted-foreground: #a3a29e;
   --secondary-foreground: #c4c3bf;
-  --primary: #3577d4;
+  --primary: #2f71cd;
   --primary-foreground: #ffffff;
+  --focus: #6ea8f0;
   --accent: #22344d;
   --link: #6ea8f0;
   --link-hover: #9cc5f7;
@@ -61,6 +63,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-focus: var(--focus);
   --color-accent: var(--accent);
   --color-link: var(--link);
   --color-link-hover: var(--link-hover);

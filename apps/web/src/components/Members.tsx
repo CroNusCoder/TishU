@@ -4,7 +4,9 @@ import {
   DEFAULT_CODE_EXPIRY_HOURS,
   formatIstDateTime,
   formatIstDay,
+  formatIstDateTime as formatRunTime,
   listMembersResponseSchema,
+  teamHealthResponseSchema,
   memberCodeResponseSchema,
   type MemberCodeResponse,
   memberOptionsResponseSchema,
@@ -15,6 +17,7 @@ import {
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -381,6 +384,10 @@ export function Members() {
     queryKey: queryKeys.memberOptions,
     queryFn: () => api.get(memberOptionsResponseSchema, "/api/members/options"),
   });
+  const health = useQuery({
+    queryKey: queryKeys.teamHealth,
+    queryFn: () => api.get(teamHealthResponseSchema, "/api/team/health"),
+  });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.members });
 
   const regenerate = useMutation({
@@ -430,11 +437,23 @@ export function Members() {
             + Add member
           </button>
         </div>
+        {health.data?.stale && (
+          <div
+            role="status"
+            className="rounded-lg bg-warn-soft px-3.5 py-2.5 text-sm font-semibold text-warn"
+          >
+            Reminders may not be going out.{" "}
+            {health.data.lastCronAt
+              ? `The last run was ${formatRunTime(health.data.lastCronAt)}.`
+              : "They haven't run yet."}
+          </div>
+        )}
         {actionError && (
           <p role="alert" className="text-sm text-danger">
             {actionError}
           </p>
         )}
+        {list.isPending && <ListSkeleton />}
         {list.isError && (
           <p role="alert" className="text-sm text-danger">
             Couldn&apos;t load members. Reload to try again.

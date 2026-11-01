@@ -1,13 +1,16 @@
 import {
+  DEFAULT_QUIET_HOURS,
+  updatePreferencesRequestSchema,
   joinRequestSchema,
   type JoinResponse,
   type MeResponse,
   normalizeMemberCode,
   normalizeTeamCode,
 } from "@tishu/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
+import { canAssignOthers, canEditPrompts } from "../auth/permissions";
 import { loadAllowedProjectIds } from "../auth/access";
 import { consumeMemberCode } from "../auth/member-codes";
 import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
@@ -19,6 +22,7 @@ import {
   teamRule,
 } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
+import { notifyAdmins, runtimeFor } from "../notify";
 import {
   auditLog,
   members,
@@ -33,11 +37,12 @@ import type { AppEnv } from "../types";
 
 async function projectNames(db: Db, teamId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  return db
-    .select({ id: projects.id, name: projects.name })
+  const rows = await db
+    .select({ id: projects.id, name: projects.name, sort: projects.sort })
     .from(projects)
-    .where(and(eq(projects.teamId, teamId), inArray(projects.id, ids)))
-    .orderBy(asc(projects.sort));
+    .where(and(eq(projects.teamId, teamId), inArray(projects.id, ids)));
+  // Sorted here: D1 counts rows SQLite sorts as rows read, and this runs on every Home load.
+  return rows.sort((a, b) => a.sort - b.sort).map(({ id, name }) => ({ id, name }));
 }
 
 // The same answer for a wrong team code, wrong member code, expired code or used code.
@@ -94,6 +99,8 @@ join.post("/", async (c) => {
   );
   await db.batch([
     db.update(members).set({ status: "active" }).where(eq(members.id, member.id)),
+    // Their row on the Team and Members screens just changed.
+    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
     db.insert(sessions).values(session.row),
     db.insert(auditLog).values({
       id: ulid(now),
@@ -104,6 +111,13 @@ join.post("/", async (c) => {
       at: now,
     }),
   ]);
+
+  await notifyAdmins(
+    runtimeFor(c),
+    { teamId: team.id, actorId: member.id },
+    { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
+    now,
+  );
 
   setSessionCookie(c, session.token, session.expiresAt, now);
   return c.json<JoinResponse>({
@@ -121,7 +135,32 @@ me.get("/", async (c) => {
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
     team: { name: team.name },
     projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
+    can: {
+      assignOthers: canAssignOthers(c.var.auth),
+      editPrompts: canEditPrompts(c.var.auth),
+    },
+    preferences: {
+      summary: member.notifySummary,
+      taskDone: member.notifyDone,
+      overdue: member.notifyOverdue,
+      quietHours: member.quietHours ?? DEFAULT_QUIET_HOURS,
+    },
   });
+});
+
+me.patch("/preferences", async (c) => {
+  const { member, team } = c.var.auth;
+  const body = await parseJson(c, updatePreferencesRequestSchema);
+  await getDb(c.env)
+    .update(members)
+    .set({
+      ...(body.summary !== undefined && { notifySummary: body.summary }),
+      ...(body.taskDone !== undefined && { notifyDone: body.taskDone }),
+      ...(body.overdue !== undefined && { notifyOverdue: body.overdue }),
+      ...(body.quietHours !== undefined && { quietHours: body.quietHours }),
+    })
+    .where(and(eq(members.id, member.id), eq(members.teamId, team.id)));
+  return c.json({ ok: true });
 });
 
 export const logout = new Hono<AppEnv>();

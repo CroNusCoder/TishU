@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, roleSchema } from "./members";
+import { roleSchema } from "./members";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
@@ -14,10 +14,17 @@ export const teamResponseSchema = z.object({
       role: roleSchema,
       isOwner: z.boolean(),
       joined: z.boolean(),
+      notificationsOn: z.boolean(),
     }),
   ),
 });
 export type TeamResponse = z.infer<typeof teamResponseSchema>;
+
+export const teamHealthResponseSchema = z.object({
+  lastCronAt: z.number().nullable(),
+  stale: z.boolean(),
+});
+export type TeamHealthResponse = z.infer<typeof teamHealthResponseSchema>;
 
 export const updateSettingsRequestSchema = z
   .object({
@@ -39,32 +46,3 @@ export const pairRequestSchema = z.object({
   deviceName: z.string().trim().min(1).max(80).nullable().optional(),
 });
 export type PairRequest = z.input<typeof pairRequestSchema>;
-
-// Thin for now. Steps 10, 12 and 19 add the rest of these APIs.
-
-export const createTaskRequestSchema = z.object({
-  projectId: idSchema,
-  title: z.string().trim().min(1).max(200),
-  assigneeId: idSchema.nullable().optional(),
-});
-export type CreateTaskRequest = z.input<typeof createTaskRequestSchema>;
-
-export const updateTaskRequestSchema = z.object({ status: z.enum(["todo", "doing", "done"]) });
-export const createCommentRequestSchema = z.object({ body: z.string().trim().min(1).max(5000) });
-
-export const createPromptRequestSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  body: z.string().min(1).max(50_000),
-  tag: z.string().trim().min(1).max(40).nullable().optional(),
-});
-export const updatePromptRequestSchema = z.object({
-  body: z.string().min(1).max(50_000),
-  note: z.string().trim().min(1).max(200).nullable().optional(),
-});
-
-export const checkinRequestSchema = z.object({
-  projectId: idSchema,
-  done: z.string().trim().max(2000).nullable().optional(),
-  blocked: z.string().trim().max(2000).nullable().optional(),
-  next: z.string().trim().max(2000).nullable().optional(),
-});

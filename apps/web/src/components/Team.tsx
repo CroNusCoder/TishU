@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type MeResponse,
   okResponseSchema,
   type PairingCodeResponse,
   pairingCodeResponseSchema,
@@ -7,14 +8,19 @@ import {
   type Role,
   type TeamResponse,
   teamResponseSchema,
+  type UpdatePreferencesRequest,
   type UpdateSettingsRequest,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "react";
+import { InstallCard } from "@/components/InstallCard";
+import { PushCard } from "@/components/PushCard";
+import { ListSkeleton } from "@/components/Skeleton";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 
 const ROLE_LABELS: Record<Role, string> = { admin: "Admin", member: "Member", intern: "Intern" };
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
@@ -187,6 +193,115 @@ function InternSettings({
   );
 }
 
+function PreferencesCard() {
+  const queryClient = useQueryClient();
+  const preferences = useMe()?.preferences;
+  const update = useMutation({
+    mutationFn: (change: UpdatePreferencesRequest) =>
+      api.patch(okResponseSchema, "/api/me/preferences", change),
+    // Tick straight away. If the save fails, the refetch puts the real value back.
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.me });
+      queryClient.setQueryData<MeResponse | null>(
+        queryKeys.me,
+        (current) => current && { ...current, preferences: { ...current.preferences, ...change } },
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+  });
+  if (!preferences) return null;
+  const box = "size-[22px] flex-none accent-primary";
+  const time =
+    "h-11 min-w-0 rounded-md border border-border bg-background px-2 text-base text-foreground";
+
+  return (
+    <div className={card}>
+      <label className={toggleRow}>
+        Daily summary at 9:00 AM
+        <input
+          type="checkbox"
+          checked={preferences.summary}
+          onChange={(e) => update.mutate({ summary: e.target.checked })}
+          className={box}
+        />
+      </label>
+      <label className={toggleRow}>
+        Tell me when a task is done
+        <input
+          type="checkbox"
+          checked={preferences.taskDone}
+          onChange={(e) => update.mutate({ taskDone: e.target.checked })}
+          className={box}
+        />
+      </label>
+      <label className={toggleRow}>
+        Tell me when one goes overdue
+        <input
+          type="checkbox"
+          checked={preferences.overdue}
+          onChange={(e) => update.mutate({ overdue: e.target.checked })}
+          className={box}
+        />
+      </label>
+      <div className={`${toggleRow} flex-wrap py-2`}>
+        <span id="quiet-hours">Quiet hours (IST)</span>
+        <span role="group" aria-labelledby="quiet-hours" className="flex items-center gap-2">
+          <input
+            type="time"
+            aria-label="Quiet hours start"
+            value={preferences.quietHours.start}
+            onChange={(e) =>
+              e.target.value &&
+              update.mutate({
+                quietHours: { start: e.target.value, end: preferences.quietHours.end },
+              })
+            }
+            className={time}
+          />
+          <span className="text-sm text-muted-foreground">to</span>
+          <input
+            type="time"
+            aria-label="Quiet hours end"
+            value={preferences.quietHours.end}
+            onChange={(e) =>
+              e.target.value &&
+              update.mutate({
+                quietHours: { start: preferences.quietHours.start, end: e.target.value },
+              })
+            }
+            className={time}
+          />
+        </span>
+      </div>
+      {update.isError && (
+        <p role="alert" className="px-3.5 pb-3 text-sm text-danger">
+          Couldn&apos;t save that. Try again.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** "3 of 4 members have it on · Sai Kiran has it off", from Team.dc.html. */
+function PushSummary({ members }: { members: TeamResponse["members"] }) {
+  const joined = members.filter((m) => m.joined);
+  const on = joined.filter((m) => m.notificationsOn);
+  const off = joined.filter((m) => !m.notificationsOn);
+  if (joined.length === 0) return null;
+  const names = off.slice(0, 2).map((m) => m.name.split(/\s+/)[0]);
+  const rest = off.length - names.length;
+  const who =
+    off.length === 0
+      ? ""
+      : ` · ${names.join(", ")}${rest > 0 ? ` and ${rest} more` : ""} ${off.length === 1 ? "has" : "have"} it off`;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {on.length} of {joined.length} {joined.length === 1 ? "member has" : "members have"} it on
+      {who}
+    </p>
+  );
+}
+
 export function Team() {
   const queryClient = useQueryClient();
   const [revokeError, setRevokeError] = useState<string | null>(null);
@@ -223,6 +338,7 @@ export function Team() {
         <h1 className="text-title font-bold tracking-[-0.02em]">Team</h1>
       </div>
 
+      {team.isPending && <ListSkeleton className="max-w-md" />}
       {team.isError && (
         <p role="alert" className="text-sm text-danger">
           Couldn&apos;t load your team. Reload to try again.
@@ -247,8 +363,12 @@ export function Team() {
                     {member.id === data.youId ? "You" : member.name}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {ROLE_LABELS[member.role]}
-                    {member.joined ? "" : " · Not joined yet"}
+                    {ROLE_LABELS[member.role]} ·{" "}
+                    {!member.joined
+                      ? "Not joined yet"
+                      : member.notificationsOn
+                        ? "Notifications on"
+                        : "Notifications off"}
                   </div>
                 </div>
                 {member.isOwner && (
@@ -306,6 +426,13 @@ export function Team() {
 
       {isAdmin && data && <InternSettings settings={data.settings} />}
 
+      <section className="flex max-w-md flex-col gap-2.5">
+        <h2 className={sectionTitle}>Notifications</h2>
+        <PushCard />
+        {data && <PushSummary members={data.members} />}
+        <PreferencesCard />
+      </section>
+      <InstallCard />
       <DevicesSection />
       <ThemeSwitch />
     </div>

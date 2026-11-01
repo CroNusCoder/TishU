@@ -9,7 +9,12 @@
     "run_worker_first": ["/api/*"],
   },
   "observability": { "enabled": true },
-  "vars": { "ENVIRONMENT": "local" },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "ENVIRONMENT": "local",
+    "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
+    "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+  },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
     {
@@ -24,7 +29,12 @@
   "env": {
     "staging": {
       "name": "tishu-staging",
-      "vars": { "ENVIRONMENT": "staging" },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
+        "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -38,7 +48,12 @@
     },
     "production": {
       "name": "tishu-production",
-      "vars": { "ENVIRONMENT": "production" },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
+        "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+      },
       "d1_databases": [
         {
           "binding": "DB",

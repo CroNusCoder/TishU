@@ -5,18 +5,18 @@ a push to `main` deploys staging, and a `v*` tag deploys production.
 
 ## 1. Create the Cloudflare resources
 
-In `apps/worker`:
+Already done for this project: `wrangler.jsonc` holds the real IDs. For a new environment, in `apps/worker`:
 
 ```bash
-npx wrangler login
+pnpm exec wrangler login
 
-npx wrangler d1 create tishu-staging
-npx wrangler r2 bucket create tishu-staging-files
-npx wrangler kv namespace create tishu-staging-clips
+pnpm exec wrangler d1 create tishu-db-staging
+pnpm exec wrangler r2 bucket create tishu-files-staging
+pnpm exec wrangler kv namespace create tishu-clips-staging
 
-npx wrangler d1 create tishu-production
-npx wrangler r2 bucket create tishu-production-files
-npx wrangler kv namespace create tishu-production-clips
+pnpm exec wrangler d1 create tishu-db-production
+pnpm exec wrangler r2 bucket create tishu-files-production
+pnpm exec wrangler kv namespace create tishu-clips-production
 ```
 
 Each `d1 create` and `kv namespace create` prints an ID. Paste them over the placeholders under `env.staging` and
@@ -64,6 +64,16 @@ npx wrangler secret put CODE_PEPPER --env production
 ```
 
 Don't change a pepper once members have codes: changing it invalidates every unused code.
+
+From Step 16 on, push also needs the VAPID private key. The value is the one after `VAPID_PRIVATE_KEY=` in `apps/worker/.dev.vars`, and it goes with the public
+key already in `wrangler.jsonc`. Until it's set, the app works and the Allow button stays hidden:
+
+```bash
+pnpm exec wrangler secret put VAPID_PRIVATE_KEY --env staging
+pnpm exec wrangler secret put VAPID_PRIVATE_KEY --env production
+```
+
+From Step 17 on, each deployed environment runs a cron trigger every 5 minutes, which sends real reminders, summaries and nudges to whoever is on that environment.
 
 ## 5. Push
 

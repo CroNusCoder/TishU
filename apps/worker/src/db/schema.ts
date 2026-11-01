@@ -42,6 +42,9 @@ export const members = sqliteTable(
       .notNull()
       .default("invited"),
     quietHours: text("quiet_hours", { mode: "json" }).$type<{ start: string; end: string }>(),
+    notifySummary: integer("notify_summary", { mode: "boolean" }).notNull().default(true),
+    notifyDone: integer("notify_done", { mode: "boolean" }).notNull().default(true),
+    notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [index("members_team_idx").on(t.teamId)],
@@ -58,6 +61,7 @@ export const memberCodes = sqliteTable(
     codeHash: text("code_hash").notNull(),
     expiresAt: integer("expires_at").notNull(),
     usedAt: integer("used_at"),
+    warnedAt: integer("warned_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -217,6 +221,8 @@ export const tasks = sqliteTable(
       .default("normal"),
     dueAt: integer("due_at"),
     promptVersionId: text("prompt_version_id").references(() => promptVersions.id),
+    remindBefore: integer("remind_before", { mode: "boolean" }).notNull().default(true),
+    remindAtDeadline: integer("remind_at_deadline", { mode: "boolean" }).notNull().default(true),
     doneAt: integer("done_at"),
     archivedAt: integer("archived_at"),
     createdAt: createdAt(),
@@ -225,6 +231,7 @@ export const tasks = sqliteTable(
   (t) => [
     index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
     index("tasks_project_status_idx").on(t.projectId, t.status),
+    index("tasks_team_project_idx").on(t.teamId, t.projectId),
   ],
 );
 
@@ -310,9 +317,17 @@ export const templates = sqliteTable(
     title: text("title").notNull(),
     steps: text("steps", { mode: "json" }).notNull().$type<TemplateStep[]>(),
     repeatRule: text("repeat_rule", { mode: "json" }).$type<TemplateRepeat>(),
+    // Where a repeating template's tasks go, and when they're next due.
+    projectId: text("project_id").references(() => projects.id),
+    nextRunAt: integer("next_run_at"),
+    createdBy: text("created_by").references(() => members.id),
+    archivedAt: integer("archived_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("templates_team_idx").on(t.teamId)],
+  (t) => [
+    index("templates_team_idx").on(t.teamId),
+    index("templates_next_run_idx").on(t.nextRunAt),
+  ],
 );
 
 export const checkins = sqliteTable(
@@ -353,7 +368,10 @@ export const notifications = sqliteTable(
     readAt: integer("read_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("notifications_member_read_idx").on(t.memberId, t.readAt)],
+  (t) => [
+    index("notifications_member_read_idx").on(t.memberId, t.readAt),
+    index("notifications_member_kind_idx").on(t.memberId, t.kind, t.createdAt),
+  ],
 );
 
 export const pushSubscriptions = sqliteTable(

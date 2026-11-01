@@ -4,8 +4,10 @@ import {
   PAIRING_CODE_MINUTES,
   type PairingCodeResponse,
   pairRequestSchema,
+  type PushStatusResponse,
+  subscribeRequestSchema,
 } from "@tishu/shared";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadAllowedProjectIds } from "../auth/access";
@@ -18,7 +20,15 @@ import {
   type ThrottleRule,
 } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
-import { auditLog, members, pairingCodes, projects, sessions, teams } from "../db/schema";
+import {
+  auditLog,
+  members,
+  pairingCodes,
+  projects,
+  pushSubscriptions,
+  sessions,
+  teams,
+} from "../db/schema";
 import { hmacSha256Hex } from "../lib/crypto";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
@@ -87,6 +97,68 @@ devices.post("/pairing-code", async (c) => {
     }),
   ]);
   return c.json<PairingCodeResponse>({ code, expiresAt }, 201);
+});
+
+devices.get("/push", async (c) => {
+  const { sessionId, team } = c.var.auth;
+  const [row] = await getDb(c.env)
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.sessionId, sessionId), eq(pushSubscriptions.teamId, team.id)));
+  return c.json<PushStatusResponse>({
+    // No private key means this environment can't send yet, so don't offer it.
+    publicKey: c.env.VAPID_PRIVATE_KEY ? (c.env.VAPID_PUBLIC_KEY ?? null) : null,
+    subscribed: row !== undefined,
+  });
+});
+
+devices.post("/", async (c) => {
+  const { member, sessionId, team } = c.var.auth;
+  const body = await parseJson(c, subscribeRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  await db.batch([
+    // One per browser. A browser handed to someone else stops alerting the first person.
+    db
+      .delete(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.teamId, team.id),
+          or(
+            eq(pushSubscriptions.sessionId, sessionId),
+            eq(pushSubscriptions.endpoint, body.endpoint),
+          ),
+        ),
+      ),
+    db.insert(pushSubscriptions).values({
+      id: ulid(now),
+      teamId: team.id,
+      memberId: member.id,
+      sessionId,
+      platform: "web",
+      endpoint: body.endpoint,
+      p256dh: body.keys.p256dh,
+      auth: body.keys.auth,
+      appVersion: body.appVersion ?? null,
+      createdAt: now,
+    }),
+    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+  ]);
+  return c.json({ ok: true }, 201);
+});
+
+devices.delete("/", async (c) => {
+  const { sessionId, team } = c.var.auth;
+  const db = getDb(c.env);
+  await db.batch([
+    db
+      .delete(pushSubscriptions)
+      .where(
+        and(eq(pushSubscriptions.sessionId, sessionId), eq(pushSubscriptions.teamId, team.id)),
+      ),
+    db.update(teams).set({ changedAt: Date.now() }).where(eq(teams.id, team.id)),
+  ]);
+  return c.json({ ok: true });
 });
 
 export const pair = new Hono<AppEnv>();

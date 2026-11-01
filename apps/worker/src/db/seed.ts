@@ -1,5 +1,7 @@
+import { nextWeeklyAt } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
 import { adminCodeStatements, insert } from "./bootstrap";
+import { SEARCH_BACKFILL } from "./search-backfill";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
 
@@ -16,6 +18,7 @@ export async function buildSeed(now: number, pepper: string) {
     "DELETE FROM teams;",
     "DELETE FROM join_attempts;",
     "DELETE FROM cron_runs;",
+    "DELETE FROM search_index;",
   ];
 
   const teamId = ulid(now);
@@ -133,6 +136,88 @@ export async function buildSeed(now: number, pepper: string) {
   addTask("Record the Tamil lesson audio", languageLab, interns.chitra, now + 3 * DAY);
   addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing");
   addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done");
+
+  const addPrompt = (title: string, tag: string, body: string) => {
+    const id = ulid(now);
+    statements.push(
+      insert("prompts", {
+        id,
+        team_id: teamId,
+        title,
+        tag,
+        current_version: 1,
+        created_at: now,
+      }),
+      insert("prompt_versions", {
+        id: ulid(now),
+        team_id: teamId,
+        prompt_id: id,
+        version: 1,
+        body,
+        author_id: owner,
+        created_at: now,
+      }),
+    );
+  };
+  addPrompt(
+    "MCQ generator",
+    "Content",
+    "You are a question setter for first-year engineering students.\n\nCreate {count} multiple-choice questions on {topic}.\n- 4 options each, exactly one correct\n- After each question, give the answer and a one-line explanation\n\nOutput as a numbered list.",
+  );
+  addPrompt(
+    "Code reviewer for student submissions",
+    "Coding Lab",
+    "Review this {language} solution like a friendly TA. Point out bugs first, then style, then one tip to go further.",
+  );
+
+  const addTemplate = (
+    title: string,
+    steps: [number, string, string][],
+    repeat?: { weekday: number; time: string; projectId: string },
+  ) =>
+    statements.push(
+      insert("templates", {
+        id: ulid(now),
+        team_id: teamId,
+        title,
+        steps: JSON.stringify(
+          steps.map(([dayOffset, stepTitle, defaultAssigneeId]) => ({
+            dayOffset,
+            title: stepTitle,
+            defaultAssigneeId,
+          })),
+        ),
+        repeat_rule: repeat ? JSON.stringify({ weekday: repeat.weekday, time: repeat.time }) : null,
+        project_id: repeat?.projectId ?? null,
+        next_run_at: repeat ? nextWeeklyAt(now, repeat.weekday, repeat.time) : null,
+        created_by: owner,
+        created_at: now,
+      }),
+    );
+  addTemplate("New lab content pack", [
+    [0, "Outline the lab’s topics", interns.bilal],
+    [2, "Question bank: 15 problems", interns.bilal],
+    [3, "Explainer prompts for each topic", interns.asha],
+    [5, "Review everything", owner],
+    [6, "Publish to KovaanOS", interns.chitra],
+  ]);
+  addTemplate(
+    "Weekly intern report",
+    [
+      [0, "Write this week’s summary and next week’s plan", interns.asha],
+      [0, "Same for Bilal", interns.bilal],
+      [0, "Same for Chitra", interns.chitra],
+    ],
+    { weekday: 5, time: "18:00", projectId: kovaanOs },
+  );
+  addTemplate("Contest prep", [
+    [0, "Pick 10 questions and test cases", interns.asha],
+    [1, "Load questions on staging", interns.chitra],
+    [2, "Load test with 300 dummy users", interns.bilal],
+    [4, "Final check and go live", owner],
+  ]);
+
+  statements.push(...SEARCH_BACKFILL);
 
   return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
 }

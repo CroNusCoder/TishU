@@ -8,6 +8,8 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "./index.css";
+import "@/lib/install";
+import { ErrorScreen, NotFound } from "@/components/ErrorScreens";
 import { routeTree } from "./routeTree.gen";
 
 const queryClient: QueryClient = new QueryClient({
@@ -27,12 +29,23 @@ const queryClient: QueryClient = new QueryClient({
   },
 });
 
-const router = createRouter({ routeTree, context: { queryClient } });
+const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultNotFoundComponent: NotFound,
+  defaultErrorComponent: ErrorScreen,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+}
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js");
+  });
 }
 
 const root = document.getElementById("root");

@@ -14,11 +14,26 @@ import { Route as JoinRouteImport } from './routes/join'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
-import { Route as AppPromptsRouteImport } from './routes/_app/prompts'
+import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
+import { Route as AppMapRouteImport } from './routes/_app/map'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
-import { Route as AppTasksRouteImport } from './routes/_app/tasks'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
+import { Route as AppPromptsIndexRouteImport } from './routes/_app/prompts.index'
+import { Route as AppPromptsIdRouteImport } from './routes/_app/prompts.$id'
+import { Route as AppPromptsNewRouteImport } from './routes/_app/prompts.new'
+import { Route as AppTasksIndexRouteImport } from './routes/_app/tasks.index'
+import { Route as AppTasksIdRouteImport } from './routes/_app/tasks.$id'
+import { Route as AppTasksCalendarRouteImport } from './routes/_app/tasks.calendar'
+import { Route as AppTasksNewRouteImport } from './routes/_app/tasks.new'
+import { Route as AppTemplatesIndexRouteImport } from './routes/_app/templates.index'
+import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
+import { Route as AppPromptsIdEditRouteImport } from './routes/_app/prompts.$id_.edit'
+import { Route as AppPromptsIdFillRouteImport } from './routes/_app/prompts.$id_.fill'
+import { Route as AppTasksIdEditRouteImport } from './routes/_app/tasks.$id_.edit'
+import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.$id.edit'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -44,19 +59,29 @@ const AppAdminRoute = AppAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPromptsRoute = AppPromptsRouteImport.update({
-  id: '/prompts',
-  path: '/prompts',
+const AppCheckinRoute = AppCheckinRouteImport.update({
+  id: '/checkin',
+  path: '/checkin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSendRoute = AppSendRouteImport.update({
   id: '/send',
   path: '/send',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTasksRoute = AppTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTeamRoute = AppTeamRouteImport.update({
@@ -69,28 +94,123 @@ const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
   path: '/admin/projects',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPromptsIndexRoute = AppPromptsIndexRouteImport.update({
+  id: '/prompts/',
+  path: '/prompts/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPromptsIdRoute = AppPromptsIdRouteImport.update({
+  id: '/prompts/$id',
+  path: '/prompts/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPromptsNewRoute = AppPromptsNewRouteImport.update({
+  id: '/prompts/new',
+  path: '/prompts/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksIndexRoute = AppTasksIndexRouteImport.update({
+  id: '/tasks/',
+  path: '/tasks/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksIdRoute = AppTasksIdRouteImport.update({
+  id: '/tasks/$id',
+  path: '/tasks/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksCalendarRoute = AppTasksCalendarRouteImport.update({
+  id: '/tasks/calendar',
+  path: '/tasks/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksNewRoute = AppTasksNewRouteImport.update({
+  id: '/tasks/new',
+  path: '/tasks/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTemplatesIndexRoute = AppTemplatesIndexRouteImport.update({
+  id: '/templates/',
+  path: '/templates/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTemplatesNewRoute = AppTemplatesNewRouteImport.update({
+  id: '/templates/new',
+  path: '/templates/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPromptsIdEditRoute = AppPromptsIdEditRouteImport.update({
+  id: '/prompts/$id_/edit',
+  path: '/prompts/$id/edit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPromptsIdFillRoute = AppPromptsIdFillRouteImport.update({
+  id: '/prompts/$id_/fill',
+  path: '/prompts/$id/fill',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksIdEditRoute = AppTasksIdEditRouteImport.update({
+  id: '/tasks/$id_/edit',
+  path: '/tasks/$id/edit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
+  id: '/templates/$id/edit',
+  path: '/templates/$id/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
-  '/prompts': typeof AppPromptsRoute
+  '/checkin': typeof AppCheckinRoute
+  '/map': typeof AppMapRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
-  '/tasks': typeof AppTasksRoute
   '/team': typeof AppTeamRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/prompts/$id': typeof AppPromptsIdRoute
+  '/prompts/new': typeof AppPromptsNewRoute
+  '/tasks/$id': typeof AppTasksIdRoute
+  '/tasks/calendar': typeof AppTasksCalendarRoute
+  '/tasks/new': typeof AppTasksNewRoute
+  '/templates/new': typeof AppTemplatesNewRoute
+  '/prompts/': typeof AppPromptsIndexRoute
+  '/tasks/': typeof AppTasksIndexRoute
+  '/templates/': typeof AppTemplatesIndexRoute
+  '/prompts/$id/edit': typeof AppPromptsIdEditRoute
+  '/prompts/$id/fill': typeof AppPromptsIdFillRoute
+  '/tasks/$id/edit': typeof AppTasksIdEditRoute
+  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
-  '/prompts': typeof AppPromptsRoute
+  '/checkin': typeof AppCheckinRoute
+  '/map': typeof AppMapRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
-  '/tasks': typeof AppTasksRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/prompts/$id': typeof AppPromptsIdRoute
+  '/prompts/new': typeof AppPromptsNewRoute
+  '/tasks/$id': typeof AppTasksIdRoute
+  '/tasks/calendar': typeof AppTasksCalendarRoute
+  '/tasks/new': typeof AppTasksNewRoute
+  '/templates/new': typeof AppTemplatesNewRoute
+  '/prompts': typeof AppPromptsIndexRoute
+  '/tasks': typeof AppTasksIndexRoute
+  '/templates': typeof AppTemplatesIndexRoute
+  '/prompts/$id/edit': typeof AppPromptsIdEditRoute
+  '/prompts/$id/fill': typeof AppPromptsIdFillRoute
+  '/tasks/$id/edit': typeof AppTasksIdEditRoute
+  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,12 +218,27 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/_app/admin': typeof AppAdminRoute
-  '/_app/prompts': typeof AppPromptsRoute
+  '/_app/checkin': typeof AppCheckinRoute
+  '/_app/map': typeof AppMapRoute
+  '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/search': typeof AppSearchRoute
   '/_app/send': typeof AppSendRoute
-  '/_app/tasks': typeof AppTasksRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin_/projects': typeof AppAdminProjectsRoute
+  '/_app/prompts/$id': typeof AppPromptsIdRoute
+  '/_app/prompts/new': typeof AppPromptsNewRoute
+  '/_app/tasks/$id': typeof AppTasksIdRoute
+  '/_app/tasks/calendar': typeof AppTasksCalendarRoute
+  '/_app/tasks/new': typeof AppTasksNewRoute
+  '/_app/templates/new': typeof AppTemplatesNewRoute
+  '/_app/prompts/': typeof AppPromptsIndexRoute
+  '/_app/tasks/': typeof AppTasksIndexRoute
+  '/_app/templates/': typeof AppTemplatesIndexRoute
+  '/_app/prompts/$id_/edit': typeof AppPromptsIdEditRoute
+  '/_app/prompts/$id_/fill': typeof AppPromptsIdFillRoute
+  '/_app/tasks/$id_/edit': typeof AppTasksIdEditRoute
+  '/_app/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -112,34 +247,79 @@ export interface FileRouteTypes {
     | '/join'
     | '/pair'
     | '/admin'
-    | '/prompts'
+    | '/checkin'
+    | '/map'
+    | '/notifications'
+    | '/search'
     | '/send'
-    | '/tasks'
     | '/team'
     | '/admin/projects'
+    | '/prompts/$id'
+    | '/prompts/new'
+    | '/tasks/$id'
+    | '/tasks/calendar'
+    | '/tasks/new'
+    | '/templates/new'
+    | '/prompts/'
+    | '/tasks/'
+    | '/templates/'
+    | '/prompts/$id/edit'
+    | '/prompts/$id/fill'
+    | '/tasks/$id/edit'
+    | '/templates/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/join'
     | '/pair'
     | '/admin'
-    | '/prompts'
+    | '/checkin'
+    | '/map'
+    | '/notifications'
+    | '/search'
     | '/send'
-    | '/tasks'
     | '/team'
     | '/'
     | '/admin/projects'
+    | '/prompts/$id'
+    | '/prompts/new'
+    | '/tasks/$id'
+    | '/tasks/calendar'
+    | '/tasks/new'
+    | '/templates/new'
+    | '/prompts'
+    | '/tasks'
+    | '/templates'
+    | '/prompts/$id/edit'
+    | '/prompts/$id/fill'
+    | '/tasks/$id/edit'
+    | '/templates/$id/edit'
   id:
     | '__root__'
     | '/_app'
     | '/join'
     | '/pair'
     | '/_app/admin'
-    | '/_app/prompts'
+    | '/_app/checkin'
+    | '/_app/map'
+    | '/_app/notifications'
+    | '/_app/search'
     | '/_app/send'
-    | '/_app/tasks'
     | '/_app/team'
     | '/_app/'
     | '/_app/admin_/projects'
+    | '/_app/prompts/$id'
+    | '/_app/prompts/new'
+    | '/_app/tasks/$id'
+    | '/_app/tasks/calendar'
+    | '/_app/tasks/new'
+    | '/_app/templates/new'
+    | '/_app/prompts/'
+    | '/_app/tasks/'
+    | '/_app/templates/'
+    | '/_app/prompts/$id_/edit'
+    | '/_app/prompts/$id_/fill'
+    | '/_app/tasks/$id_/edit'
+    | '/_app/templates/$id/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -185,11 +365,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/prompts': {
-      id: '/_app/prompts'
-      path: '/prompts'
-      fullPath: '/prompts'
-      preLoaderRoute: typeof AppPromptsRouteImport
+    '/_app/checkin': {
+      id: '/_app/checkin'
+      path: '/checkin'
+      fullPath: '/checkin'
+      preLoaderRoute: typeof AppCheckinRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/send': {
@@ -197,13 +398,6 @@ declare module '@tanstack/react-router' {
       path: '/send'
       fullPath: '/send'
       preLoaderRoute: typeof AppSendRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks': {
-      id: '/_app/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/team': {
@@ -220,27 +414,148 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminProjectsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/prompts/': {
+      id: '/_app/prompts/'
+      path: '/prompts'
+      fullPath: '/prompts/'
+      preLoaderRoute: typeof AppPromptsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prompts/$id': {
+      id: '/_app/prompts/$id'
+      path: '/prompts/$id'
+      fullPath: '/prompts/$id'
+      preLoaderRoute: typeof AppPromptsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prompts/new': {
+      id: '/_app/prompts/new'
+      path: '/prompts/new'
+      fullPath: '/prompts/new'
+      preLoaderRoute: typeof AppPromptsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/': {
+      id: '/_app/tasks/'
+      path: '/tasks'
+      fullPath: '/tasks/'
+      preLoaderRoute: typeof AppTasksIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/$id': {
+      id: '/_app/tasks/$id'
+      path: '/tasks/$id'
+      fullPath: '/tasks/$id'
+      preLoaderRoute: typeof AppTasksIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/calendar': {
+      id: '/_app/tasks/calendar'
+      path: '/tasks/calendar'
+      fullPath: '/tasks/calendar'
+      preLoaderRoute: typeof AppTasksCalendarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/new': {
+      id: '/_app/tasks/new'
+      path: '/tasks/new'
+      fullPath: '/tasks/new'
+      preLoaderRoute: typeof AppTasksNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/templates/': {
+      id: '/_app/templates/'
+      path: '/templates'
+      fullPath: '/templates/'
+      preLoaderRoute: typeof AppTemplatesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/templates/new': {
+      id: '/_app/templates/new'
+      path: '/templates/new'
+      fullPath: '/templates/new'
+      preLoaderRoute: typeof AppTemplatesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prompts/$id_/edit': {
+      id: '/_app/prompts/$id_/edit'
+      path: '/prompts/$id/edit'
+      fullPath: '/prompts/$id/edit'
+      preLoaderRoute: typeof AppPromptsIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/prompts/$id_/fill': {
+      id: '/_app/prompts/$id_/fill'
+      path: '/prompts/$id/fill'
+      fullPath: '/prompts/$id/fill'
+      preLoaderRoute: typeof AppPromptsIdFillRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks/$id_/edit': {
+      id: '/_app/tasks/$id_/edit'
+      path: '/tasks/$id/edit'
+      fullPath: '/tasks/$id/edit'
+      preLoaderRoute: typeof AppTasksIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/templates/$id/edit': {
+      id: '/_app/templates/$id/edit'
+      path: '/templates/$id/edit'
+      fullPath: '/templates/$id/edit'
+      preLoaderRoute: typeof AppTemplatesIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
-  AppPromptsRoute: typeof AppPromptsRoute
+  AppCheckinRoute: typeof AppCheckinRoute
+  AppMapRoute: typeof AppMapRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppSendRoute: typeof AppSendRoute
-  AppTasksRoute: typeof AppTasksRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminProjectsRoute: typeof AppAdminProjectsRoute
+  AppPromptsIdRoute: typeof AppPromptsIdRoute
+  AppPromptsNewRoute: typeof AppPromptsNewRoute
+  AppTasksIdRoute: typeof AppTasksIdRoute
+  AppTasksCalendarRoute: typeof AppTasksCalendarRoute
+  AppTasksNewRoute: typeof AppTasksNewRoute
+  AppTemplatesNewRoute: typeof AppTemplatesNewRoute
+  AppPromptsIndexRoute: typeof AppPromptsIndexRoute
+  AppTasksIndexRoute: typeof AppTasksIndexRoute
+  AppTemplatesIndexRoute: typeof AppTemplatesIndexRoute
+  AppPromptsIdEditRoute: typeof AppPromptsIdEditRoute
+  AppPromptsIdFillRoute: typeof AppPromptsIdFillRoute
+  AppTasksIdEditRoute: typeof AppTasksIdEditRoute
+  AppTemplatesIdEditRoute: typeof AppTemplatesIdEditRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
-  AppPromptsRoute: AppPromptsRoute,
+  AppCheckinRoute: AppCheckinRoute,
+  AppMapRoute: AppMapRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppSearchRoute: AppSearchRoute,
   AppSendRoute: AppSendRoute,
-  AppTasksRoute: AppTasksRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminProjectsRoute: AppAdminProjectsRoute,
+  AppPromptsIdRoute: AppPromptsIdRoute,
+  AppPromptsNewRoute: AppPromptsNewRoute,
+  AppTasksIdRoute: AppTasksIdRoute,
+  AppTasksCalendarRoute: AppTasksCalendarRoute,
+  AppTasksNewRoute: AppTasksNewRoute,
+  AppTemplatesNewRoute: AppTemplatesNewRoute,
+  AppPromptsIndexRoute: AppPromptsIndexRoute,
+  AppTasksIndexRoute: AppTasksIndexRoute,
+  AppTemplatesIndexRoute: AppTemplatesIndexRoute,
+  AppPromptsIdEditRoute: AppPromptsIdEditRoute,
+  AppPromptsIdFillRoute: AppPromptsIdFillRoute,
+  AppTasksIdEditRoute: AppTasksIdEditRoute,
+  AppTemplatesIdEditRoute: AppTemplatesIdEditRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

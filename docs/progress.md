@@ -4,10 +4,10 @@
 
 ## Week 1 — Foundation
 - [x] 01 Scaffold the monorepo
-- [~] 02 Database, schema and seed data
+- [x] 02 Database, schema and seed data
 - [x] 03 Design tokens and the app shell
 - [x] 04 Move Quick Send in
-- [~] 05 Automatic deploys to staging and production
+- [x] 05 Automatic deploys to staging and production
 
 ## Week 2 — Sign-in and team
 - [x] 06 Members and member codes
@@ -17,28 +17,28 @@
 - [~] A  Gate A · Before interns get codes
 
 ## Week 3 — Tasks and prompts
-- [ ] 10 Tasks API
-- [ ] 11 Task screens
-- [ ] 12 Prompts
-- [ ] 13 Cheap live updates
+- [x] 10 Tasks API
+- [x] 11 Task screens
+- [x] 12 Prompts
+- [x] 13 Cheap live updates
 - [ ] B  Gate B · The team uses it every day
 
 ## Week 4 — Notifications
-- [ ] 14 Inbox
-- [ ] 15 Make it installable
-- [ ] 16 Web push
-- [ ] 17 Scheduled reminders
+- [x] 14 Inbox
+- [x] 15 Make it installable
+- [~] 16 Web push
+- [x] 17 Scheduled reminders
 
 ## Week 5 — Map and team rhythm
-- [ ] 18 Project map
-- [ ] 19 Daily check-ins
-- [ ] 20 Calendar
-- [ ] 21 Templates
+- [x] 18 Project map
+- [x] 19 Daily check-ins
+- [x] 20 Calendar
+- [x] 21 Templates
 
 ## Week 6 — Files, search, polish and launch
-- [ ] 22 Attachments
-- [ ] 23 Search
-- [ ] 24 Polish and accessibility
+- [x] 22 Attachments
+- [x] 23 Search
+- [x] 24 Polish and accessibility
 - [ ] 25 Load test, backups and runbook
 - [ ] C  Gate C · Launch
 
@@ -55,3 +55,19 @@
 - 09: a member's tree hides branches above what they may see; archiving cascades down the tree.
 - A: security review done (docs/security-gate-a.md); 7 kinds of gap fixed. Domain, production bootstrap and inviting interns are waiting on the owner.
 - 05: real resources use the owner's names (`tishu-db-*`, `tishu-files-*`, `tishu-clips-*`), not those in docs/deploy-setup.md; PR checks added in `checks.yml`, separate from deploys.
+- 10: "this week" is the next 7 IST days; Home holds your own tasks; status and checklist for assignee, creator or admin, everything else for creator or admin.
+- 11: New task gains a Project field the design lacks; 44px controls override the designs' 34–40px; Edit task added under More options.
+- 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.
+- 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.
+- B: skipped on the AFK run, left `[ ]`: it needs 2–3 days of real use and the owner's feedback list.
+- 14: notify() runs after the save and a failure there is only logged; a mentioned person gets one notification; everyone notified must still be able to see the task.
+- 15: Lighthouse has no PWA check since v12, so Chrome's Page.getInstallabilityErrors stands in; the service worker never touches /api; icons upscaled from the 256px logo.
+- 16: built and tested without a real phone; one VAPID pair for all environments; endpoints limited to real push services; the owner must add the secret for staging and production.
+- 17: unused-code warning checks every run, not daily, to honour 6 hours; the deadline toggle defaults on though the design shows off; nobody gets a summary of nothing; 15 people per run.
+- 18: no new API, built from the tree and the tasks list; people on a project are those with tasks in it; Move up and down alongside dragging; React Flow's attribution stays.
+- 19: the count leaves out admins, as the design does; the feed shows only projects you can see; the design's Reply button isn't built.
+- 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.
+- 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
+- 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.
+- 23: FTS5 as the guide says, which conflicts with Step 25's d1 export: the index can be rebuilt, so Step 25 must export around it; every result reloads from its real table with the access rules.
+- 24: axe finds no serious issues on any screen, at both sizes and in both themes; dark primary darkened slightly to pass 4.5:1; whole cards are tap targets.

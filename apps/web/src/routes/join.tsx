@@ -9,6 +9,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AuthLayout } from "@/components/AuthLayout";
+import { InstallCard } from "@/components/InstallCard";
+import { PushCard } from "@/components/PushCard";
 import { api } from "@/lib/api";
 
 const ROLE_LABELS = { admin: "Admin", member: "Member", intern: "Intern" } as const;
@@ -142,6 +144,7 @@ function Welcome({ result }: { result: JoinResponse }) {
           </span>
         </div>
       </div>
+      <PushCard />
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <svg
           width="16"
@@ -175,12 +178,16 @@ function JoinScreen() {
       {result ? (
         <Welcome result={result} />
       ) : (
-        <JoinForm
-          onJoined={(joined) => {
-            queryClient.setQueryData(queryKeys.me, joined);
-            setResult(joined);
-          }}
-        />
+        <div className="flex flex-col gap-[22px]">
+          <InstallCard beforeJoining />
+          <JoinForm
+            onJoined={(joined) => {
+              // A join's answer has less than /api/me's, so fetch the full record next time it's needed.
+              queryClient.removeQueries({ queryKey: queryKeys.me });
+              setResult(joined);
+            }}
+          />
+        </div>
       )}
     </AuthLayout>
   );

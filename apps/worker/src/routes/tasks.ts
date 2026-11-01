@@ -1,18 +1,48 @@
 import {
+  addChecklistItemRequestSchema,
   createCommentRequestSchema,
   createTaskRequestSchema,
+  findMentionIds,
   idSchema,
+  type ListTasksResponse,
+  listTasksQuerySchema,
+  type TaskDetail,
+  updateChecklistItemRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { loadAllowedProjectIds } from "../auth/access";
-import { canAssignOthers, canChangeTaskStatus } from "../auth/permissions";
+import { loadPeopleWhoCanSee } from "../auth/access";
+import { canAssignOthers, canEditTask, canWorkOnTask } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
-import { comments, members, tasks as tasksTable, teams } from "../db/schema";
-import { apiError, parseJson } from "../lib/http";
+import {
+  attachments,
+  checklistItems,
+  comments,
+  members,
+  mentions,
+  prompts,
+  reminders,
+  promptVersions,
+  tasks as tasksTable,
+  teams,
+} from "../db/schema";
+import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
+import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
+import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
+import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
+import {
+  addToSearch,
+  moveTaskChildren,
+  removeFromSearch,
+  removeTaskChildren,
+  taskSearchText,
+} from "../search";
 import type { AppEnv, AuthContext } from "../types";
+import { loadSubtreeIds } from "./projects";
+
+const MAX_COMMENTS = 500;
 
 /** The task, only if this member may see it. "Doesn't exist" and "not yours" are the same 404, so ids can't be probed. */
 async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
@@ -34,9 +64,92 @@ async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
   return task;
 }
 
+/** Someone else can only be given a task in a project they can see, or they'd have a task they can't open. */
+async function checkAssignee(db: Db, auth: AuthContext, assigneeId: string, projectId: string) {
+  if (assigneeId === auth.member.id) return;
+  if (!canAssignOthers(auth)) throw apiError(403, "forbidden");
+  const people = await loadPeopleWhoCanSee(db, auth.team.id, projectId);
+  if (!people.some((person) => person.id === assigneeId)) throw apiError(400, "bad_request");
+}
+
+async function checkPromptVersion(db: Db, teamId: string, versionId: string) {
+  const [version] = await db
+    .select({ id: promptVersions.id })
+    .from(promptVersions)
+    .where(and(eq(promptVersions.id, versionId), eq(promptVersions.teamId, teamId)));
+  if (!version) throw apiError(400, "bad_request");
+}
+
+/** Tells people about something on a task, as long as they can still see it. */
+async function notifyAboutTask(
+  runtime: Runtime,
+  auth: AuthContext,
+  task: { id: string; projectId: string },
+  memberIds: (string | null)[],
+  notice: Omit<Notice, "link">,
+) {
+  const recipients = memberIds.filter((id): id is string => id !== null && id !== auth.member.id);
+  if (recipients.length === 0) return;
+  // The change is already saved, so a failure here mustn't look like the change failed.
+  try {
+    const people = await loadPeopleWhoCanSee(runtime.db, auth.team.id, task.projectId);
+    await notify(
+      runtime,
+      {
+        teamId: auth.team.id,
+        actorId: auth.member.id,
+        memberIds: recipients.filter((id) => people.some((person) => person.id === id)),
+      },
+      { ...notice, title: auth.member.name, link: `/tasks/${task.id}` },
+    );
+  } catch (error) {
+    console.error("Couldn't notify about a task:", describeError(error as Error));
+  }
+}
+
+const touchTeam = (db: Db, teamId: string, now: number) =>
+  db.update(teams).set({ changedAt: now }).where(eq(teams.id, teamId));
+
+/** Names from the top of the tree down to this project, leaving out anything this member can't see. */
+async function loadProjectPath(db: Db, auth: AuthContext, projectId: string) {
+  const allowed = await auth.allowedProjectIds();
+  const rows = await db.all<{ id: string; name: string }>(sql`
+    WITH RECURSIVE above(id, name, parent_id, depth) AS (
+      SELECT id, name, parent_id, 0 FROM projects WHERE id = ${projectId} AND team_id = ${auth.team.id}
+      UNION ALL
+      SELECT p.id, p.name, p.parent_id, a.depth + 1 FROM above a CROSS JOIN projects p ON p.id = a.parent_id
+      WHERE p.team_id = ${auth.team.id}
+    )
+    SELECT id, name FROM above ORDER BY depth DESC`);
+  return rows.filter((row) => allowed.includes(row.id)).map((row) => row.name);
+}
+
 export const tasks = new Hono<AppEnv>();
 
-// A thin API for now, so permissions can be enforced and tested. Step 10 adds the rest.
+tasks.get("/", async (c) => {
+  const auth = c.var.auth;
+  const query = parseQuery(c, listTasksQuerySchema);
+  const db = getDb(c.env);
+
+  let projectIds = await auth.allowedProjectIds();
+  if (query.projectId) {
+    if (!projectIds.includes(query.projectId)) throw apiError(404, "not_found");
+    const subtree = new Set(await loadSubtreeIds(db, auth.team.id, query.projectId));
+    projectIds = projectIds.filter((id) => subtree.has(id));
+  }
+
+  const rows = await selectTaskSummaries(db, {
+    teamId: auth.team.id,
+    projectIds,
+    where: and(
+      query.scope === "mine" ? eq(tasksTable.assigneeId, auth.member.id) : undefined,
+      query.status ? eq(tasksTable.status, query.status) : undefined,
+      query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
+      query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
+    ),
+  }).orderBy(...TASK_ORDER);
+  return c.json<ListTasksResponse>({ tasks: rows });
+});
 
 tasks.post("/", async (c) => {
   const auth = c.var.auth;
@@ -48,43 +161,146 @@ tasks.post("/", async (c) => {
 
   // An intern's own task needs no setting, so leaving out the assignee means "me".
   const assigneeId = body.assigneeId ?? (auth.member.role === "intern" ? auth.member.id : null);
-  if (assigneeId !== null && assigneeId !== auth.member.id) {
-    if (!canAssignOthers(auth)) throw apiError(403, "forbidden");
-    const [assignee] = await db
-      .select({ id: members.id, role: members.role })
-      .from(members)
-      .where(
-        and(
-          eq(members.id, assigneeId),
-          eq(members.teamId, auth.team.id),
-          ne(members.status, "revoked"),
-        ),
-      );
-    if (!assignee) throw apiError(400, "bad_request");
-    // Otherwise they'd be assigned a task they can't open.
-    const theirs = await loadAllowedProjectIds(db, assignee, auth.team.id);
-    if (!theirs.includes(body.projectId)) throw apiError(400, "bad_request");
-  }
+  if (assigneeId !== null) await checkAssignee(db, auth, assigneeId, body.projectId);
+  if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
 
   const id = ulid(now);
+  const remindBefore = body.remindBefore ?? true;
+  const remindAtDeadline = body.remindAtDeadline ?? true;
+  const dueAt = body.dueAt ?? null;
+  const toRemind = remindersFor(
+    { id, teamId: auth.team.id, assigneeId, dueAt, status: "todo", remindBefore, remindAtDeadline },
+    now,
+  );
   await db.batch([
     db.insert(tasksTable).values({
       id,
       teamId: auth.team.id,
       projectId: body.projectId,
       title: body.title,
+      details: body.details || null,
       assigneeId,
       createdBy: auth.member.id,
+      priority: body.priority ?? "normal",
+      dueAt,
+      promptVersionId: body.promptVersionId ?? null,
+      remindBefore,
+      remindAtDeadline,
       createdAt: now,
       updatedAt: now,
     }),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, auth.team.id)),
+    ...toRemind.map((row) => db.insert(reminders).values(row)),
+    addToSearch(db, {
+      kind: "task",
+      refId: id,
+      teamId: auth.team.id,
+      projectId: body.projectId,
+      text: taskSearchText({ title: body.title, details: body.details || null }),
+    }),
+    ...(body.checklist ?? []).map((label, sort) =>
+      db
+        .insert(checklistItems)
+        .values({ id: ulid(now), teamId: auth.team.id, taskId: id, label, sort }),
+    ),
+    touchTeam(db, auth.team.id, now),
   ]);
+  if (body.notifyAssignee !== false) {
+    await notifyAboutTask(runtimeFor(c), auth, { id, projectId: body.projectId }, [assigneeId], {
+      kind: "assigned",
+      title: auth.member.name,
+      body: `assigned you "${body.title}"`,
+    });
+  }
   return c.json({ id, assigneeId }, 201);
 });
 
 tasks.get("/:id", async (c) => {
-  return c.json(await findVisibleTask(getDb(c.env), c.var.auth, c.req.param("id")));
+  const auth = c.var.auth;
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  const teamId = auth.team.id;
+
+  // Not in the batch below: batched results are keyed by column name, and this query has several called "id" and "title".
+  const [summary] = await selectTaskSummaries(db, {
+    teamId,
+    projectIds: [task.projectId],
+    where: eq(tasksTable.id, task.id),
+  });
+  const [items, commentRows, mentionRows, [creator], [prompt], fileRows] = await db.batch([
+    db
+      .select()
+      .from(checklistItems)
+      .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, teamId)))
+      .orderBy(asc(checklistItems.sort), asc(checklistItems.id)),
+    db
+      .select({
+        id: comments.id,
+        authorId: comments.authorId,
+        authorName: members.name,
+        body: comments.body,
+        createdAt: comments.createdAt,
+      })
+      .from(comments)
+      .innerJoin(members, eq(members.id, comments.authorId))
+      .where(and(eq(comments.taskId, task.id), eq(comments.teamId, teamId)))
+      .orderBy(desc(comments.id))
+      .limit(MAX_COMMENTS),
+    db
+      .select({ commentId: mentions.commentId, id: members.id, name: members.name })
+      .from(mentions)
+      .innerJoin(comments, eq(comments.id, mentions.commentId))
+      .innerJoin(members, eq(members.id, mentions.memberId))
+      .where(and(eq(comments.taskId, task.id), eq(mentions.teamId, teamId))),
+    db
+      .select({ name: members.name })
+      .from(members)
+      .where(and(eq(members.id, task.createdBy), eq(members.teamId, teamId))),
+    db
+      .select({ version: promptVersions.version, promptId: prompts.id })
+      .from(promptVersions)
+      .innerJoin(prompts, eq(prompts.id, promptVersions.promptId))
+      .where(
+        and(eq(promptVersions.id, task.promptVersionId ?? ""), eq(promptVersions.teamId, teamId)),
+      ),
+    db
+      .select({
+        id: attachments.id,
+        filename: attachments.filename,
+        size: attachments.size,
+        type: attachments.type,
+        uploadedBy: attachments.uploadedBy,
+        uploadedByName: members.name,
+        createdAt: attachments.createdAt,
+      })
+      .from(attachments)
+      .innerJoin(members, eq(members.id, attachments.uploadedBy))
+      .where(and(eq(attachments.taskId, task.id), eq(attachments.teamId, teamId)))
+      .orderBy(asc(attachments.id)),
+  ]);
+  if (!summary) throw apiError(404, "not_found");
+
+  return c.json<TaskDetail>({
+    ...summary,
+    details: task.details,
+    createdByName: creator?.name ?? "",
+    projectPath: await loadProjectPath(db, auth, task.projectId),
+    promptVersionId: task.promptVersionId,
+    promptVersion: prompt?.version ?? null,
+    checklist: items.map(({ id, label, done, sort }) => ({ id, label, done, sort })),
+    checklistDone: items.filter((item) => item.done).length,
+    checklistTotal: items.length,
+    comments: commentRows.toReversed().map((comment) => ({
+      ...comment,
+      mentions: mentionRows
+        .filter((m) => m.commentId === comment.id)
+        .map(({ id, name }) => ({ id, name })),
+    })),
+    files: fileRows,
+    people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
+    remindBefore: task.remindBefore,
+    remindAtDeadline: task.remindAtDeadline,
+    can: { edit: canEditTask(auth, task), work: canWorkOnTask(auth, task) },
+  });
 });
 
 tasks.patch("/:id", async (c) => {
@@ -93,18 +309,196 @@ tasks.patch("/:id", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
-  if (!canChangeTaskStatus(auth, task)) throw apiError(403, "forbidden");
+
+  const { status, ...fields } = body;
+  if (status !== undefined && !canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  if (Object.keys(fields).length > 0 && !canEditTask(auth, task)) throw apiError(403, "forbidden");
+
+  if (fields.projectId && !(await auth.allowedProjectIds()).includes(fields.projectId)) {
+    throw apiError(404, "not_found");
+  }
+  // Moving the task can leave its assignee unable to see it, so check the pair that will be saved.
+  const assigneeId = fields.assigneeId === undefined ? task.assigneeId : fields.assigneeId;
+  const projectId = fields.projectId ?? task.projectId;
+  if (assigneeId !== null && (fields.assigneeId !== undefined || fields.projectId !== undefined)) {
+    await checkAssignee(db, auth, assigneeId, projectId);
+  }
+  if (fields.promptVersionId) await checkPromptVersion(db, auth.team.id, fields.promptVersionId);
+
+  const statusChange =
+    status !== undefined && status !== task.status
+      ? { status, doneAt: status === "done" ? now : null }
+      : {};
+
+  const updateTask = db
+    .update(tasksTable)
+    .set({ ...fields, ...statusChange, updatedAt: now })
+    .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id)));
+  const textChanged = fields.title !== undefined || fields.details !== undefined;
+  const moved = fields.projectId !== undefined && fields.projectId !== task.projectId;
+  const childMoves = moved ? await moveTaskChildren(db, auth.team.id, task.id, projectId) : [];
+  const remindersChange =
+    fields.dueAt !== undefined ||
+    fields.assigneeId !== undefined ||
+    fields.remindBefore !== undefined ||
+    fields.remindAtDeadline !== undefined ||
+    statusChange.status !== undefined;
+  await db.batch([
+    updateTask,
+    touchTeam(db, auth.team.id, now),
+    ...(textChanged || moved
+      ? [
+          removeFromSearch(db, task.id),
+          addToSearch(db, {
+            kind: "task",
+            refId: task.id,
+            teamId: auth.team.id,
+            projectId,
+            text: taskSearchText({
+              title: fields.title ?? task.title,
+              details: fields.details === undefined ? task.details : fields.details,
+            }),
+          }),
+        ]
+      : []),
+    ...childMoves,
+    ...(remindersChange
+      ? rewriteReminders(
+          db,
+          {
+            id: task.id,
+            teamId: auth.team.id,
+            assigneeId,
+            dueAt: fields.dueAt === undefined ? task.dueAt : fields.dueAt,
+            status: statusChange.status ?? task.status,
+            remindBefore: fields.remindBefore ?? task.remindBefore,
+            remindAtDeadline: fields.remindAtDeadline ?? task.remindAtDeadline,
+          },
+          now,
+        )
+      : []),
+  ]);
+
+  const saved = { id: task.id, projectId };
+  const title = fields.title ?? task.title;
+  if (assigneeId !== task.assigneeId) {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [assigneeId], {
+      kind: "assigned",
+      title: auth.member.name,
+      body: `assigned you "${title}"`,
+    });
+  }
+  if (statusChange.status === "doing") {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [task.createdBy], {
+      kind: "started",
+      title: auth.member.name,
+      body: `started "${title}"`,
+    });
+  } else if (statusChange.status === "done") {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [task.createdBy], {
+      kind: "done",
+      title: auth.member.name,
+      body: `finished "${title}"`,
+    });
+  }
+  return c.json({ ok: true });
+});
+
+tasks.post("/:id/archive", async (c) => {
+  const auth = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  if (!canEditTask(auth, task)) throw apiError(403, "forbidden");
+  const childRemovals = await removeTaskChildren(db, auth.team.id, task.id);
 
   await db.batch([
     db
       .update(tasksTable)
-      .set({
-        status: body.status,
-        doneAt: body.status === "done" ? now : null,
-        updatedAt: now,
-      })
+      .set({ archivedAt: now, updatedAt: now })
       .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, auth.team.id)),
+    clearReminders(db, { id: task.id, teamId: auth.team.id }),
+    removeFromSearch(db, task.id),
+    ...childRemovals,
+    touchTeam(db, auth.team.id, now),
+  ]);
+  return c.json({ ok: true });
+});
+
+tasks.post("/:id/checklist", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, addChecklistItemRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+
+  const [last] = await db
+    .select({ sort: sql<number>`COALESCE(MAX(${checklistItems.sort}), -1)` })
+    .from(checklistItems)
+    .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, auth.team.id)));
+
+  const id = ulid(now);
+  await db.batch([
+    db.insert(checklistItems).values({
+      id,
+      teamId: auth.team.id,
+      taskId: task.id,
+      label: body.label,
+      sort: (last?.sort ?? -1) + 1,
+    }),
+    touchTeam(db, auth.team.id, now),
+  ]);
+  return c.json({ id }, 201);
+});
+
+async function findChecklistItem(db: Db, auth: AuthContext, taskId: string, rawId: string) {
+  const id = idSchema.safeParse(rawId);
+  if (!id.success) throw apiError(404, "not_found");
+  const [item] = await db
+    .select({ id: checklistItems.id })
+    .from(checklistItems)
+    .where(
+      and(
+        eq(checklistItems.id, id.data),
+        eq(checklistItems.taskId, taskId),
+        eq(checklistItems.teamId, auth.team.id),
+      ),
+    );
+  if (!item) throw apiError(404, "not_found");
+  return item;
+}
+
+tasks.patch("/:id/checklist/:itemId", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, updateChecklistItemRequestSchema);
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
+
+  await db.batch([
+    db
+      .update(checklistItems)
+      .set(body)
+      .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
+    touchTeam(db, auth.team.id, Date.now()),
+  ]);
+  return c.json({ ok: true });
+});
+
+tasks.delete("/:id/checklist/:itemId", async (c) => {
+  const auth = c.var.auth;
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
+
+  await db.batch([
+    db
+      .delete(checklistItems)
+      .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
+    touchTeam(db, auth.team.id, Date.now()),
   ]);
   return c.json({ ok: true });
 });
@@ -116,6 +510,9 @@ tasks.post("/:id/comments", async (c) => {
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
 
+  const people = await loadPeopleWhoCanSee(db, auth.team.id, task.projectId);
+  const mentioned = findMentionIds(body.body, people);
+
   const id = ulid(now);
   await db.batch([
     db.insert(comments).values({
@@ -126,7 +523,32 @@ tasks.post("/:id/comments", async (c) => {
       body: body.body,
       createdAt: now,
     }),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, auth.team.id)),
+    ...mentioned.map((memberId) =>
+      db.insert(mentions).values({ teamId: auth.team.id, commentId: id, memberId }),
+    ),
+    addToSearch(db, {
+      kind: "comment",
+      refId: id,
+      teamId: auth.team.id,
+      projectId: task.projectId,
+      text: body.body,
+    }),
+    touchTeam(db, auth.team.id, now),
   ]);
-  return c.json({ id }, 201);
+
+  // Someone mentioned hears about it once, as a mention.
+  const words = snippet(body.body);
+  await notifyAboutTask(runtimeFor(c), auth, task, mentioned, {
+    kind: "mention",
+    title: auth.member.name,
+    body: `mentioned you on "${task.title}": ${words}`,
+  });
+  await notifyAboutTask(
+    runtimeFor(c),
+    auth,
+    task,
+    [task.assigneeId, task.createdBy].filter((id) => id === null || !mentioned.includes(id)),
+    { kind: "comment", title: auth.member.name, body: `on "${task.title}": ${words}` },
+  );
+  return c.json({ id, mentions: mentioned }, 201);
 });

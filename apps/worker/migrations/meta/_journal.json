@@ -8,6 +8,34 @@
       "when": 1793474127676,
       "tag": "0000_sour_mantis",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1793490187373,
+      "tag": "0001_fixed_johnny_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793492691515,
+      "tag": "0002_sweet_imperial_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793494707870,
+      "tag": "0003_secret_junta",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793496179022,
+      "tag": "0004_search_index",
+      "breakpoints": true
     }
   ]
 }
