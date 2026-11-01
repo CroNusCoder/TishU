@@ -28,7 +28,7 @@ import {
 } from "../db/schema";
 import { apiError, parseJson, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
-import { type Notice, notify, snippet } from "../notify";
+import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
 
@@ -72,7 +72,7 @@ async function checkPromptVersion(db: Db, teamId: string, versionId: string) {
 
 /** Tells people about something on a task, as long as they can still see it. */
 async function notifyAboutTask(
-  db: Db,
+  runtime: Runtime,
   auth: AuthContext,
   task: { id: string; projectId: string },
   memberIds: (string | null)[],
@@ -80,9 +80,9 @@ async function notifyAboutTask(
 ) {
   const recipients = memberIds.filter((id): id is string => id !== null && id !== auth.member.id);
   if (recipients.length === 0) return;
-  const people = await loadPeopleWhoCanSee(db, auth.team.id, task.projectId);
+  const people = await loadPeopleWhoCanSee(runtime.db, auth.team.id, task.projectId);
   await notify(
-    db,
+    runtime,
     {
       teamId: auth.team.id,
       actorId: auth.member.id,
@@ -171,7 +171,7 @@ tasks.post("/", async (c) => {
     ),
     touchTeam(db, auth.team.id, now),
   ]);
-  await notifyAboutTask(db, auth, { id, projectId: body.projectId }, [assigneeId], {
+  await notifyAboutTask(runtimeFor(c), auth, { id, projectId: body.projectId }, [assigneeId], {
     kind: "assigned",
     title: auth.member.name,
     body: `assigned you "${body.title}"`,
@@ -289,20 +289,20 @@ tasks.patch("/:id", async (c) => {
   const saved = { id: task.id, projectId };
   const title = fields.title ?? task.title;
   if (assigneeId !== task.assigneeId) {
-    await notifyAboutTask(db, auth, saved, [assigneeId], {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [assigneeId], {
       kind: "assigned",
       title: auth.member.name,
       body: `assigned you "${title}"`,
     });
   }
   if (statusChange.status === "doing") {
-    await notifyAboutTask(db, auth, saved, [task.createdBy], {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [task.createdBy], {
       kind: "started",
       title: auth.member.name,
       body: `started "${title}"`,
     });
   } else if (statusChange.status === "done") {
-    await notifyAboutTask(db, auth, saved, [task.createdBy], {
+    await notifyAboutTask(runtimeFor(c), auth, saved, [task.createdBy], {
       kind: "done",
       title: auth.member.name,
       body: `finished "${title}"`,
@@ -434,13 +434,13 @@ tasks.post("/:id/comments", async (c) => {
 
   // Someone mentioned hears about it once, as a mention.
   const words = snippet(body.body);
-  await notifyAboutTask(db, auth, task, mentioned, {
+  await notifyAboutTask(runtimeFor(c), auth, task, mentioned, {
     kind: "mention",
     title: auth.member.name,
     body: `mentioned you on "${task.title}": ${words}`,
   });
   await notifyAboutTask(
-    db,
+    runtimeFor(c),
     auth,
     task,
     [task.assigneeId, task.createdBy].filter((id) => id === null || !mentioned.includes(id)),

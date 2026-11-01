@@ -1,5 +1,13 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { generateKeyPairSync } from "node:crypto";
 import { defineConfig } from "vitest/config";
+
+const vapid = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const vapidPublic = vapid.publicKey
+  .export({ format: "der", type: "spki" })
+  .subarray(-65)
+  .toString("base64url");
+const vapidPrivate = vapid.privateKey.export({ format: "jwk" }).d ?? "";
 
 export default defineConfig({
   plugins: [
@@ -10,6 +18,8 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           // Fixed so tests don't depend on .dev.vars, which CI doesn't have.
           CODE_PEPPER: "test-pepper",
+          VAPID_PUBLIC_KEY: vapidPublic,
+          VAPID_PRIVATE_KEY: vapidPrivate,
         },
       },
     })),

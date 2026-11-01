@@ -14,6 +14,7 @@ export const teamResponseSchema = z.object({
       role: roleSchema,
       isOwner: z.boolean(),
       joined: z.boolean(),
+      notificationsOn: z.boolean(),
     }),
   ),
 });

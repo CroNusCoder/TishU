@@ -10,6 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AuthLayout } from "@/components/AuthLayout";
 import { InstallCard } from "@/components/InstallCard";
+import { PushCard } from "@/components/PushCard";
 import { api } from "@/lib/api";
 
 const ROLE_LABELS = { admin: "Admin", member: "Member", intern: "Intern" } as const;
@@ -143,6 +144,7 @@ function Welcome({ result }: { result: JoinResponse }) {
           </span>
         </div>
       </div>
+      <PushCard />
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <svg
           width="16"

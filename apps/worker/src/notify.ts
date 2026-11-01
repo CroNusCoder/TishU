@@ -1,9 +1,10 @@
 import type { NotificationKind } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
-import type { Db } from "./db/client";
+import { type Db, getDb } from "./db/client";
 import { notifications, teams } from "./db/schema";
 import { describeError } from "./lib/http";
+import { type FetchFn, type PushKeys, sendPushes } from "./push";
 
 export type Notice = {
   kind: NotificationKind;
@@ -12,21 +13,39 @@ export type Notice = {
   link?: string | null;
 };
 
+/** What `notify` needs to write rows and to send pushes after the response has gone. */
+export type Runtime = {
+  db: Db;
+  keys: PushKeys;
+  waitUntil: (work: Promise<unknown>) => void;
+  fetchFn?: FetchFn;
+};
+
+export const runtimeFor = (c: {
+  env: Env;
+  executionCtx: { waitUntil: (work: Promise<unknown>) => void };
+}): Runtime => ({
+  db: getDb(c.env),
+  keys: c.env,
+  waitUntil: (work) => c.executionCtx.waitUntil(work),
+});
+
 /** A short piece of someone's words for a notification. */
 export const snippet = (text: string, length = 120) =>
   text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 
 /**
- * Writes one inbox row per person. Nobody is notified of their own action, so pass who did it as `actorId`; scheduled
- * alerts pass `null`. Updates `changed_at` so the bell refreshes on everyone's next poll. The action this reports has
- * already been saved, so a failure here is logged, never passed on to the person who took it.
+ * Writes one inbox row per person, then pushes to their devices inside `waitUntil`. Nobody is notified of their own action, so
+ * pass who did it as `actorId`; scheduled alerts pass `null`. Updates `changed_at` so the bell refreshes on everyone's next
+ * poll. The action this reports has already been saved, so a failure here is logged, never passed on to the person who took it.
  */
 export async function notify(
-  db: Db,
+  runtime: Runtime,
   { teamId, actorId, memberIds }: { teamId: string; actorId: string | null; memberIds: string[] },
   notice: Notice,
   now = Date.now(),
 ) {
+  const { db } = runtime;
   const recipients = [...new Set(memberIds)].filter((id) => id !== actorId);
   if (recipients.length === 0) return recipients;
   try {
@@ -46,6 +65,19 @@ export async function notify(
         }),
       ),
     ]);
+    runtime.waitUntil(
+      sendPushes(
+        db,
+        runtime.keys,
+        {
+          teamId,
+          memberIds: recipients,
+          message: { title: notice.title, body: notice.body ?? null, link: notice.link ?? null },
+        },
+        now,
+        runtime.fetchFn,
+      ).catch((error: Error) => console.error("Couldn't send pushes:", describeError(error))),
+    );
   } catch (error) {
     console.error("Couldn't write notifications:", describeError(error as Error));
   }

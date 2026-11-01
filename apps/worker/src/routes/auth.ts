@@ -20,7 +20,7 @@ import {
   teamRule,
 } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
-import { notify } from "../notify";
+import { notify, runtimeFor } from "../notify";
 import {
   auditLog,
   members,
@@ -116,7 +116,7 @@ join.post("/", async (c) => {
       and(eq(members.teamId, team.id), eq(members.role, "admin"), eq(members.status, "active")),
     );
   await notify(
-    db,
+    runtimeFor(c),
     { teamId: team.id, actorId: member.id, memberIds: admins.map((admin) => admin.id) },
     { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
     now,

@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon, BellIcon } from "@/components/icons";
+import { PushOnLine } from "@/components/PushCard";
 import { unreadQuery } from "@/lib/notifications";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -180,6 +181,7 @@ export function Notifications() {
           </button>
         </div>
         <h1 className="text-title font-bold tracking-[-0.02em]">Notifications</h1>
+        <PushOnLine />
         <div className="mt-1 flex flex-wrap gap-2">
           {FILTERS.map(({ value, label }) => {
             const on = filter === value;

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import { requireAdmin } from "../auth/require";
 import { getDb } from "../db/client";
-import { auditLog, members, teams } from "../db/schema";
+import { auditLog, members, teams, pushSubscriptions } from "../db/schema";
 import { parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -18,6 +18,10 @@ team.get("/", async (c) => {
     .where(and(eq(members.teamId, current.id), ne(members.status, "revoked")))
     .orderBy(asc(members.createdAt), asc(members.id));
   const ownerId = rows.find((m) => m.role === "admin")?.id;
+  const subscribed = await getDb(c.env)
+    .selectDistinct({ memberId: pushSubscriptions.memberId })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.teamId, current.id));
 
   return c.json<TeamResponse>({
     name: current.name,
@@ -33,6 +37,7 @@ team.get("/", async (c) => {
       role: m.role,
       isOwner: m.id === ownerId,
       joined: m.status === "active",
+      notificationsOn: subscribed.some((s) => s.memberId === m.id),
     })),
   });
 });

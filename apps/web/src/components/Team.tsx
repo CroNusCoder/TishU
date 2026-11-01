@@ -14,6 +14,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "react";
 import { InstallCard } from "@/components/InstallCard";
+import { PushCard } from "@/components/PushCard";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 
@@ -188,6 +189,26 @@ function InternSettings({
   );
 }
 
+/** "3 of 4 members have it on · Sai Kiran has it off", from Team.dc.html. */
+function PushSummary({ members }: { members: TeamResponse["members"] }) {
+  const joined = members.filter((m) => m.joined);
+  const on = joined.filter((m) => m.notificationsOn);
+  const off = joined.filter((m) => !m.notificationsOn);
+  if (joined.length === 0) return null;
+  const names = off.slice(0, 2).map((m) => m.name.split(/\s+/)[0]);
+  const rest = off.length - names.length;
+  const who =
+    off.length === 0
+      ? ""
+      : ` · ${names.join(", ")}${rest > 0 ? ` and ${rest} more` : ""} ${off.length === 1 ? "has" : "have"} it off`;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {on.length} of {joined.length} {joined.length === 1 ? "member has" : "members have"} it on
+      {who}
+    </p>
+  );
+}
+
 export function Team() {
   const queryClient = useQueryClient();
   const [revokeError, setRevokeError] = useState<string | null>(null);
@@ -248,8 +269,12 @@ export function Team() {
                     {member.id === data.youId ? "You" : member.name}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {ROLE_LABELS[member.role]}
-                    {member.joined ? "" : " · Not joined yet"}
+                    {ROLE_LABELS[member.role]} ·{" "}
+                    {!member.joined
+                      ? "Not joined yet"
+                      : member.notificationsOn
+                        ? "Notifications on"
+                        : "Notifications off"}
                   </div>
                 </div>
                 {member.isOwner && (
@@ -307,6 +332,11 @@ export function Team() {
 
       {isAdmin && data && <InternSettings settings={data.settings} />}
 
+      <section className="flex max-w-md flex-col gap-2.5">
+        <h2 className={sectionTitle}>Notifications</h2>
+        <PushCard />
+        {data && <PushSummary members={data.members} />}
+      </section>
       <InstallCard />
       <DevicesSection />
       <ThemeSwitch />

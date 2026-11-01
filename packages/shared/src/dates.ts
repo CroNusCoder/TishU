@@ -127,6 +127,25 @@ export function formatTimeAgo(ms: number, now: number) {
   return days < 30 ? plural(Math.floor(days / 7), "week") : formatIstDay(ms);
 }
 
+export const DEFAULT_QUIET_HOURS = { start: "22:00", end: "07:00" };
+
+/** Whether an instant falls in someone's quiet hours, read in IST. The hours can cross midnight, and by default they do. */
+export function isQuietHour(
+  now: number,
+  quietHours: { start: string; end: string } | null | undefined,
+) {
+  const { start, end } = quietHours ?? DEFAULT_QUIET_HOURS;
+  const minutesOf = (time: string) => {
+    const [hours = 0, minutes = 0] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  const { time } = istInputValues(now);
+  const current = minutesOf(time);
+  const from = minutesOf(start);
+  const until = minutesOf(end);
+  return from <= until ? current >= from && current < until : current >= from || current < until;
+}
+
 /** A form's date and time, read as IST whatever the device's own time zone is. `time` is `HH:mm`. */
 export function istDateTime(day: string, time: string) {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);

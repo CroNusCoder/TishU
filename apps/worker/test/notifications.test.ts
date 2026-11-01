@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it, vi } from "vitest";
 import { notifications, teams } from "../src/db/schema";
-import { notify, snippet } from "../src/notify";
+import { notify, type Runtime, snippet } from "../src/notify";
 import { as, call, db, makeTeam } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
+
+const runtime = (): Runtime => ({ db: db(), keys: {}, waitUntil: () => undefined });
 
 const inbox = async (who: string, filter = "all") => {
   const res = await as(who, `/api/notifications?filter=${filter}`);
@@ -329,7 +331,7 @@ describe("notify()", () => {
   it("drops duplicates and the person who acted, and marks the team as changed", async () => {
     const team = await makeTeam();
     const sent = await notify(
-      db(),
+      runtime(),
       {
         teamId: team.teamId,
         actorId: team.adminId,
@@ -349,7 +351,7 @@ describe("notify()", () => {
       Array.from({ length: 30 }, (_, i) => team.addMember(`P${i}`, "intern")),
     );
     const sent = await notify(
-      db(),
+      runtime(),
       { teamId: team.teamId, actorId: null, memberIds: people },
       { kind: "summary", title: "T", body: "B", link: "/" },
     );
@@ -359,7 +361,7 @@ describe("notify()", () => {
   it("a scheduled alert has no actor, so nobody is left out", async () => {
     const team = await makeTeam();
     const sent = await notify(
-      db(),
+      runtime(),
       { teamId: team.teamId, actorId: null, memberIds: [team.adminId] },
       { kind: "nudge", title: "T" },
     );
@@ -370,7 +372,7 @@ describe("notify()", () => {
     const team = await makeTeam();
     const [before] = await db().select().from(teams).where(eq(teams.id, team.teamId));
     await notify(
-      db(),
+      runtime(),
       { teamId: team.teamId, actorId: team.adminId, memberIds: [team.adminId] },
       { kind: "done", title: "T" },
       999,

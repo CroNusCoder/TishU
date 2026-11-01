@@ -298,8 +298,13 @@ describe("a session is only as good as its team", () => {
 });
 
 describe("secrets stay out of the repo", () => {
-  it("wrangler.jsonc holds no pepper or VAPID key", () => {
-    expect(wranglerConfig).not.toMatch(/CODE_PEPPER|VAPID/i);
+  it("wrangler.jsonc holds no pepper or private VAPID key", () => {
+    expect(wranglerConfig).not.toMatch(/CODE_PEPPER|VAPID_PRIVATE/i);
+    // A P-256 private key is 43 characters in base64url. The public key, which belongs here, is 87.
+    expect(wranglerConfig).not.toMatch(/"[\w-]{43}"/);
+    for (const [, value] of wranglerConfig.matchAll(/"VAPID_PUBLIC_KEY":\s*"([^"]*)"/g)) {
+      expect(value).toMatch(/^B[\w-]{86}$/);
+    }
   });
 
   it(".dev.vars is gitignored", () => {
