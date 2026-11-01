@@ -26,7 +26,7 @@
 ## Week 4 — Notifications
 - [x] 14 Inbox
 - [x] 15 Make it installable
-- [~] 16 Web push
+- [x] 16 Web push
 - [x] 17 Scheduled reminders
 
 ## Week 5 — Map and team rhythm
