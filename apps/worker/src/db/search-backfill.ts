@@ -1,5 +1,8 @@
+// A backup leaves the index out, because `d1 export` refuses virtual tables, so a restore makes it again from this.
+export const SEARCH_INDEX_TABLE = `CREATE VIRTUAL TABLE \`search_index\` USING fts5(kind UNINDEXED, ref_id, team_id UNINDEXED, project_id UNINDEXED, text, tokenize = 'unicode61 remove_diacritics 2');`;
+
 // Fills `search_index` from what's already saved. The migration has its own copy of these, because a migration must never change after it
-// has run. The local seed uses these, because its rows go straight into the tables.
+// has run. The local seed and a restore use these, because their rows go straight into the tables.
 export const SEARCH_BACKFILL = [
   `INSERT INTO search_index (kind, ref_id, team_id, project_id, text)
    SELECT 'task', id, team_id, project_id, title || ' ' || COALESCE(details, '')

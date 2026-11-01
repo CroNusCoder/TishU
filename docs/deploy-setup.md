@@ -5,7 +5,8 @@ a push to `main` deploys staging, and a `v*` tag deploys production.
 
 ## 1. Create the Cloudflare resources
 
-Already done for this project: `wrangler.jsonc` holds the real IDs. For a new environment, in `apps/worker`:
+Already done for this project: `wrangler.jsonc` holds the real IDs. The weekly backups also use a private bucket, `tishu-backups`, which the Worker never touches.
+If Wrangler offers to add a new resource to your config, answer No: that edit also reformats the whole file. For a new environment, in `apps/worker`:
 
 ```bash
 pnpm exec wrangler login
