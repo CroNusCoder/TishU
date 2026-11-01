@@ -14,6 +14,7 @@ import { Route as JoinRouteImport } from './routes/join'
 import { Route as PairRouteImport } from './routes/pair'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
+import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
@@ -50,6 +51,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAdminRoute = AppAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => AppRoute,
 } as any)
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
+  '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
+  '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/pair': typeof PairRoute
   '/_app/admin': typeof AppAdminRoute
+  '/_app/map': typeof AppMapRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/send': typeof AppSendRoute
   '/_app/team': typeof AppTeamRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/pair'
     | '/admin'
+    | '/map'
     | '/notifications'
     | '/send'
     | '/team'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/pair'
     | '/admin'
+    | '/map'
     | '/notifications'
     | '/send'
     | '/team'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/pair'
     | '/_app/admin'
+    | '/_app/map'
     | '/_app/notifications'
     | '/_app/send'
     | '/_app/team'
@@ -279,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/notifications': {
@@ -377,6 +396,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
+  AppMapRoute: typeof AppMapRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppSendRoute: typeof AppSendRoute
   AppTeamRoute: typeof AppTeamRoute
@@ -395,6 +415,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
+  AppMapRoute: AppMapRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppSendRoute: AppSendRoute,
   AppTeamRoute: AppTeamRoute,

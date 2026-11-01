@@ -30,7 +30,7 @@
 - [x] 17 Scheduled reminders
 
 ## Week 5 — Map and team rhythm
-- [ ] 18 Project map
+- [x] 18 Project map
 - [ ] 19 Daily check-ins
 - [ ] 20 Calendar
 - [ ] 21 Templates
@@ -64,3 +64,4 @@
 - 15: Lighthouse has no PWA check since v12, so Chrome's Page.getInstallabilityErrors stands in; the service worker never touches /api; icons upscaled from the 256px logo.
 - 16: built and tested without a real phone; one VAPID pair for all environments; endpoints limited to real push services; the owner must add the secret for staging and production.
 - 17: unused-code warning checks every run, not daily, to honour 6 hours; the deadline toggle defaults on though the design shows off; nobody gets a summary of nothing; 15 people per run.
+- 18: no new API, built from the tree and the tasks list; people on a project are those with tasks in it; Move up and down alongside dragging; React Flow's attribution stays.

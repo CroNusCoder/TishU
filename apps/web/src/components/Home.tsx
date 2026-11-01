@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { BellIcon, ClockIcon } from "@/components/icons";
+import { BellIcon, ClockIcon, ProjectsIcon } from "@/components/icons";
 import { Avatar, NewTaskButton, NewTaskFab, PromptChip } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -142,6 +142,9 @@ export function Home() {
           <h1 className="text-title font-bold tracking-[-0.02em]">Due soon</h1>
         </div>
         <div className="flex items-center gap-2">
+          <Link to="/map" aria-label="Project map" className={headerButton}>
+            <ProjectsIcon size={20} />
+          </Link>
           <Bell />
           <NewTaskButton />
         </div>

@@ -17,7 +17,7 @@ import { useChangePolling } from "@/lib/changes";
 import { useMe } from "@/lib/me";
 
 type NavItem = {
-  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin" | "/admin/projects";
+  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin" | "/admin/projects" | "/map";
   tab: string;
   sidebar: string;
   icon: ComponentType<IconProps>;
@@ -32,11 +32,12 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/team", tab: "Team", sidebar: "Team", icon: TeamIcon },
 ];
 
-// Admin.dc.html's sidebar. Projects is the plain editor from Step 09; Project map and Reminders join in Steps 18 and 17.
+// Admin.dc.html's sidebar. Projects is the plain editor from Step 09. The design's Reminders page has no design of its own.
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
   { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
   { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
+  { to: "/map", tab: "Map", sidebar: "Project map", icon: ProjectsIcon },
   { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
   { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
 ];

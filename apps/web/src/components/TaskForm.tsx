@@ -52,7 +52,15 @@ function errorMessage(error: unknown) {
 }
 
 /** New task, and Edit task when given a task. */
-export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: string | undefined }) {
+export function TaskForm({
+  task,
+  promptId,
+  initialProjectId,
+}: {
+  task?: TaskDetail;
+  promptId?: string | undefined;
+  initialProjectId?: string | undefined;
+}) {
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -61,7 +69,7 @@ export function TaskForm({ task, promptId }: { task?: TaskDetail; promptId?: str
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [details, setDetails] = useState(task?.details ?? "");
-  const [projectId, setProjectId] = useState(task?.projectId ?? "");
+  const [projectId, setProjectId] = useState(task?.projectId ?? initialProjectId ?? "");
   const [assigneeId, setAssigneeId] = useState<string | null>(task ? task.assigneeId : myId);
   const [day, setDay] = useState(existing?.day ?? "");
   const [time, setTime] = useState(existing?.time ?? DEFAULT_TIME);

@@ -1,0 +1,182 @@
+import type { ProjectNode, TaskSummary } from "@tishu/shared";
+import { describe, expect, it } from "vitest";
+import {
+  ancestors,
+  branchIds,
+  flatten,
+  layout,
+  orderAfterDrag,
+  peopleLine,
+  siblingsOf,
+  summarise,
+} from "./map";
+
+const node = (id: string, children: ProjectNode[] = []): ProjectNode => ({
+  id,
+  parentId: null,
+  name: id,
+  status: "live",
+  sort: 0,
+  open: 0,
+  overdue: 0,
+  done: 0,
+  children,
+});
+
+const tree = [
+  node("root", [
+    node("labs", [node("coding"), node("electronics"), node("language")]),
+    node("contest"),
+    node("website"),
+  ]),
+];
+
+// 15:00 IST on 10 June 2026.
+const NOW = Date.UTC(2026, 5, 10, 9, 30);
+
+const task = (fields: Partial<TaskSummary>): TaskSummary => ({
+  id: "t",
+  title: "T",
+  status: "todo",
+  priority: "normal",
+  dueAt: null,
+  doneAt: null,
+  projectId: "coding",
+  projectName: "coding",
+  assigneeId: "a",
+  assigneeName: "Asha Rao",
+  createdBy: "x",
+  promptId: null,
+  promptTitle: null,
+  ...fields,
+});
+
+describe("walking the tree", () => {
+  it("flattens parents before children, with depth", () => {
+    expect(flatten(tree).map((n) => [n.id, n.depth])).toEqual([
+      ["root", 0],
+      ["labs", 1],
+      ["coding", 2],
+      ["electronics", 2],
+      ["language", 2],
+      ["contest", 1],
+      ["website", 1],
+    ]);
+  });
+
+  it("finds a branch and the names above something", () => {
+    const labs = tree[0]?.children[0];
+    expect(labs && branchIds(labs)).toEqual(["labs", "coding", "electronics", "language"]);
+    expect(ancestors(tree, "coding")).toEqual(["root", "labs"]);
+    expect(ancestors(tree, "root")).toEqual([]);
+  });
+
+  it("finds siblings, including at the top", () => {
+    expect(siblingsOf(tree, "contest").map((n) => n.id)).toEqual(["labs", "contest", "website"]);
+    expect(siblingsOf(tree, "root").map((n) => n.id)).toEqual(["root"]);
+  });
+});
+
+describe("what a box says", () => {
+  it("rolls people and tasks up through the branch", () => {
+    const summaries = summarise(
+      tree,
+      [
+        task({ id: "1", projectId: "coding", assigneeName: "Asha Rao" }),
+        task({ id: "2", projectId: "electronics", assigneeName: "Bilal Khan" }),
+        task({ id: "3", projectId: "contest", assigneeName: "Asha Rao", status: "done" }),
+      ],
+      NOW,
+    );
+    expect(summaries.get("labs")?.people).toEqual([
+      { name: "Asha Rao", open: 1 },
+      { name: "Bilal Khan", open: 1 },
+    ]);
+    expect(summaries.get("labs")?.tasks).toHaveLength(2);
+    expect(summaries.get("root")?.people).toEqual([
+      { name: "Asha Rao", open: 1 },
+      { name: "Bilal Khan", open: 1 },
+    ]);
+    expect(summaries.get("contest")?.people).toEqual([{ name: "Asha Rao", open: 0 }]);
+    expect(summaries.get("website")?.people).toEqual([]);
+  });
+
+  it("the next line is the soonest open task, in the colour of its deadline", () => {
+    const next = (tasks: TaskSummary[]) => summarise(tree, tasks, NOW).get("coding")?.next;
+    expect(next([])).toEqual({ text: "Nothing open", tone: "none" });
+    expect(next([task({ title: "A" })])).toEqual({ text: "1 open", tone: "none" });
+    expect(next([task({ title: "Late", dueAt: NOW - 1000 })])).toEqual({
+      text: "Overdue: Late",
+      tone: "overdue",
+    });
+    // 21:00 IST today.
+    expect(next([task({ title: "MCQs", dueAt: Date.UTC(2026, 5, 10, 15, 30) })])).toEqual({
+      text: "Next: MCQs · Today, 9:00 PM",
+      tone: "today",
+    });
+    expect(next([task({ title: "Far", dueAt: Date.UTC(2026, 5, 15, 5, 30) })])).toEqual({
+      text: "Next: Far · Mon 15 Jun",
+      tone: "later",
+    });
+    expect(
+      next([
+        task({ title: "Later", dueAt: NOW + 2000 }),
+        task({ title: "Sooner", dueAt: NOW + 1000 }),
+        task({ title: "Finished", dueAt: NOW - 5000, status: "done" }),
+      ])?.text,
+    ).toContain("Sooner");
+  });
+
+  it("names people by first name, and counts the rest", () => {
+    expect(peopleLine([])).toBe("No one yet");
+    expect(peopleLine([{ name: "Asha Rao", open: 1 }])).toBe("Asha");
+    expect(peopleLine(["A B", "C D", "E F", "G H"].map((name) => ({ name, open: 0 })))).toBe(
+      "A, C, E +1",
+    );
+  });
+});
+
+describe("the laid-out map", () => {
+  it("runs left to right, with one edge per parent and child", () => {
+    const { nodes, edges } = layout(tree);
+    const x = (id: string) => nodes.find((n) => n.node.id === id)?.x ?? 0;
+    expect(x("root")).toBeLessThan(x("labs"));
+    expect(x("labs")).toBeLessThan(x("coding"));
+    expect(edges).toHaveLength(6);
+  });
+
+  it("keeps siblings in their saved order, top to bottom, whichever order that is", () => {
+    const y = (roots: ProjectNode[], id: string) =>
+      layout(roots).nodes.find((n) => n.node.id === id)?.y ?? 0;
+    const ids = ["a", "b", "c", "d", "e"];
+    for (const order of [ids, [...ids].reverse(), ["c", "a", "e", "b", "d"]]) {
+      const roots = [
+        node(
+          "top",
+          order.map((id) => node(id)),
+        ),
+      ];
+      const positions = order.map((id) => y(roots, id));
+      expect(positions).toEqual([...positions].sort((p, q) => p - q));
+    }
+  });
+
+  it("copes with no projects, and several roots", () => {
+    expect(layout([])).toEqual({ nodes: [], edges: [] });
+    expect(layout([node("a"), node("b")]).nodes).toHaveLength(2);
+  });
+});
+
+describe("dragging to reorder", () => {
+  const siblings = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  it("gives the new order once a box passes another", () => {
+    const y = { a: 100, b: 10, c: 200 };
+    expect(orderAfterDrag(siblings, "a", (id) => y[id as keyof typeof y])).toEqual(["b", "a", "c"]);
+  });
+
+  it("says nothing changed if it didn't pass anything", () => {
+    const y = { a: 0, b: 100, c: 200 };
+    expect(orderAfterDrag(siblings, "a", (id) => y[id as keyof typeof y])).toBeNull();
+  });
+});
