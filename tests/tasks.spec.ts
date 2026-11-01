@@ -119,6 +119,30 @@ test("an admin assigns a task, the intern sees it, ticks an item and replies wit
   await intern.context.close();
 });
 
+test("the screens that read permissions work straight after joining, with no reload", async ({
+  browser,
+  request,
+}) => {
+  const project = await codingLab(request);
+  const intern = await joinIntern(browser, request, project.id);
+  const failures: string[] = [];
+  intern.page.on("pageerror", (error) => failures.push(error.message));
+
+  const tabs = intern.page.getByRole("navigation", { name: "Main" });
+  await tabs.getByRole("link", { name: "Prompts" }).click();
+  await expect(intern.page.getByRole("heading", { level: 1 })).toHaveText("Prompts");
+  await expect(intern.page.getByRole("link", { name: "New", exact: true })).toBeVisible();
+
+  await tabs.getByRole("link", { name: "Tasks" }).click();
+  await intern.page.getByRole("link", { name: "New task" }).click();
+  await expect(intern.page.getByRole("button", { name: "Me" })).toBeVisible();
+  // An intern without the setting can only give themselves a task.
+  await expect(intern.page.getByRole("button", { name: "Owner" })).toHaveCount(0);
+
+  expect(failures).toEqual([]);
+  await intern.context.close();
+});
+
 test("the tasks screen has tabs on a phone, a board on a laptop, and works in dark mode", async ({
   page,
 }) => {

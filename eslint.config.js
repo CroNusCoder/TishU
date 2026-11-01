@@ -26,6 +26,17 @@ export default tseslint.config(
     },
   },
   {
+    // The service worker has worker types, not DOM ones, so it has its own tsconfig.
+    files: ["apps/web/src/sw.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: "./tsconfig.sw.json",
+        tsconfigRootDir: `${import.meta.dirname}/apps/web`,
+      },
+    },
+  },
+  {
     files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: reactHooks.configs.recommended.rules,

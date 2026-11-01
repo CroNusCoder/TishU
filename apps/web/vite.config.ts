@@ -2,10 +2,45 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
+import { light } from "@tishu/tokens";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // Our own service worker, because Step 16 adds push handlers to it.
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      // Registered from main.tsx: the plugin's inline script would break the CSP.
+      injectRegister: false,
+      injectManifest: { globPatterns: ["**/*.{js,css,html,woff2,png}"] },
+      manifest: {
+        name: "TishU",
+        short_name: "TishU",
+        description: "Team space and Quick Send for the Kovaan team.",
+        display: "standalone",
+        start_url: "/",
+        scope: "/",
+        background_color: light.background.toUpperCase(),
+        theme_color: light.background.toUpperCase(),
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "/icons/maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+    }),
+  ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

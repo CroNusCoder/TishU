@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "react";
+import { InstallCard } from "@/components/InstallCard";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 
@@ -306,6 +307,7 @@ export function Team() {
 
       {isAdmin && data && <InternSettings settings={data.settings} />}
 
+      <InstallCard />
       <DevicesSection />
       <ThemeSwitch />
     </div>

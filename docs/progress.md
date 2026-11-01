@@ -25,7 +25,7 @@
 
 ## Week 4 — Notifications
 - [x] 14 Inbox
-- [ ] 15 Make it installable
+- [x] 15 Make it installable
 - [ ] 16 Web push
 - [ ] 17 Scheduled reminders
 
@@ -61,3 +61,4 @@
 - 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.
 - B: skipped on the AFK run, left `[ ]`: it needs 2–3 days of real use and the owner's feedback list.
 - 14: notify() runs after the save and a failure there is only logged; a mentioned person gets one notification; everyone notified must still be able to see the task.
+- 15: Lighthouse has no PWA check since v12, so Chrome's Page.getInstallabilityErrors stands in; the service worker never touches /api; icons upscaled from the 256px logo.
