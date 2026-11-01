@@ -225,12 +225,20 @@ export function TaskForm({
               </option>
             ))}
           </select>
-          {projects.length === 0 && (
+          {projects.length === 0 && me?.member.role !== "admin" && (
             <span className="text-sm text-muted-foreground">
               You aren&apos;t on any projects yet. Ask an admin to add you.
             </span>
           )}
         </label>
+        {projects.length === 0 && me?.member.role === "admin" && (
+          <Link
+            to="/admin/projects"
+            className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"
+          >
+            Create a project first
+          </Link>
+        )}
 
         <fieldset className="flex flex-col gap-2">
           <legend className={cn(fieldLabel, "mb-2")}>Assign to</legend>
