@@ -14,7 +14,10 @@ export type PushKeys = {
   VAPID_SUBJECT?: string;
 };
 export type Subscription = { endpoint: string; p256dh: string; auth: string };
-export type FetchFn = (url: string, init: RequestInit) => Promise<{ status: number }>;
+export type FetchFn = (
+  url: string,
+  init: RequestInit,
+) => Promise<{ status: number; body?: { cancel: () => Promise<void> } | null }>;
 
 // The free plan allows 50 subrequests per request or cron run.
 const MAX_PUSHES = 45;
@@ -192,6 +195,8 @@ export async function pushToSubscriptions(
           },
           body,
         });
+        // Unread, it would hold its connection open. Workers allows 6 at once, so a fan-out could stall.
+        await response.body?.cancel();
         return response.status === 404 || response.status === 410 ? subscription.endpoint : null;
       } catch (error) {
         // One bad subscription or a push service outage mustn't stop the others.

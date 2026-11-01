@@ -30,8 +30,21 @@ Test files are in `apps/worker/test/` unless they start with `tests/`, which are
 | End date removes sessions and push subscriptions | `endInternships` in `cron.ts`, checks in `requireAuth`, join and pair | `devices.test.ts` "endInternships" (4 tests); `sessions.test.ts` "refuses a member past their end date, before the daily cron runs"; `join.test.ts` "past their end date" | Covered, **fixed at this gate**. Runs daily from Step 17 |
 | `audit_log` records member added, code regenerated, member revoked | `routes/members.ts`, inside the same batch as the change | `members.test.ts` "audit log" | Covered |
 
-Two §12 items don't touch this gate and aren't built: files staying private (Step 22), and rate limits on search and upload
-(Steps 22 and 23). Gate C must check them, along with the two rows marked "Not built yet".
+Two §12 items don't touch this gate and weren't built at the time: files staying private (Step 22), and rate limits on search and
+upload (Steps 22 and 23). Gate C must check them, along with the two rows marked "Not built yet".
+
+### Built since, for Gate C to review
+
+| §12 item | Code | Tests |
+| --- | --- | --- |
+| Comments render as plain text | `CommentBody` in `components/TaskDetail.tsx`, `parseMentions` in `packages/shared` | `tests/tasks.spec.ts`, `tests/search.spec.ts`: markup in a comment stays text |
+| VAPID private key only in Worker secrets | `.dev.vars` locally; `wrangler secret put` | `gate-a.test.ts` "wrangler.jsonc holds no pepper or private VAPID key"; `push.test.ts` "only the public key is ever returned" |
+| Files private, downloads only through the API | `routes/files.ts` | `files.test.ts` "blocked across teams and projects" |
+| Search and upload rate-limited per person | `searchRule` in `routes/search.ts`, `uploadRule` in `routes/files.ts` | `search.test.ts` "rate limit"; `files.test.ts` "is rate-limited per person" |
+| Everything limited to allowed projects, for what's new | `routes/search.ts`, `routes/checkins.ts`, `routes/templates.ts` | `search.test.ts` "limited to what the member may see"; `checkins.test.ts` "only shows words from projects you can see"; `templates.test.ts` "what the list gives away" |
+
+New since this review, and worth Gate C's attention: the Worker fetches push endpoints, so `isPushEndpoint` limits them to real push services (`push.test.ts`
+"where the Worker will send"); uploads skip the JSON rule on one exact path and keep the Origin check (`files.test.ts` "the same checks as any write").
 
 ## "Who can" table (§6)
 

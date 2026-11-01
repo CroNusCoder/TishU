@@ -12,7 +12,7 @@ import {
   tasks,
 } from "../src/db/schema";
 import app from "../src/index";
-import { db, makeTeam } from "./helpers";
+import { as, db, makeTeam } from "./helpers";
 
 // Runs the real handlers against a D1 binding that adds up `meta.rows_read`, the number the free plan's limit counts.
 
@@ -210,8 +210,14 @@ describe("D1 rows read", () => {
     console.log("ROWS tasks everyone admin", JSON.stringify(list));
     const mine = await measure(team.internId, ["/api/tasks?scope=mine"]);
     console.log("ROWS tasks mine intern", JSON.stringify(mine));
-    const found = await measure(team.adminId, ["/api/search?q=task"]);
-    console.log("ROWS search admin", JSON.stringify(found));
+    for (let i = 0; i < 30; i += 1) {
+      await as(team.adminId, "/api/tasks", {
+        body: { projectId: team.projectA, title: `Zebra ${i}`, details: "Some more words" },
+      });
+    }
+    const found = await measure(team.adminId, ["/api/search?q=zebra"]);
+    console.log("ROWS search with 30 matches, admin", JSON.stringify(found));
+    expect(found.rows).toBeLessThan(1000);
     const tree = await measure(team.adminId, ["/api/projects/tree"]);
     console.log("ROWS tree admin", JSON.stringify(tree));
     expect(list.rows).toBeLessThan(1000);

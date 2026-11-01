@@ -7,6 +7,7 @@ import {
   formatDue,
   formatIstTime,
   formatOverdue,
+  formatTimeAgo,
   istDateTime,
   istInputValues,
   nextIstWeekday,
@@ -160,5 +161,25 @@ describe("form values", () => {
     expect(nextIstWeekday("2026-10-31", 1)).toBe("2026-11-02");
     expect(nextIstWeekday("2026-11-02", 1)).toBe("2026-11-09");
     expect(nextIstWeekday("2026-11-01", 0)).toBe("2026-11-08");
+  });
+});
+
+describe("how long ago", () => {
+  const now = Date.UTC(2026, 9, 31, 9, 30);
+  const minutes = (count: number) => now - count * 60_000;
+
+  it.each([
+    [0, "just now"],
+    [1, "1 minute ago"],
+    [59, "59 minutes ago"],
+    [60, "1 hour ago"],
+    [23 * 60, "23 hours ago"],
+    [24 * 60, "1 day ago"],
+    [6 * 24 * 60, "6 days ago"],
+    [7 * 24 * 60, "1 week ago"],
+    [29 * 24 * 60, "4 weeks ago"],
+    [30 * 24 * 60, "1 Oct 2026"],
+  ])("%i minutes back is %s", (back, words) => {
+    expect(formatTimeAgo(minutes(back), now)).toBe(words);
   });
 });

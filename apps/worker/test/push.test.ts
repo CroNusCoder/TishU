@@ -646,3 +646,58 @@ describe("the VAPID key stays secret", () => {
     expect(raw).not.toContain(env.VAPID_PRIVATE_KEY);
   });
 });
+
+describe("connections", () => {
+  it("lets go of every response, as Workers allows only 6 open at once", async () => {
+    const team = await makeTeam();
+    await subscribe(team, team.internId, "a");
+    await subscribe(team, team.internId, "b");
+    let cancelled = 0;
+    await sendPushes(
+      db(),
+      keys,
+      {
+        teamId: team.teamId,
+        memberIds: [team.internId],
+        message: { title: "T", body: null, link: null },
+      },
+      NOON,
+      async () => ({
+        status: 201,
+        body: {
+          cancel: async () => {
+            cancelled += 1;
+          },
+        },
+      }),
+    );
+    expect(cancelled).toBe(2);
+  });
+
+  it("really can send through the runtime's own fetch", async () => {
+    const team = await makeTeam();
+    await subscribe(team, team.internId);
+    const calls: { url: string; method: string | undefined }[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method });
+      return new Response("created", { status: 201 });
+    }) as typeof fetch;
+    try {
+      const result = await sendPushes(
+        db(),
+        keys,
+        {
+          teamId: team.teamId,
+          memberIds: [team.internId],
+          message: { title: "T", body: null, link: null },
+        },
+        NOON,
+      );
+      expect(result).toEqual({ sent: 1, removed: 0 });
+      expect(calls[0]?.method).toBe("POST");
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});
