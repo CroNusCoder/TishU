@@ -36,7 +36,7 @@
 - [x] 21 Templates
 
 ## Week 6 — Files, search, polish and launch
-- [ ] 22 Attachments
+- [x] 22 Attachments
 - [ ] 23 Search
 - [ ] 24 Polish and accessibility
 - [ ] 25 Load test, backups and runbook
@@ -68,3 +68,4 @@
 - 19: the count leaves out admins, as the design does; the feed shows only projects you can see; the design's Reply button isn't built.
 - 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.
 - 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
+- 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.

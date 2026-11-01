@@ -17,6 +17,7 @@ import { loadPeopleWhoCanSee } from "../auth/access";
 import { canAssignOthers, canEditTask, canWorkOnTask } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
+  attachments,
   checklistItems,
   comments,
   members,
@@ -211,7 +212,7 @@ tasks.get("/:id", async (c) => {
     projectIds: [task.projectId],
     where: eq(tasksTable.id, task.id),
   });
-  const [items, commentRows, mentionRows, [creator], [prompt]] = await db.batch([
+  const [items, commentRows, mentionRows, [creator], [prompt], fileRows] = await db.batch([
     db
       .select()
       .from(checklistItems)
@@ -247,6 +248,20 @@ tasks.get("/:id", async (c) => {
       .where(
         and(eq(promptVersions.id, task.promptVersionId ?? ""), eq(promptVersions.teamId, teamId)),
       ),
+    db
+      .select({
+        id: attachments.id,
+        filename: attachments.filename,
+        size: attachments.size,
+        type: attachments.type,
+        uploadedBy: attachments.uploadedBy,
+        uploadedByName: members.name,
+        createdAt: attachments.createdAt,
+      })
+      .from(attachments)
+      .innerJoin(members, eq(members.id, attachments.uploadedBy))
+      .where(and(eq(attachments.taskId, task.id), eq(attachments.teamId, teamId)))
+      .orderBy(asc(attachments.id)),
   ]);
   if (!summary) throw apiError(404, "not_found");
 
@@ -266,6 +281,7 @@ tasks.get("/:id", async (c) => {
         .filter((m) => m.commentId === comment.id)
         .map(({ id, name }) => ({ id, name })),
     })),
+    files: fileRows,
     people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
     remindBefore: task.remindBefore,
     remindAtDeadline: task.remindAtDeadline,

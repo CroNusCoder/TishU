@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attachmentSchema } from "./files";
 import { idSchema } from "./members";
 
 export const TASK_STATUSES = ["todo", "doing", "done"] as const;
@@ -121,6 +122,7 @@ export const taskDetailSchema = taskSummarySchema.extend({
   checklistDone: z.number(),
   checklistTotal: z.number(),
   comments: z.array(commentSchema),
+  files: z.array(attachmentSchema),
   /** Who can see this task's project, so who can be assigned or mentioned. */
   people: z.array(personSchema),
   can: z.object({ edit: z.boolean(), work: z.boolean() }),

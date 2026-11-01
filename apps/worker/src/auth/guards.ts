@@ -7,6 +7,10 @@ import { SESSION_COOKIE } from "./sessions";
 // The Vite dev server proxies to the Worker from a different origin. Only ever trusted when ENVIRONMENT is local.
 const LOCAL_DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
 
+/** Uploads: the request body is the file. They have their own type and size checks in routes/files.ts. */
+export const isFileUpload = (method: string, path: string) =>
+  method === "POST" && /^\/api\/tasks\/[^/]+\/files$/.test(path);
+
 const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
 const BODY_METHODS = ["POST", "PUT", "PATCH"];
 
@@ -28,7 +32,7 @@ export const writeGuard = createMiddleware<AppEnv>(async (c, next) => {
     if (!allowed) throw apiError(403, "bad_origin");
   }
 
-  if (BODY_METHODS.includes(method)) {
+  if (BODY_METHODS.includes(method) && !isFileUpload(method, c.req.path)) {
     const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
     if (type !== "application/json") throw apiError(415, "json_required");
   }

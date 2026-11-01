@@ -1,6 +1,9 @@
 import {
   createCommentResponseSchema,
+  FILE_PICKER_ACCEPT,
+  fileBadge,
   formatDue,
+  formatFileSize,
   formatIstDateTime,
   formatIstTime,
   idResponseSchema,
@@ -19,9 +22,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowIcon, BackIcon, CloseIcon, MoreIcon } from "@/components/icons";
+import { ArrowIcon, BackIcon, CloseIcon, MoreIcon, PaperclipIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { uploadFile, UploadError } from "@/lib/files";
 import { useMe } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -208,7 +212,7 @@ function mentionAt(text: string, caret: number) {
   return match ? { query: match[1] ?? "", start: caret - (match[1]?.length ?? 0) - 1 } : null;
 }
 
-function CommentBox({ task }: { task: Task }) {
+function CommentBox({ task, upload }: { task: Task; upload: ReturnType<typeof useUpload> }) {
   const queryClient = useQueryClient();
   const me = useMe();
   const input = useRef<HTMLInputElement>(null);
@@ -300,6 +304,10 @@ function CommentBox({ task }: { task: Task }) {
             onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
             className="h-11 w-full bg-transparent text-md text-foreground outline-none"
           />
+        </label>
+        <label className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm text-muted-foreground">
+          <PaperclipIcon size={18} />
+          <FilePicker label="Attach file to this task" onPick={(file) => upload.mutate(file)} />
         </label>
         <button
           type="submit"
@@ -453,9 +461,132 @@ function Properties({ task, now }: { task: Task; now: number }) {
   );
 }
 
+/** Hidden until it's tapped: the label or button around it is what people see. */
+function FilePicker({ onPick, label }: { onPick: (file: File) => void; label: string }) {
+  return (
+    <input
+      aria-label={label}
+      type="file"
+      accept={FILE_PICKER_ACCEPT}
+      className="sr-only"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        // Cleared so the same file can be chosen again after a failure.
+        e.target.value = "";
+        if (file) onPick(file);
+      }}
+    />
+  );
+}
+
+function useUpload(taskId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadFile(taskId, file),
+    onSuccess: () => invalidateTask(queryClient, taskId),
+  });
+}
+
+function fileBadgeTone(type: string) {
+  if (type === "application/pdf") return "bg-danger-soft text-danger";
+  return type.startsWith("image/") ? "bg-accent text-link" : "bg-muted text-secondary-foreground";
+}
+
+function FilesBlock({
+  task,
+  upload,
+  now,
+}: {
+  task: Task;
+  upload: ReturnType<typeof useUpload>;
+  now: number;
+}) {
+  const me = useMe();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(okResponseSchema, `/api/files/${id}`),
+    onSettled: () => invalidateTask(queryClient, task.id),
+  });
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className={sectionTitle}>Files</h2>
+      <div className="flex flex-col gap-2">
+        {task.files.map((file) => {
+          const canDelete = me?.member.role === "admin" || file.uploadedBy === me?.member.id;
+          return (
+            <div
+              key={file.id}
+              data-testid="file"
+              className="flex items-center gap-2.5 rounded-md border border-border px-3 py-2.5"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-[34px] flex-none items-center justify-center rounded-sm text-[10px] font-bold",
+                  fileBadgeTone(file.type),
+                )}
+              >
+                {fileBadge(file.filename)}
+              </span>
+              <a
+                href={`/api/files/${file.id}`}
+                target={file.type.startsWith("image/") ? "_blank" : undefined}
+                rel="noopener"
+                className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-foreground no-underline hover:text-foreground"
+              >
+                <span className="truncate text-base font-medium">{file.filename}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatFileSize(file.size)} ·{" "}
+                  {file.uploadedBy === me?.member.id ? "You" : file.uploadedByName} ·{" "}
+                  {commentTime(file.createdAt, now)}
+                </span>
+              </a>
+              {canDelete && (
+                <button
+                  type="button"
+                  aria-label={`Delete ${file.filename}`}
+                  onClick={() => {
+                    if (window.confirm(`Delete ${file.filename}?`)) remove.mutate(file.id);
+                  }}
+                  className="flex size-11 flex-none cursor-pointer items-center justify-center text-muted-foreground"
+                >
+                  <CloseIcon size={14} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <label
+          className={cn(
+            "flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-dashed border-control text-base text-muted-foreground",
+            upload.isPending && "opacity-50",
+          )}
+        >
+          {upload.isPending ? "Uploading…" : "+ Attach a file"}
+          <FilePicker label="Attach a file" onPick={(file) => upload.mutate(file)} />
+        </label>
+      </div>
+      {upload.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {upload.error instanceof UploadError
+            ? upload.error.message
+            : "That didn't upload. Try again."}
+        </p>
+      )}
+      {remove.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Couldn&apos;t delete that. Try again.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function TaskDetail({ id }: { id: string }) {
   const me = useMe();
   const query = useQuery(taskQuery(id));
+  const upload = useUpload(id);
   const task = query.data;
   const now = query.dataUpdatedAt;
 
@@ -494,10 +625,7 @@ export function TaskDetail({ id }: { id: string }) {
             <Properties task={task} now={now} />
             <Checklist task={task} />
 
-            <section className="flex flex-col gap-2.5">
-              <h2 className={sectionTitle}>Files</h2>
-              <p className="text-base text-muted-foreground">Coming soon</p>
-            </section>
+            <FilesBlock task={task} upload={upload} now={now} />
 
             <section className="flex flex-col gap-3">
               <h2 className={sectionTitle}>Comments</h2>
@@ -528,7 +656,7 @@ export function TaskDetail({ id }: { id: string }) {
               ))}
             </section>
           </div>
-          <CommentBox task={task} />
+          <CommentBox task={task} upload={upload} />
         </>
       )}
     </div>
