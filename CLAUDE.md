@@ -39,6 +39,9 @@ One Cloudflare Worker serves the web app and the API. A phone app (Expo) comes a
 - `pnpm cron`           run the cron once against `pnpm dev`
 - `pnpm e2e`            Playwright (re-seeds the local database first)
 - `pnpm admin:bootstrap --env <staging|production>`  first admin; only the owner runs it
+- `pnpm backup --env <staging|production|local> --output <file>`  export the database; see docs/runbook.md
+- `pnpm restore-backup --database <name> --remote|--local --file <file>`  load an export into an empty database
+- `pnpm load-test --url <staging or localhost>`  Step 25's load test; refuses anything else
 
 ## Rules
 - TypeScript strict. No `any`.

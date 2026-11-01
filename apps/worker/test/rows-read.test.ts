@@ -204,6 +204,32 @@ describe("D1 rows read", () => {
     expect(member.rows).toBeLessThan(200);
   });
 
+  it("every request the load test makes, per endpoint, for docs/load-report.md", async () => {
+    const team = await busyTeam();
+    const [task] = await db().select().from(tasks).where(eq(tasks.assigneeId, team.internId));
+    if (!task) throw new Error("No task");
+    const paths = [
+      "/api/me",
+      "/api/home",
+      "/api/changes?since=1",
+      "/api/notifications/unread",
+      "/api/notifications",
+      "/api/checkins/today",
+      "/api/tasks?scope=mine",
+      "/api/tasks?scope=everyone",
+      `/api/tasks/${task.id}`,
+      "/api/search?q=task",
+      "/api/prompts",
+      "/api/projects/tree",
+      "/api/team",
+    ];
+    for (const path of paths) {
+      const { rows, statements } = await measure(team.internId, [path]);
+      console.log("ROWS endpoint", path.split("?")[0], JSON.stringify({ rows, statements }));
+      expect(rows, path).toBeLessThan(1000);
+    }
+  });
+
   it("the Tasks list and tree stay in proportion for a team this size", async () => {
     const team = await busyTeam();
     const list = await measure(team.adminId, ["/api/tasks?scope=everyone"]);

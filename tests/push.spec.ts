@@ -28,6 +28,7 @@ test("Allow only asks when tapped, saves the subscription, and can be turned off
       // A browser remembers its answer between pages, so the stub has to as well.
       const state = {
         asked: 0,
+        unsubscribed: 0,
         permission: (sessionStorage.getItem("permission") ?? "default") as NotificationPermission,
       };
       (window as unknown as { pushStub: typeof state }).pushStub = state;
@@ -41,7 +42,10 @@ test("Allow only asks when tapped, saves the subscription, and can be turned off
       const subscription = {
         endpoint,
         toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
-        unsubscribe: async () => true,
+        unsubscribe: async () => {
+          state.unsubscribed += 1;
+          return true;
+        },
       };
       PushManager.prototype.subscribe = async () => subscription as unknown as PushSubscription;
       PushManager.prototype.getSubscription = async () =>
@@ -68,6 +72,11 @@ test("Allow only asks when tapped, saves the subscription, and can be turned off
   await card.getByRole("button", { name: "Allow" }).click();
   await expect(card).toContainText("Push is on");
   expect(await asked()).toBe(1);
+  // The stub already holds a subscription, like a device still on the old key after a rotation. Subscribing over it would fail.
+  const unsubscribed = await page.evaluate(
+    () => (window as unknown as { pushStub: { unsubscribed: number } }).pushStub.unsubscribed,
+  );
+  expect(unsubscribed).toBe(1);
 
   // It's on the server, for this session.
   const status = await page.evaluate(() => fetch("/api/devices/push").then((r) => r.json()));

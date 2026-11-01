@@ -27,5 +27,7 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/apply-migrations.ts"],
+    // Some tests build a whole busy team or upload 30 files, and can pass the 5 second default when the suite runs in parallel.
+    testTimeout: 30_000,
   },
 });

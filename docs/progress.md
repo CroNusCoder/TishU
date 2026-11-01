@@ -26,7 +26,7 @@
 ## Week 4 — Notifications
 - [x] 14 Inbox
 - [x] 15 Make it installable
-- [~] 16 Web push
+- [x] 16 Web push
 - [x] 17 Scheduled reminders
 
 ## Week 5 — Map and team rhythm
@@ -39,7 +39,7 @@
 - [x] 22 Attachments
 - [x] 23 Search
 - [x] 24 Polish and accessibility
-- [ ] 25 Load test, backups and runbook
+- [x] 25 Load test, backups and runbook
 - [ ] C  Gate C · Launch
 
 ## Notes
@@ -71,3 +71,5 @@
 - 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.
 - 23: FTS5 as the guide says, which conflicts with Step 25's d1 export: the index can be rebuilt, so Step 25 must export around it; every result reloads from its real table with the access rules.
 - 24: axe finds no serious issues on any screen, at both sizes and in both themes; dark primary darkened slightly to pass 4.5:1; whole cards are tap targets.
+- 16: owner confirmed the real push on a second device, so this is ticked; Allow now clears an old subscription first, so VAPID rotation works.
+- 25: `d1 export` can't do FTS5, and a plain `--table` export can't be restored (rows before their foreign key's table) and drops indexes, so backups write schema, indexes, then data, and a restore rebuilds search; attachments aren't backed up; Worker test timeout raised to 30 s, as busy-team tests passed 5 s under `pnpm test`.

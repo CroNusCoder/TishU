@@ -25,6 +25,9 @@ async function subscribe(publicKey: string) {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return false;
   const registration = await navigator.serviceWorker.ready;
+  // After the VAPID keys are rotated, subscribing fails for as long as the old subscription exists.
+  const old = await registration.pushManager.getSubscription();
+  await old?.unsubscribe();
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: fromBase64Url(publicKey),

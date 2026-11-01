@@ -1,0 +1,39 @@
+name: Backup
+
+# Every Sunday at 02:00 IST, when nobody is using it: an export holds up other database requests while it runs.
+# It has no `environment:`, so a required reviewer on production can't leave a backup waiting for approval.
+on:
+  schedule:
+    - cron: "30 20 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Export production
+        run: pnpm backup --env production --output backup.sql
+
+      - name: Upload to the private bucket
+        run: pnpm exec wrangler r2 object put "tishu-backups/production/$(date -u +%F).sql" --file backup.sql --remote
