@@ -73,3 +73,5 @@
 - 24: axe finds no serious issues on any screen, at both sizes and in both themes; dark primary darkened slightly to pass 4.5:1; whole cards are tap targets.
 - 16: owner confirmed the real push on a second device, so this is ticked; Allow now clears an old subscription first, so VAPID rotation works.
 - 25: `d1 export` can't do FTS5, and a plain `--table` export can't be restored (rows before their foreign key's table) and drops indexes, so backups write schema, indexes, then data, and a restore rebuilds search; attachments aren't backed up; Worker test timeout raised to 30 s, as busy-team tests passed 5 s under `pnpm test`.
+- A: first production deploy is `v0.1.1`: `v0.1.0` was tagged on a stale local `main` and failed before touching anything. The production `CODE_PEPPER` was replaced before anyone joined.
+- B: first feedback, ahead of the real-use list: Team was stuck left on a PC, so it now has two columns from 1024px; Team.dc.html is phone only, so that layout is ours. Still open: the owner's name is "Owner", with no way to change a name in the app.
