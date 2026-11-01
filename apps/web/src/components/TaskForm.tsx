@@ -174,8 +174,17 @@ export function TaskForm({
           Cancel
         </Link>
         <h1 className="text-[17px] font-bold">{task ? "Edit task" : "New task"}</h1>
-        {/* Holds the title in the middle until the Templates link arrives in Step 21. */}
-        <span className="w-[66px]" />
+        {!task && canAssign ? (
+          <Link
+            to="/templates"
+            className="flex min-h-11 items-center px-2 text-md font-semibold no-underline"
+          >
+            Templates
+          </Link>
+        ) : (
+          // Holds the title in the middle.
+          <span className="w-[66px]" />
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-1 pb-5">

@@ -26,6 +26,7 @@ import {
 import { describeError } from "./lib/http";
 import { notify, notifyAdmins, type Runtime } from "./notify";
 import { sendPushes } from "./push";
+import { runRepeatingTemplates } from "./templates";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -383,6 +384,7 @@ export async function runCron(runtime: Runtime, now: number) {
   if (summary !== null) await sendSummaries(runtime, now, budget, summary);
   const nudge = windowStart(now, NUDGE_UTC);
   if (nudge !== null) await sendNudges(runtime, now, budget, nudge);
+  budget.left -= await runRepeatingTemplates(runtime, now, budget.left);
   await runDaily(db, now);
   await saveRun(db, LAST_RUN, now);
   return { peopleLeft: budget.left };

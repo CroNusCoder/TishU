@@ -317,9 +317,17 @@ export const templates = sqliteTable(
     title: text("title").notNull(),
     steps: text("steps", { mode: "json" }).notNull().$type<TemplateStep[]>(),
     repeatRule: text("repeat_rule", { mode: "json" }).$type<TemplateRepeat>(),
+    // Where a repeating template's tasks go, and when they're next due.
+    projectId: text("project_id").references(() => projects.id),
+    nextRunAt: integer("next_run_at"),
+    createdBy: text("created_by").references(() => members.id),
+    archivedAt: integer("archived_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("templates_team_idx").on(t.teamId)],
+  (t) => [
+    index("templates_team_idx").on(t.teamId),
+    index("templates_next_run_idx").on(t.nextRunAt),
+  ],
 );
 
 export const checkins = sqliteTable(

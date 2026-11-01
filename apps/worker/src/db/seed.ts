@@ -1,3 +1,4 @@
+import { nextWeeklyAt } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
 import { adminCodeStatements, insert } from "./bootstrap";
 
@@ -166,6 +167,53 @@ export async function buildSeed(now: number, pepper: string) {
     "Coding Lab",
     "Review this {language} solution like a friendly TA. Point out bugs first, then style, then one tip to go further.",
   );
+
+  const addTemplate = (
+    title: string,
+    steps: [number, string, string][],
+    repeat?: { weekday: number; time: string; projectId: string },
+  ) =>
+    statements.push(
+      insert("templates", {
+        id: ulid(now),
+        team_id: teamId,
+        title,
+        steps: JSON.stringify(
+          steps.map(([dayOffset, stepTitle, defaultAssigneeId]) => ({
+            dayOffset,
+            title: stepTitle,
+            defaultAssigneeId,
+          })),
+        ),
+        repeat_rule: repeat ? JSON.stringify({ weekday: repeat.weekday, time: repeat.time }) : null,
+        project_id: repeat?.projectId ?? null,
+        next_run_at: repeat ? nextWeeklyAt(now, repeat.weekday, repeat.time) : null,
+        created_by: owner,
+        created_at: now,
+      }),
+    );
+  addTemplate("New lab content pack", [
+    [0, "Outline the lab’s topics", interns.bilal],
+    [2, "Question bank: 15 problems", interns.bilal],
+    [3, "Explainer prompts for each topic", interns.asha],
+    [5, "Review everything", owner],
+    [6, "Publish to KovaanOS", interns.chitra],
+  ]);
+  addTemplate(
+    "Weekly intern report",
+    [
+      [0, "Write this week’s summary and next week’s plan", interns.asha],
+      [0, "Same for Bilal", interns.bilal],
+      [0, "Same for Chitra", interns.chitra],
+    ],
+    { weekday: 5, time: "18:00", projectId: kovaanOs },
+  );
+  addTemplate("Contest prep", [
+    [0, "Pick 10 questions and test cases", interns.asha],
+    [1, "Load questions on staging", interns.chitra],
+    [2, "Load test with 300 dummy users", interns.bilal],
+    [4, "Final check and go live", owner],
+  ]);
 
   return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
 }

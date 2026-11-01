@@ -157,6 +157,14 @@ export function quietHoursEnd(
   return later > now ? later : istDateTime(addIstDays(today, 1), end);
 }
 
+/** The next time a weekday and time come round in IST, strictly after `now`. Sunday is 0. */
+export function nextWeeklyAt(now: number, weekday: number, time: string) {
+  const today = istDay(now);
+  const current = new Date(startOfIstDay(today) + IST_OFFSET_MS).getUTCDay();
+  const thisWeek = istDateTime(addIstDays(today, (weekday - current + 7) % 7), time);
+  return thisWeek > now ? thisWeek : thisWeek + 7 * DAY_MS;
+}
+
 /** A form's date and time, read as IST whatever the device's own time zone is. `time` is `HH:mm`. */
 export function istDateTime(day: string, time: string) {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);

@@ -13,6 +13,7 @@ export * from "./query-keys";
 export * from "./quicksend";
 export * from "./tasks";
 export * from "./team";
+export * from "./templates";
 
 import { z } from "zod";
 

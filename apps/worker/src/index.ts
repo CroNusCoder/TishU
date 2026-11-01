@@ -18,6 +18,7 @@ import { prompts } from "./routes/prompts";
 import { quicksend } from "./routes/quicksend";
 import { tasks } from "./routes/tasks";
 import { team } from "./routes/team";
+import { templates } from "./routes/templates";
 import type { AppEnv } from "./types";
 
 const PUBLIC_PATHS = ["/api/join", "/api/pair", "/api/health"];
@@ -62,6 +63,7 @@ app.route("/api/projects", projects);
 app.route("/api/tasks", tasks);
 app.route("/api/prompts", prompts);
 app.route("/api/checkins", checkins);
+app.route("/api/templates", templates);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

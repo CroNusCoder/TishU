@@ -33,7 +33,7 @@
 - [x] 18 Project map
 - [x] 19 Daily check-ins
 - [x] 20 Calendar
-- [ ] 21 Templates
+- [x] 21 Templates
 
 ## Week 6 — Files, search, polish and launch
 - [ ] 22 Attachments
@@ -67,3 +67,4 @@
 - 18: no new API, built from the tree and the tasks list; people on a project are those with tasks in it; Move up and down alongside dragging; React Flow's attribution stays.
 - 19: the count leaves out admins, as the design does; the feed shows only projects you can see; the design's Reply button isn't built.
 - 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.
+- 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
