@@ -110,6 +110,59 @@ test("an admin changes the intern settings, and they stick", async ({ page }) =>
   await expect(assign).toBeEnabled();
 });
 
+test("people and settings sit side by side on a laptop, in one column on a phone", async ({
+  page,
+}) => {
+  const people = page.getByTestId("team-people");
+  const settings = page.getByTestId("team-settings");
+  const box = async (locator: typeof people) => {
+    const found = await locator.boundingBox();
+    if (!found) throw new Error("Not on screen");
+    return found;
+  };
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/team");
+  await expect(people.getByRole("heading", { name: "Members" })).toBeVisible();
+  await expect(people.getByRole("heading", { name: "Add someone" })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Interns can" })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "tmp/team-1280-admin.png", fullPage: true });
+
+  let left = await box(people);
+  let right = await box(settings);
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  expect(right.y).toBe(left.y);
+  // Centred in the space beside the sidebar, like the app's other screens.
+  const main = await box(page.locator("#main"));
+  const spaceLeft = left.x - main.x;
+  const spaceRight = main.x + main.width - (right.x + right.width);
+  expect(Math.abs(spaceLeft - spaceRight)).toBeLessThan(2);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: "tmp/team-1024-admin.png", fullPage: true });
+  left = await box(people);
+  right = await box(settings);
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  left = await box(people);
+  right = await box(settings);
+  expect(right.x).toBe(left.x);
+  expect(right.y).toBeGreaterThanOrEqual(left.y + left.height);
+
+  // The same order on every size, so the phone and a keyboard both read it the way Team.dc.html does.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Members",
+    "Add someone",
+    "Interns can",
+    "Notifications",
+    "Your devices",
+    "Appearance",
+  ]);
+});
+
 test("an admin revokes someone from the Team screen", async ({ browser, page, request }) => {
   page.on("dialog", (dialog) => void dialog.accept());
   const member = await joinNewMember(browser, request, "member");

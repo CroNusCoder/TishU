@@ -327,7 +327,8 @@ export function Team() {
   const isAdmin = data?.teamCode !== null && data?.teamCode !== undefined;
 
   return (
-    <div className="flex flex-col gap-[22px] px-5 pt-6 pb-6 md:px-8 md:pt-7 md:pb-10">
+    // Team.dc.html is phone only. On a laptop it keeps the phone's order, with people on the left and settings on the right.
+    <div className="flex w-full flex-col gap-[22px] px-5 pt-6 pb-6 md:mx-auto md:max-w-[512px] md:px-8 md:pt-7 md:pb-10 lg:max-w-[984px]">
       <div className="flex flex-col gap-0.5">
         {data && (
           <div className="text-sm font-semibold text-muted-foreground">
@@ -345,96 +346,103 @@ export function Team() {
         </p>
       )}
 
-      {data && (
-        <section className="flex max-w-md flex-col gap-2.5">
-          <h2 className={sectionTitle}>Members</h2>
-          <div className={card}>
-            {data.members.map((member, index) => (
-              <div
-                key={member.id}
-                data-testid="team-member"
-                className={`flex items-center gap-3 px-3.5 py-3 ${index > 0 ? "border-t border-muted" : ""}`}
-              >
-                <span className="flex size-10 flex-none items-center justify-center rounded-full bg-accent text-md font-bold text-link">
-                  {member.name.charAt(0).toUpperCase()}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="text-md font-semibold">
-                    {member.id === data.youId ? "You" : member.name}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {ROLE_LABELS[member.role]} ·{" "}
-                    {!member.joined
-                      ? "Not joined yet"
-                      : member.notificationsOn
-                        ? "Notifications on"
-                        : "Notifications off"}
-                  </div>
-                </div>
-                {member.isOwner && (
-                  <span className="flex-none rounded-xs bg-accent px-2 py-[3px] text-xs font-semibold text-link">
-                    Owner
-                  </span>
-                )}
-                {isAdmin && member.id !== data.youId && !member.isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Revoke ${member.name}? All their devices sign out.`)) {
-                        revoke.mutate(member.id);
-                      }
-                    }}
-                    className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger"
+      <div className="flex flex-col gap-[22px] lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div data-testid="team-people" className="flex min-w-0 flex-col gap-[22px]">
+          {data && (
+            <section className="flex max-w-md flex-col gap-2.5">
+              <h2 className={sectionTitle}>Members</h2>
+              <div className={card}>
+                {data.members.map((member, index) => (
+                  <div
+                    key={member.id}
+                    data-testid="team-member"
+                    className={`flex items-center gap-3 px-3.5 py-3 ${index > 0 ? "border-t border-muted" : ""}`}
                   >
-                    Revoke
-                  </button>
-                )}
+                    <span className="flex size-10 flex-none items-center justify-center rounded-full bg-accent text-md font-bold text-link">
+                      {member.name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <div className="text-md font-semibold">
+                        {member.id === data.youId ? "You" : member.name}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {ROLE_LABELS[member.role]} ·{" "}
+                        {!member.joined
+                          ? "Not joined yet"
+                          : member.notificationsOn
+                            ? "Notifications on"
+                            : "Notifications off"}
+                      </div>
+                    </div>
+                    {member.isOwner && (
+                      <span className="flex-none rounded-xs bg-accent px-2 py-[3px] text-xs font-semibold text-link">
+                        Owner
+                      </span>
+                    )}
+                    {isAdmin && member.id !== data.youId && !member.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(`Revoke ${member.name}? All their devices sign out.`)
+                          ) {
+                            revoke.mutate(member.id);
+                          }
+                        }}
+                        className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          {revokeError && (
-            <p role="alert" className="text-sm text-danger">
-              {revokeError}
-            </p>
+              {revokeError && (
+                <p role="alert" className="text-sm text-danger">
+                  {revokeError}
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
 
-      {isAdmin && data && (
-        <section className="flex max-w-md flex-col gap-2.5">
-          <h2 className={sectionTitle}>Add someone</h2>
-          <div className={`${card} gap-3 p-3.5`}>
-            <div className="flex min-h-[50px] items-center justify-between gap-2 rounded-lg bg-background px-3">
-              <span className="text-sm font-semibold text-muted-foreground">Team code</span>
-              <span className="font-mono text-[17px] font-bold tracking-[0.06em] break-all">
-                {data.teamCode}
-              </span>
-            </div>
-            <Link
-              to="/admin"
-              className="flex min-h-[46px] items-center justify-center rounded-md bg-primary text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
-            >
-              + Add member &amp; get their code
-            </Link>
-            <div className="text-sm leading-normal text-muted-foreground">
-              Fill in their name and projects. They join with the team code plus their own one-time
-              member code.
-            </div>
-          </div>
-        </section>
-      )}
+          {isAdmin && data && (
+            <section className="flex max-w-md flex-col gap-2.5">
+              <h2 className={sectionTitle}>Add someone</h2>
+              <div className={`${card} gap-3 p-3.5`}>
+                <div className="flex min-h-[50px] items-center justify-between gap-2 rounded-lg bg-background px-3">
+                  <span className="text-sm font-semibold text-muted-foreground">Team code</span>
+                  <span className="font-mono text-[17px] font-bold tracking-[0.06em] break-all">
+                    {data.teamCode}
+                  </span>
+                </div>
+                <Link
+                  to="/admin"
+                  className="flex min-h-[46px] items-center justify-center rounded-md bg-primary text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+                >
+                  + Add member &amp; get their code
+                </Link>
+                <div className="text-sm leading-normal text-muted-foreground">
+                  Fill in their name and projects. They join with the team code plus their own
+                  one-time member code.
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+        <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
+          {isAdmin && data && <InternSettings settings={data.settings} />}
 
-      {isAdmin && data && <InternSettings settings={data.settings} />}
-
-      <section className="flex max-w-md flex-col gap-2.5">
-        <h2 className={sectionTitle}>Notifications</h2>
-        <PushCard />
-        {data && <PushSummary members={data.members} />}
-        <PreferencesCard />
-      </section>
-      <InstallCard />
-      <DevicesSection />
-      <ThemeSwitch />
+          <section className="flex max-w-md flex-col gap-2.5">
+            <h2 className={sectionTitle}>Notifications</h2>
+            <PushCard />
+            {data && <PushSummary members={data.members} />}
+            <PreferencesCard />
+          </section>
+          <InstallCard />
+          <DevicesSection />
+          <ThemeSwitch />
+        </div>
+      </div>
     </div>
   );
 }
