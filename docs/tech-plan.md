@@ -174,8 +174,10 @@ Later: a Durable Object per team with WebSockets.
 
 ## 10. Project map
 
-Projects form a tree through `parent_id`. One recursive SQL query rolls up open, overdue and done counts
+Projects form a tree through `parent_id`. The Worker rolls up open, overdue and done counts and people
 per branch. Laptop: React Flow + dagre wired tree, click a node for a side panel. Phone: fold-open list.
+Every team member sees the whole tree: each project's name, status, counts and people. Tasks, comments, files
+and check-ins stay limited to the projects they're on.
 
 ## 11. Limits that shape the code (Cloudflare free plan, Oct 2026)
 
@@ -197,7 +199,7 @@ Each item needs a test.
 - [ ] Member codes random, single-use, expire in 48 h; only their hash stored; joins throttled
 - [ ] Session tokens 256-bit random, hashed in DB, sent only as HttpOnly, Secure, SameSite=Lax cookie (or Bearer)
 - [ ] Writes check the `Origin` header and require JSON
-- [ ] Every query limited to the signed-in team and allowed projects; a cross-team read test must fail
+- [ ] Every query limited to the signed-in team and allowed projects, except the project tree (names, status, counts, people), which is still limited to the team; a cross-team read test must fail
 - [ ] Files private; downloads only through the API after an access check
 - [ ] All input validated with Zod; comments render as plain text plus @mentions, no raw HTML
 - [ ] Strict Content Security Policy, no third-party scripts or trackers

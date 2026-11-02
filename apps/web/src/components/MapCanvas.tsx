@@ -48,6 +48,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         className={cn(
           "flex size-full cursor-pointer flex-col justify-center gap-0.5 rounded-lg px-4 text-left text-base leading-5 text-foreground",
           selected ? "border-2 border-primary bg-accent/30" : "border border-border bg-card",
+          !project.canContribute && "border-dashed",
         )}
       >
         <span className="flex flex-wrap items-center gap-1.5">
@@ -143,6 +144,9 @@ export default function MapCanvas({
         nodesDraggable={canReorder}
         nodesConnectable={false}
         elementsSelectable={false}
+        // A box that can't be dragged or selected lets clicks through to the canvas, unless it has a click handler. Anyone but
+        // an admin would then be unable to open a box. The button inside handles the keyboard.
+        onNodeClick={(_event, node) => onSelect(node.id)}
         colorMode={theme === "dark" ? "dark" : theme === "light" ? "light" : "system"}
         fitView
         fitViewOptions={{ padding: 0.03, maxZoom: 1 }}

@@ -26,6 +26,14 @@ export const updateProjectRequestSchema = z
   .refine((body) => Object.keys(body).length > 0);
 export type UpdateProjectRequest = z.input<typeof updateProjectRequestSchema>;
 
+export const projectPersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Their tasks here that aren't done. */
+  open: z.number(),
+});
+export type ProjectPerson = z.infer<typeof projectPersonSchema>;
+
 export type ProjectNode = {
   id: string;
   parentId: string | null;
@@ -35,6 +43,10 @@ export type ProjectNode = {
   open: number;
   overdue: number;
   done: number;
+  /** Everyone with a task in this project or under it. */
+  people: ProjectPerson[];
+  /** Whether this member can open its tasks and work in it. Everyone sees the whole tree. */
+  canContribute: boolean;
   children: ProjectNode[];
 };
 
@@ -48,6 +60,8 @@ export const projectNodeSchema: z.ZodType<ProjectNode> = z.lazy(() =>
     open: z.number(),
     overdue: z.number(),
     done: z.number(),
+    people: z.array(projectPersonSchema),
+    canContribute: z.boolean(),
     children: z.array(projectNodeSchema),
   }),
 );

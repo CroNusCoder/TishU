@@ -3,6 +3,7 @@ import {
   formatDue,
   formatIstWeekdayDay,
   type ProjectNode,
+  type ProjectPerson,
   type ProjectStatus,
   type TaskSummary,
 } from "@tishu/shared";
@@ -29,11 +30,10 @@ export const NEXT_TEXT: Record<NextTone, string> = {
   none: "text-muted-foreground",
 };
 
-export type PersonLoad = { name: string; open: number };
-
 export type BranchSummary = {
   /** Everyone with a task in this project or under it. */
-  people: PersonLoad[];
+  people: ProjectPerson[];
+  /** Empty for a project this member isn't on: its tasks stay private. */
   tasks: TaskSummary[];
   next: { text: string; tone: NextTone };
 };
@@ -67,6 +67,32 @@ function nextLine(tasks: TaskSummary[], now: number): BranchSummary["next"] {
   };
 }
 
+/** A project this member isn't on: only the counts, as a task's title would give away what's inside. */
+function countsLine({ open, overdue }: ProjectNode): BranchSummary["next"] {
+  if (open === 0) return { text: "Nothing open", tone: "none" };
+  if (overdue === 0) return { text: `${open} open`, tone: "none" };
+  return { text: `${open} open · ${overdue} overdue`, tone: "overdue" };
+}
+
+/** Access covers everything under a project, so only the projects above someone's own can have their work further down. */
+export const hasAccessBelow = (node: ProjectNode): boolean =>
+  node.children.some((child) => child.canContribute || hasAccessBelow(child));
+
+export const notOnProjectText = (node: ProjectNode) =>
+  hasAccessBelow(node)
+    ? "You’re on part of this. Open your project to see its tasks."
+    : "You’re not on this project. Ask an admin to add you.";
+
+/** The top of the tree, and the way down to this member's own projects. */
+export function openAtFirst(roots: ProjectNode[]) {
+  return new Set([
+    ...roots.map((root) => root.id),
+    ...flatten(roots)
+      .filter((node) => !node.canContribute && hasAccessBelow(node))
+      .map((node) => node.id),
+  ]);
+}
+
 /** What each project's box shows, rolled up through its branch. */
 export function summarise(roots: ProjectNode[], tasks: TaskSummary[], now: number) {
   const byProject = new Map<string, TaskSummary[]>();
@@ -76,17 +102,13 @@ export function summarise(roots: ProjectNode[], tasks: TaskSummary[], now: numbe
 
   const summaries = new Map<string, BranchSummary>();
   for (const node of flatten(roots)) {
-    const inBranch = branchIds(node).flatMap((id) => byProject.get(id) ?? []);
-    const people = new Map<string, number>();
-    for (const task of inBranch) {
-      if (!task.assigneeName) continue;
-      people.set(
-        task.assigneeName,
-        (people.get(task.assigneeName) ?? 0) + (task.status === "done" ? 0 : 1),
-      );
+    if (!node.canContribute) {
+      summaries.set(node.id, { people: node.people, tasks: [], next: countsLine(node) });
+      continue;
     }
+    const inBranch = branchIds(node).flatMap((id) => byProject.get(id) ?? []);
     summaries.set(node.id, {
-      people: [...people].map(([name, open]) => ({ name, open })),
+      people: node.people,
       tasks: inBranch,
       next: nextLine(inBranch, now),
     });
@@ -94,7 +116,7 @@ export function summarise(roots: ProjectNode[], tasks: TaskSummary[], now: numbe
   return summaries;
 }
 
-export const peopleLine = (people: PersonLoad[]) =>
+export const peopleLine = (people: { name: string }[]) =>
   people.length === 0
     ? "No one yet"
     : people
