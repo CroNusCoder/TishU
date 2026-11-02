@@ -4,7 +4,10 @@ import {
   ancestors,
   branchIds,
   flatten,
+  hasAccessBelow,
   layout,
+  notOnProjectText,
+  openAtFirst,
   orderAfterDrag,
   peopleLine,
   siblingsOf,
@@ -20,6 +23,8 @@ const node = (id: string, children: ProjectNode[] = []): ProjectNode => ({
   open: 0,
   overdue: 0,
   done: 0,
+  people: [],
+  canContribute: true,
   children,
 });
 
@@ -78,27 +83,61 @@ describe("walking the tree", () => {
 });
 
 describe("what a box says", () => {
-  it("rolls people and tasks up through the branch", () => {
+  it("rolls tasks up through the branch, and takes people from the tree", () => {
+    const asha = { id: "a", name: "Asha Rao", open: 1 };
     const summaries = summarise(
-      tree,
+      [{ ...node("labs", [node("coding"), node("electronics")]), people: [asha] }],
       [
-        task({ id: "1", projectId: "coding", assigneeName: "Asha Rao" }),
-        task({ id: "2", projectId: "electronics", assigneeName: "Bilal Khan" }),
-        task({ id: "3", projectId: "contest", assigneeName: "Asha Rao", status: "done" }),
+        task({ id: "1", projectId: "coding" }),
+        task({ id: "2", projectId: "electronics" }),
+        task({ id: "3", projectId: "elsewhere" }),
       ],
       NOW,
     );
-    expect(summaries.get("labs")?.people).toEqual([
-      { name: "Asha Rao", open: 1 },
-      { name: "Bilal Khan", open: 1 },
-    ]);
-    expect(summaries.get("labs")?.tasks).toHaveLength(2);
-    expect(summaries.get("root")?.people).toEqual([
-      { name: "Asha Rao", open: 1 },
-      { name: "Bilal Khan", open: 1 },
-    ]);
-    expect(summaries.get("contest")?.people).toEqual([{ name: "Asha Rao", open: 0 }]);
-    expect(summaries.get("website")?.people).toEqual([]);
+    expect(summaries.get("labs")?.people).toEqual([asha]);
+    expect(summaries.get("labs")?.tasks.map((t) => t.id)).toEqual(["1", "2"]);
+  });
+
+  it("a project you aren't on shows counts, and never a task's title", () => {
+    const notMine = { ...node("labs", [node("coding")]), canContribute: false, open: 3 };
+    const summaries = summarise(
+      [notMine],
+      [task({ title: "Private", projectId: "coding", dueAt: NOW + 1000 })],
+      NOW,
+    );
+    expect(summaries.get("labs")).toMatchObject({
+      tasks: [],
+      next: { text: "3 open", tone: "none" },
+    });
+    expect(JSON.stringify(summaries.get("labs"))).not.toContain("Private");
+    // Their own project underneath still shows it.
+    expect(summaries.get("coding")?.next.text).toContain("Private");
+
+    const next = (fields: Partial<ProjectNode>) =>
+      summarise([{ ...notMine, ...fields }], [], NOW).get("labs")?.next;
+    expect(next({ open: 0 })).toEqual({ text: "Nothing open", tone: "none" });
+    expect(next({ open: 3, overdue: 1 })).toEqual({
+      text: "3 open · 1 overdue",
+      tone: "overdue",
+    });
+  });
+
+  it("opens the way down to your own project, and says why you can't see inside others", () => {
+    const off = (id: string, children: ProjectNode[] = []) => ({
+      ...node(id, children),
+      canContribute: false,
+    });
+    const coding = node("coding");
+    const labs = off("labs", [coding, off("electronics")]);
+    const roots = [off("root", [labs, off("website")])];
+    expect([...openAtFirst(roots)].sort()).toEqual(["labs", "root"]);
+    // Nothing extra for an admin, who can work everywhere: only the top starts open.
+    expect([...openAtFirst(tree)]).toEqual(["root"]);
+
+    expect(hasAccessBelow(labs)).toBe(true);
+    expect(hasAccessBelow(coding)).toBe(false);
+    expect(notOnProjectText(labs)).toContain("part of this");
+    expect(notOnProjectText(off("website"))).toContain("Ask an admin");
   });
 
   it("the next line is the soonest open task, in the colour of its deadline", () => {
@@ -129,10 +168,8 @@ describe("what a box says", () => {
 
   it("names people by first name, and counts the rest", () => {
     expect(peopleLine([])).toBe("No one yet");
-    expect(peopleLine([{ name: "Asha Rao", open: 1 }])).toBe("Asha");
-    expect(peopleLine(["A B", "C D", "E F", "G H"].map((name) => ({ name, open: 0 })))).toBe(
-      "A, C, E +1",
-    );
+    expect(peopleLine([{ name: "Asha Rao" }])).toBe("Asha");
+    expect(peopleLine(["A B", "C D", "E F", "G H"].map((name) => ({ name })))).toBe("A, C, E +1");
   });
 });
 

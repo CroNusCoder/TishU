@@ -46,7 +46,8 @@ One Cloudflare Worker serves the web app and the API. A phone app (Expo) comes a
 ## Rules
 - TypeScript strict. No `any`.
 - Validate every request body and query string with Zod schemas from packages/shared.
-- Every query filters by the session's team_id and the member's allowed projects.
+- Every query filters by the session's team_id and the member's allowed projects. The one exception
+  is the project tree, which shows every team member each project's name, status, task counts and people.
   Never trust an id from the client on its own.
 - Times: UTC epoch milliseconds in the database, shown in Asia/Kolkata (IST).
 - IDs: ULIDs.

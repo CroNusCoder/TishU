@@ -76,3 +76,4 @@
 - A: first production deploy is `v0.1.1`: `v0.1.0` was tagged on a stale local `main` and failed before touching anything. The production `CODE_PEPPER` was replaced before anyone joined.
 - B: first feedback, ahead of the real-use list: Team was stuck left on a PC, so it now has two columns from 1024px; Team.dc.html is phone only, so that layout is ours. Still open: the owner's name is "Owner", with no way to change a name in the app.
 - B: the admin area was hard to find, so admins get an Admin group in the sidebar, an Admin section on Team, and "create a project" buttons when there are none. None of these are in the designs.
+- B: the owner asked for everyone to see the whole project tree (names, status, counts, people), working only where they're assigned: the one exception to the allowed-projects rule. Fixed too: non-admins couldn't click map boxes on a laptop. Still open: an admin can't change someone's projects after adding them.

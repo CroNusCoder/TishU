@@ -11,13 +11,20 @@ type Team = Awaited<ReturnType<typeof makeTeam>>;
 async function addTask(
   team: Team,
   projectId: string,
-  fields: { status?: "todo" | "doing" | "done"; dueAt?: number | null; archivedAt?: number } = {},
+  fields: {
+    status?: "todo" | "doing" | "done";
+    dueAt?: number | null;
+    archivedAt?: number;
+    assigneeId?: string;
+    title?: string;
+  } = {},
 ) {
   const now = Date.now();
+  const id = ulid();
   await db()
     .insert(tasks)
     .values({
-      id: ulid(),
+      id,
       teamId: team.teamId,
       projectId,
       title: "T",
@@ -26,6 +33,7 @@ async function addTask(
       updatedAt: now,
       ...fields,
     });
+  return id;
 }
 
 async function treeFor(memberId: string) {
@@ -127,8 +135,8 @@ describe("GET /api/projects/tree", () => {
     expect(node?.children.map((c) => c.name)).toEqual(["First", "Second"]);
   });
 
-  describe("access filtering", () => {
-    it("an intern sees only what they're assigned, as a root, with no sign of the branch above", async () => {
+  describe("who sees what", () => {
+    it("an intern sees the whole tree, with full counts, and can work only in their own project", async () => {
       const { team, root, labs, coding, electronics, website } = await makeTree();
       const intern = await team.addMember("Assigned", "intern");
       await team.grant(intern, coding);
@@ -136,25 +144,33 @@ describe("GET /api/projects/tree", () => {
       await addTask(team, electronics, { status: "todo" });
 
       const roots = await treeFor(intern);
-      expect(roots.map((r) => r.id)).toEqual([coding]);
-      expect(roots[0]).toMatchObject({ parentId: null, open: 1 });
-
-      const text = JSON.stringify(roots);
-      for (const hidden of [root, labs, electronics, website]) expect(text).not.toContain(hidden);
-      expect(text).not.toContain("KovaanOS");
+      expect(roots.map((r) => r.id)).toContain(root);
+      expect(find(roots, labs)).toMatchObject({ parentId: root, open: 2 });
+      expect(find(roots, coding)).toMatchObject({ parentId: labs, canContribute: true });
+      for (const other of [root, labs, electronics, website]) {
+        expect(find(roots, other)?.canContribute, other).toBe(false);
+      }
     });
 
-    it("a member given a branch sees everything under it, with full counts", async () => {
-      const { team, labs, coding, electronics, website } = await makeTree();
+    it("a member given a branch can work in everything under it, and nothing above or beside it", async () => {
+      const { team, root, labs, coding, electronics, website } = await makeTree();
       const lead = await team.addMember("Lead", "member");
       await team.grant(lead, labs);
-      await addTask(team, coding);
-      await addTask(team, electronics);
-      await addTask(team, website);
       const roots = await treeFor(lead);
-      expect(roots.map((r) => r.id)).toEqual([labs]);
-      expect(roots[0]?.open).toBe(2);
-      expect(roots[0]?.children.map((c) => c.id).sort()).toEqual([coding, electronics].sort());
+      for (const own of [labs, coding, electronics]) {
+        expect(find(roots, own)?.canContribute, own).toBe(true);
+      }
+      for (const other of [root, website]) {
+        expect(find(roots, other)?.canContribute, other).toBe(false);
+      }
+    });
+
+    it("an admin can work everywhere", async () => {
+      const { team, root, coding, website } = await makeTree();
+      const roots = await treeFor(team.adminId);
+      for (const id of [root, coding, website]) {
+        expect(find(roots, id)?.canContribute, id).toBe(true);
+      }
     });
 
     it("access to two projects, one under the other, doesn't double the counts", async () => {
@@ -164,24 +180,98 @@ describe("GET /api/projects/tree", () => {
       await team.grant(lead, coding);
       await addTask(team, coding);
       const roots = await treeFor(lead);
-      expect(roots.map((r) => r.id)).toEqual([labs]);
-      expect(roots[0]?.open).toBe(1);
+      expect(find(roots, labs)?.open).toBe(1);
       expect(find(roots, coding)?.open).toBe(1);
     });
 
-    it("someone with no projects gets an empty tree", async () => {
-      const { team } = await makeTree();
+    it("someone with no projects still sees the tree, and can't work anywhere", async () => {
+      const { team, root, coding } = await makeTree();
       const nobody = await team.addMember("Nobody", "intern");
-      expect(await treeFor(nobody)).toEqual([]);
+      const roots = await treeFor(nobody);
+      expect(roots.map((r) => r.id)).toContain(root);
+      expect(find(roots, coding)?.canContribute).toBe(false);
     });
 
-    it("no team sees another team's projects or counts", async () => {
+    it("shows who's on each project, rolled up through the branch", async () => {
+      const { team, root, labs, coding, electronics, website } = await makeTree();
+      const asha = await team.addMember("Asha", "intern");
+      const bilal = await team.addMember("Bilal", "intern");
+      await addTask(team, coding, { assigneeId: asha });
+      await addTask(team, coding, { assigneeId: asha, status: "done" });
+      await addTask(team, electronics, { assigneeId: asha });
+      await addTask(team, electronics, { assigneeId: bilal, status: "done" });
+      await addTask(team, website);
+      await addTask(team, website, { assigneeId: bilal, archivedAt: Date.now() });
+
+      const roots = await treeFor(team.internId);
+      expect(find(roots, coding)?.people).toEqual([{ id: asha, name: "Asha", open: 1 }]);
+      const everyone = [
+        { id: asha, name: "Asha", open: 2 },
+        { id: bilal, name: "Bilal", open: 0 },
+      ];
+      expect(find(roots, labs)?.people).toEqual(everyone);
+      expect(find(roots, root)?.people).toEqual(everyone);
+      expect(find(roots, website)?.people).toEqual([]);
+    });
+
+    it("gives away nothing from inside a task", async () => {
+      const { team, electronics } = await makeTree();
+      const taskId = await addTask(team, electronics, {
+        title: "Secret task title",
+        assigneeId: team.internId,
+      });
+      const text = JSON.stringify(await treeFor(team.memberId));
+      expect(text).toContain("Electronics Lab");
+      expect(text).not.toContain("Secret task title");
+      expect(text).not.toContain(taskId);
+    });
+
+    it("seeing a project on the tree doesn't let anyone in", async () => {
+      const { team, coding, electronics } = await makeTree();
+      const intern = await team.addMember("Assigned", "intern");
+      await team.grant(intern, coding);
+      const mine = await addTask(team, coding, { title: "Mine", assigneeId: intern });
+      const theirs = await addTask(team, electronics, { title: "Theirs" });
+
+      expect(find(await treeFor(intern), electronics)?.canContribute).toBe(false);
+
+      const blocked = [
+        await as(intern, `/api/projects/${electronics}`),
+        await as(intern, `/api/projects/${electronics}/people`),
+        await as(intern, `/api/tasks/${theirs}`),
+        await as(intern, `/api/tasks/${theirs}/comments`, { body: { body: "Hello" } }),
+        await as(intern, `/api/tasks/${theirs}`, { method: "PATCH", body: { status: "done" } }),
+        await as(intern, "/api/tasks", { body: { projectId: electronics, title: "New" } }),
+      ];
+      for (const res of blocked) expect(res.status).toBe(404);
+
+      const list = JSON.stringify(await (await as(intern, "/api/tasks?scope=everyone")).json());
+      expect(list).toContain("Mine");
+      expect(list).not.toContain("Theirs");
+
+      // Their own project still works.
+      expect((await as(intern, `/api/tasks/${mine}`)).status).toBe(200);
+      expect(
+        (await as(intern, `/api/tasks/${mine}/comments`, { body: { body: "Hello" } })).status,
+      ).toBeLessThan(300);
+      expect(
+        (await as(intern, `/api/tasks/${mine}`, { method: "PATCH", body: { status: "done" } }))
+          .status,
+      ).toBe(200);
+    });
+
+    it("no team sees another team's projects, counts or people", async () => {
       const a = await makeTree();
       const b = await makeTree();
-      await addTask(b.team, b.coding);
-      const text = JSON.stringify(await treeFor(a.team.adminId));
-      expect(text).not.toContain(b.coding);
-      expect(find(await treeFor(a.team.adminId), a.coding)?.open).toBe(0);
+      const theirs = await b.team.addMember("Other team person", "intern");
+      await addTask(b.team, b.coding, { assigneeId: theirs });
+      for (const who of [a.team.adminId, a.team.internId]) {
+        const roots = await treeFor(who);
+        const text = JSON.stringify(roots);
+        expect(text).not.toContain(b.coding);
+        expect(text).not.toContain("Other team person");
+        expect(find(roots, a.coding)?.open).toBe(0);
+      }
     });
 
     it("a bad access row pointing at another team's project gives nothing", async () => {
@@ -190,7 +280,9 @@ describe("GET /api/projects/tree", () => {
       const intern = await a.team.addMember("Crossed", "intern");
       await a.team.grant(intern, b.labs);
       await addTask(b.team, b.coding);
-      expect(await treeFor(intern)).toEqual([]);
+      const roots = await treeFor(intern);
+      expect(JSON.stringify(roots)).not.toContain(b.labs);
+      expect(find(roots, a.labs)?.canContribute).toBe(false);
     });
 
     it("needs a session", async () => {

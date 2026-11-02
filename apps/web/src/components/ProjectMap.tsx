@@ -22,6 +22,8 @@ import {
   type BranchSummary,
   flatten,
   NEXT_TEXT,
+  notOnProjectText,
+  openAtFirst,
   peopleLine,
   siblingsOf,
   STATUS_LABELS,
@@ -180,7 +182,7 @@ function SidePanel({
           <div className="flex flex-wrap gap-2">
             {people.map((person) => (
               <span
-                key={person.name}
+                key={person.id}
                 className="inline-flex h-9 items-center gap-2 rounded-sm bg-background pr-3 pl-1 text-base font-semibold"
               >
                 <Avatar name={person.name} size={28} className="rounded-[10px]" />
@@ -194,42 +196,55 @@ function SidePanel({
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className={label}>Today’s check-ins</div>
-        {checkins.length === 0 ? (
-          <div className="text-base text-muted-foreground">No check-ins here today.</div>
-        ) : (
-          checkins.map((checkin) => (
-            <div
-              key={checkin.memberId}
-              data-testid="map-checkin"
-              className="flex flex-col gap-1 rounded-md bg-background px-3 py-2.5 text-sm leading-normal break-words"
-            >
-              <span>
-                <b className="font-semibold">{checkin.memberName}</b>{" "}
-                <span className="text-muted-foreground">
-                  · {checkin.projectName} · {formatIstTime(checkin.createdAt)}
-                </span>
-              </span>
-              {checkin.done && <span>{checkin.done}</span>}
-              {checkin.blocked && (
-                <span className="font-semibold text-danger">Blocked: {checkin.blocked}</span>
-              )}
-            </div>
-          ))
-        )}
-      </div>
+      {!project.canContribute && (
+        <p
+          data-testid="map-not-on"
+          className="rounded-md bg-background p-3.5 text-base text-muted-foreground"
+        >
+          {notOnProjectText(project)}
+        </p>
+      )}
 
-      <div className="flex flex-col gap-2.5">
-        <div className={label}>Tasks</div>
-        {tasks.length === 0 ? (
-          <div className="rounded-md border border-dashed border-control p-5 text-center text-base text-muted-foreground">
-            Nothing assigned here yet.
+      {project.canContribute && (
+        <>
+          <div className="flex flex-col gap-2">
+            <div className={label}>Today’s check-ins</div>
+            {checkins.length === 0 ? (
+              <div className="text-base text-muted-foreground">No check-ins here today.</div>
+            ) : (
+              checkins.map((checkin) => (
+                <div
+                  key={checkin.memberId}
+                  data-testid="map-checkin"
+                  className="flex flex-col gap-1 rounded-md bg-background px-3 py-2.5 text-sm leading-normal break-words"
+                >
+                  <span>
+                    <b className="font-semibold">{checkin.memberName}</b>{" "}
+                    <span className="text-muted-foreground">
+                      · {checkin.projectName} · {formatIstTime(checkin.createdAt)}
+                    </span>
+                  </span>
+                  {checkin.done && <span>{checkin.done}</span>}
+                  {checkin.blocked && (
+                    <span className="font-semibold text-danger">Blocked: {checkin.blocked}</span>
+                  )}
+                </div>
+              ))
+            )}
           </div>
-        ) : (
-          tasks.map((task) => <PanelTask key={task.id} task={task} now={now} />)
-        )}
-      </div>
+
+          <div className="flex flex-col gap-2.5">
+            <div className={label}>Tasks</div>
+            {tasks.length === 0 ? (
+              <div className="rounded-md border border-dashed border-control p-5 text-center text-base text-muted-foreground">
+                Nothing assigned here yet.
+              </div>
+            ) : (
+              tasks.map((task) => <PanelTask key={task.id} task={task} now={now} />)
+            )}
+          </div>
+        </>
+      )}
 
       {canReorder && siblings.length > 1 && (
         <div className="flex gap-2">
@@ -252,13 +267,15 @@ function SidePanel({
         </div>
       )}
 
-      <Link
-        to="/tasks/new"
-        search={{ project: project.id }}
-        className="mt-auto flex h-12 flex-none items-center justify-center rounded-md bg-primary px-3 text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
-      >
-        + Assign a task in {project.name}
-      </Link>
+      {project.canContribute && (
+        <Link
+          to="/tasks/new"
+          search={{ project: project.id }}
+          className="mt-auto flex h-12 flex-none items-center justify-center rounded-md bg-primary px-3 text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+        >
+          + Assign a task in {project.name}
+        </Link>
+      )}
     </aside>
   );
 }
@@ -273,7 +290,7 @@ function FoldList({
   summaries: Map<string, BranchSummary>;
   now: number;
 }) {
-  const firstOpen = useMemo(() => new Set(roots.map((root) => root.id)), [roots]);
+  const firstOpen = useMemo(() => openAtFirst(roots), [roots]);
   const [changed, setChanged] = useState<Map<string, boolean>>(new Map());
   const isOpen = (id: string) => changed.get(id) ?? firstOpen.has(id);
 
@@ -282,7 +299,8 @@ function FoldList({
     const summary = summaries.get(node.id);
     // A project's own tasks. Those further down show under their own projects.
     const own = (summary?.tasks ?? []).filter((task) => task.projectId === node.id);
-    const canOpen = node.children.length > 0 || own.length > 0;
+    const notOn = !node.canContribute && node.children.length === 0;
+    const canOpen = node.children.length > 0 || own.length > 0 || notOn;
     const open = isOpen(node.id);
 
     rows.push(
@@ -295,6 +313,7 @@ function FoldList({
           className={cn(
             "m-[3px] flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-foreground",
             open && canOpen ? "border-accent bg-accent/30" : "border-border bg-card",
+            !node.canContribute && "border-dashed",
           )}
         >
           <span
@@ -336,6 +355,19 @@ function FoldList({
       </div>,
     );
     if (!open) return;
+    if (notOn) {
+      rows.push(
+        <div key={`${node.id}-not-on`} className="flex items-stretch">
+          <Guides depth={depth + 1} />
+          <p
+            data-testid="map-not-on"
+            className="m-[3px] min-w-0 flex-1 rounded-lg bg-background px-2.5 py-2 text-sm text-muted-foreground"
+          >
+            {notOnProjectText(node)}
+          </p>
+        </div>,
+      );
+    }
     for (const child of node.children) walk(child, depth + 1);
     for (const task of own) {
       const tone = dueTone(task, now);
@@ -430,8 +462,16 @@ export function ProjectMap() {
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const all = useMemo(() => flatten(roots), [roots]);
-  const selected = all.find((node) => node.id === pickedId) ?? all[0] ?? null;
+  // Starts on the first project this member can work in, which may be deep in the tree.
+  const selected =
+    all.find((node) => node.id === pickedId) ??
+    all.find((node) => node.canContribute) ??
+    all[0] ??
+    null;
   const select = useCallback((id: string) => setPickedId(id), []);
+  const dashedHint = all.some((node) => !node.canContribute) && (
+    <div className="text-sm text-muted-foreground">Dashed boxes are projects you aren’t on.</div>
+  );
 
   const canReorder = me?.member.role === "admin";
   const reorder = useMutation({
@@ -471,6 +511,7 @@ export function ProjectMap() {
           <div className="text-sm text-muted-foreground">
             Tap a project to open it and see who’s on what
           </div>
+          {dashedHint}
           <Legend />
         </header>
         <div className="px-4 pt-1.5 pb-6">
@@ -479,9 +520,7 @@ export function ProjectMap() {
               Couldn&apos;t load the map. Reload to try again.
             </p>
           )}
-          {empty && (
-            <p className="text-base text-muted-foreground">You aren&apos;t on any projects yet.</p>
-          )}
+          {empty && <p className="text-base text-muted-foreground">There are no projects yet.</p>}
           {tree.isPending && <ListSkeleton rows={5} />}
           {roots.length > 0 && <FoldList roots={roots} summaries={summaries} now={now} />}
         </div>
@@ -499,6 +538,7 @@ export function ProjectMap() {
           <div className="text-md text-muted-foreground">
             Click any box to see who’s on it, what they’re doing and when it’s due
           </div>
+          {dashedHint}
         </div>
         <Legend />
       </div>
@@ -513,9 +553,7 @@ export function ProjectMap() {
         </p>
       )}
       {tree.isPending && <ListSkeleton rows={5} />}
-      {empty && (
-        <p className="text-base text-muted-foreground">You aren&apos;t on any projects yet.</p>
-      )}
+      {empty && <p className="text-base text-muted-foreground">There are no projects yet.</p>}
       {roots.length > 0 && (
         <div className="flex min-h-0 flex-1 gap-5">
           <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">

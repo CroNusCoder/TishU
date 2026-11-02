@@ -42,6 +42,7 @@ upload (Steps 22 and 23). Gate C must check them, along with the two rows marked
 | Files private, downloads only through the API | `routes/files.ts` | `files.test.ts` "blocked across teams and projects" |
 | Search and upload rate-limited per person | `searchRule` in `routes/search.ts`, `uploadRule` in `routes/files.ts` | `search.test.ts` "rate limit"; `files.test.ts` "is rate-limited per person" |
 | Everything limited to allowed projects, for what's new | `routes/search.ts`, `routes/checkins.ts`, `routes/templates.ts` | `search.test.ts` "limited to what the member may see"; `checkins.test.ts` "only shows words from projects you can see"; `templates.test.ts` "what the list gives away" |
+| The owner's one exception to that: every team member sees the whole project tree (names, status, counts, people) | `GET /tree` in `routes/projects.ts` | `projects.test.ts` "who sees what", including "gives away nothing from inside a task" and "seeing a project on the tree doesn't let anyone in" |
 
 New since this review, and worth Gate C's attention: the Worker fetches push endpoints, so `isPushEndpoint` limits them to real push services (`push.test.ts`
 "where the Worker will send"); uploads skip the JSON rule on one exact path and keep the Origin check (`files.test.ts` "the same checks as any write").
