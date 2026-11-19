@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
+import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
+import migration0005 from "../migrations/0005_teams_users_task_numbers.sql?raw";
 import { buildSeed } from "../src/db/seed";
 
 const names = async (type: "table" | "index") => {
@@ -30,6 +32,7 @@ describe("schema", () => {
     const tables = await names("table");
     for (const table of [
       "teams",
+      "users",
       "members",
       "member_codes",
       "sessions",
@@ -62,6 +65,10 @@ describe("schema", () => {
     const expected: Record<string, string[]> = {
       tasks_assignee_due_idx: ["assignee_id", "due_at"],
       tasks_project_status_idx: ["project_id", "status"],
+      tasks_team_number_idx: ["team_id", "number"],
+      projects_team_parent_idx: ["team_id", "parent_id"],
+      users_google_sub_idx: ["google_sub"],
+      teams_slug_idx: ["slug"],
       notifications_member_read_idx: ["member_id", "read_at"],
       sessions_token_hash_idx: ["token_hash"],
       member_codes_code_hash_idx: ["code_hash"],
@@ -78,7 +85,21 @@ describe("schema", () => {
     }
   });
 
-  it("gives every table a team except the two that are not team data", async () => {
+  it("makes the slug, Google id and task number indexes unique", async () => {
+    const unique = async (table: string) => {
+      const { results } = await env.DB.prepare(
+        'SELECT name FROM pragma_index_list(?) WHERE "unique" = 1',
+      )
+        .bind(table)
+        .all<{ name: string }>();
+      return results.map((r) => r.name);
+    };
+    expect(await unique("teams")).toContain("teams_slug_idx");
+    expect(await unique("users")).toContain("users_google_sub_idx");
+    expect(await unique("tasks")).toContain("tasks_team_number_idx");
+  });
+
+  it("gives every table a team except the three that are not team data", async () => {
     const withoutTeam: string[] = [];
     for (const table of await names("table")) {
       if (table === "teams" || table === "d1_migrations") continue;
@@ -89,7 +110,153 @@ describe("schema", () => {
         .all<{ name: string }>();
       if (!results.some((c) => c.name === "team_id")) withoutTeam.push(table);
     }
-    expect(withoutTeam.sort()).toEqual(["cron_runs", "join_attempts"]);
+    // A user is a person, who can belong to several teams.
+    expect(withoutTeam.sort()).toEqual(["cron_runs", "join_attempts", "users"]);
+  });
+});
+
+describe("constraints", () => {
+  const addTeam = async (overrides: Record<string, string | number> = {}) => {
+    const row: Record<string, string | number> = {
+      id: ulid(),
+      name: "T",
+      team_code: `T-${ulid()}`,
+      changed_at: 0,
+      created_at: 0,
+      ...overrides,
+    };
+    const columns = Object.keys(row);
+    await env.DB.prepare(
+      `INSERT INTO teams (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    )
+      .bind(...Object.values(row))
+      .run();
+    return String(row.id);
+  };
+  const addTask = async (teamId: string, number: number | null) => {
+    const projectId = ulid();
+    const memberId = ulid();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO projects (id, team_id, name, created_at) VALUES (?, ?, 'P', 0)",
+      ).bind(projectId, teamId),
+      env.DB.prepare(
+        "INSERT INTO members (id, team_id, name, role, created_at) VALUES (?, ?, 'M', 'admin', 0)",
+      ).bind(memberId, teamId),
+    ]);
+    return env.DB.prepare(
+      "INSERT INTO tasks (id, team_id, number, project_id, title, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'T', ?, 0, 0)",
+    )
+      .bind(ulid(), teamId, number, projectId, memberId)
+      .run();
+  };
+
+  it("gives a new team the default timezone, empty settings and no task numbers used", async () => {
+    const id = await addTeam();
+    const team = await env.DB.prepare("SELECT timezone, settings, task_seq FROM teams WHERE id = ?")
+      .bind(id)
+      .first();
+    expect(team).toEqual({ timezone: "Asia/Kolkata", settings: "{}", task_seq: 0 });
+  });
+
+  it("refuses a second team with the same slug", async () => {
+    await addTeam({ slug: "same" });
+    await expect(addTeam({ slug: "same" })).rejects.toThrow(/UNIQUE/);
+  });
+
+  it("numbers tasks once per team, and the same number in two teams is fine", async () => {
+    const a = await addTeam();
+    const b = await addTeam();
+    await addTask(a, 1);
+    await addTask(b, 1);
+    await expect(addTask(a, 1)).rejects.toThrow(/UNIQUE/);
+  });
+
+  it("allows one Google id per user, and many users not yet signed in", async () => {
+    const addUser = (googleSub: string | null) =>
+      env.DB.prepare(
+        "INSERT INTO users (id, google_sub, email, name, created_at) VALUES (?, ?, 'a@example.com', 'A', 0)",
+      )
+        .bind(ulid(), googleSub)
+        .run();
+    await addUser(null);
+    await addUser(null);
+    await addUser("google-1");
+    await expect(addUser("google-1")).rejects.toThrow(/UNIQUE/);
+  });
+
+  it("unlinks a member, but keeps them, when their user is deleted", async () => {
+    const teamId = await addTeam();
+    const userId = ulid();
+    const memberId = ulid();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO users (id, email, name, created_at) VALUES (?, 'a@example.com', 'A', 0)",
+      ).bind(userId),
+      env.DB.prepare(
+        "INSERT INTO members (id, team_id, user_id, name, role, created_at) VALUES (?, ?, ?, 'A', 'admin', 0)",
+      ).bind(memberId, teamId, userId),
+    ]);
+    await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
+    const member = await env.DB.prepare("SELECT user_id FROM members WHERE id = ?")
+      .bind(memberId)
+      .first();
+    expect(member).toEqual({ user_id: null });
+  });
+
+  it("records audit rows as coming from the web unless told otherwise", async () => {
+    const teamId = await addTeam();
+    await env.DB.prepare(
+      "INSERT INTO audit_log (id, team_id, action, at) VALUES ('audit-1', ?, 'x', 0)",
+    )
+      .bind(teamId)
+      .run();
+    const row = await env.DB.prepare("SELECT source FROM audit_log WHERE id = 'audit-1'").first();
+    expect(row).toEqual({ source: "web" });
+  });
+});
+
+describe("migration 0005 on teams that already exist", () => {
+  // The statements that fill in slug and task_prefix for teams made before the columns existed,
+  // then the unique index the migration creates after them.
+  const backfill = migration0005
+    .split("--> statement-breakpoint")
+    .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+    .filter((s) => s.startsWith("UPDATE `teams`") || s.includes("`teams_slug_idx`"));
+
+  const addOldTeam = async (id: string, name: string) => {
+    await env.DB.prepare(
+      "INSERT INTO teams (id, name, team_code, changed_at, created_at) VALUES (?, ?, ?, 0, 0)",
+    )
+      .bind(id, name, `CODE-${id}`)
+      .run();
+    return id;
+  };
+
+  it("gives each team a slug and task prefix from its name", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM teams"),
+      env.DB.prepare("DROP INDEX teams_slug_idx"),
+    ]);
+    const ids = {
+      kovaan: await addOldTeam("01AAAAAAAAAAAAAAAAAAAAAAAA", "Kovaan"),
+      twin: await addOldTeam("01BBBBBBBBBBBBBBBBBBBBBBBB", "Kovaan"),
+      spaced: await addOldTeam("01CCCCCCCCCCCCCCCCCCCCCCCC", "  Big  Team "),
+      symbols: await addOldTeam("01DDDDDDDDDDDDDDDDDDDDD9XK", "Café & Co"),
+      digits: await addOldTeam("01EEEEEEEEEEEEEEEEEEEEEEEE", "42"),
+    };
+    expect(backfill).toHaveLength(6);
+    await env.DB.batch(backfill.map((s) => env.DB.prepare(s)));
+    const { results } = await env.DB.prepare(
+      "SELECT id, slug, task_prefix FROM teams ORDER BY id",
+    ).all();
+    expect(results).toEqual([
+      { id: ids.kovaan, slug: "kovaan", task_prefix: "KOV" },
+      { id: ids.twin, slug: "kovaan-bbbbbb", task_prefix: "KOV" },
+      { id: ids.spaced, slug: "big-team", task_prefix: "BIG" },
+      { id: ids.symbols, slug: "team-ddddd9xk", task_prefix: "TEA" },
+      { id: ids.digits, slug: "42", task_prefix: "TSK" },
+    ]);
   });
 });
 
@@ -113,14 +280,40 @@ describe("seed", () => {
     ]);
   });
 
-  it("creates the admin, 3 interns and 5 tasks, and can run twice", async () => {
+  it("creates the owner, a lead, 3 interns and 5 tasks, and can run twice", async () => {
     await seed();
     const count = async (sql: string) =>
       (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? -1;
     expect(await count("SELECT count(*) n FROM teams")).toBe(1);
+    // Until step 1.05 brings the five roles, the owner is an admin and the lead a member.
     expect(await count("SELECT count(*) n FROM members WHERE role = 'admin'")).toBe(1);
+    expect(await count("SELECT count(*) n FROM members WHERE role = 'member'")).toBe(1);
     expect(await count("SELECT count(*) n FROM members WHERE role = 'intern'")).toBe(3);
     expect(await count("SELECT count(*) n FROM tasks")).toBe(5);
+  });
+
+  it("sets up the team for Asia/Kolkata, with numbered tasks and fake emails", async () => {
+    const team = await env.DB.prepare(
+      "SELECT slug, task_prefix, timezone, task_seq FROM teams",
+    ).first();
+    expect(team).toEqual({
+      slug: "kovaan",
+      task_prefix: "KOV",
+      timezone: "Asia/Kolkata",
+      task_seq: 5,
+    });
+    const { results: numbers } = await env.DB.prepare(
+      "SELECT number FROM tasks ORDER BY number",
+    ).all<{ number: number }>();
+    expect(numbers.map((t) => t.number)).toEqual([1, 2, 3, 4, 5]);
+    const { results: emails } = await env.DB.prepare("SELECT email FROM members").all<{
+      email: string;
+    }>();
+    expect(emails.every((m) => m.email.endsWith("@example.com"))).toBe(true);
+    const labs = await env.DB.prepare(
+      "SELECT m.name FROM projects p JOIN members m ON m.id = p.owner_member_id WHERE p.name = 'Labs'",
+    ).first();
+    expect(labs).toEqual({ name: "Dev Patel" });
   });
 
   it("enforces one check-in per person per day", async () => {

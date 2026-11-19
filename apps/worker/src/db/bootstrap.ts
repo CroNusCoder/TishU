@@ -1,4 +1,11 @@
-import { formatMemberCode, formatTeamCode, MEMBER_CODE_LENGTH, randomCode } from "@tishu/shared";
+import {
+  formatMemberCode,
+  formatTeamCode,
+  MEMBER_CODE_LENGTH,
+  randomCode,
+  slugFromName,
+  taskPrefixFromSlug,
+} from "@tishu/shared";
 import { ulid } from "ulid";
 import { hashMemberCode } from "../auth/member-codes";
 
@@ -60,6 +67,7 @@ export async function buildBootstrap(input: {
   const teamId = ulid(now);
   const adminId = ulid(now);
   const teamCode = formatTeamCode(teamName, randomDigits());
+  const slug = slugFromName(teamName);
   const adminCode = await adminCodeStatements({ teamId, adminId }, pepper, now);
   return {
     teamCode,
@@ -68,6 +76,8 @@ export async function buildBootstrap(input: {
       insert("teams", {
         id: teamId,
         name: teamName,
+        slug,
+        task_prefix: taskPrefixFromSlug(slug),
         team_code: teamCode,
         changed_at: now,
         interns_can_edit_prompts: 1,

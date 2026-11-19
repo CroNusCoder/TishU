@@ -36,6 +36,13 @@
       "when": 1793496179022,
       "tag": "0004_search_index",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795113909739,
+      "tag": "0005_teams_users_task_numbers",
+      "breakpoints": true
     }
   ]
 }

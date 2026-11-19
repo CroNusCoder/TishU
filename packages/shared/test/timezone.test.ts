@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import {
+  endOfIstDay,
+  isTimeZone,
+  istDay,
+  slugFromName,
+  startOfIstDay,
+  taskPrefixFromSlug,
+  thisWeekIn,
+  todayIn,
+  zonedDay,
+  zonedDaySpan,
+} from "../src/index";
+
+const at = (iso: string) => new Date(iso).getTime();
+const HOUR = 60 * 60 * 1000;
+const length = (span: { start: number; end: number }) => (span.end + 1 - span.start) / HOUR;
+
+describe("Asia/Kolkata", () => {
+  // 01:30 IST on Saturday 21 Nov 2026.
+  const now = at("2026-11-20T20:00:00Z");
+
+  it("today starts and ends at IST midnight", () => {
+    expect(todayIn("Asia/Kolkata", now)).toEqual({
+      start: at("2026-11-20T18:30:00Z"),
+      end: at("2026-11-21T18:29:59.999Z"),
+    });
+  });
+
+  it("this week runs Monday to Sunday", () => {
+    expect(thisWeekIn("Asia/Kolkata", now)).toEqual({
+      start: at("2026-11-15T18:30:00Z"),
+      end: at("2026-11-22T18:29:59.999Z"),
+    });
+  });
+
+  it("agrees with the fixed-offset IST helpers", () => {
+    for (const iso of [
+      "2026-01-01T00:00:00Z",
+      "2026-03-08T18:29:59.999Z",
+      "2026-03-08T18:30:00Z",
+    ]) {
+      const day = istDay(at(iso));
+      expect(zonedDay(at(iso), "Asia/Kolkata")).toBe(day);
+      expect(todayIn("Asia/Kolkata", at(iso))).toEqual({
+        start: startOfIstDay(day),
+        end: endOfIstDay(day),
+      });
+    }
+  });
+});
+
+describe("UTC", () => {
+  const now = at("2026-11-20T23:59:59.999Z");
+
+  it("today is the UTC date", () => {
+    expect(todayIn("UTC", now)).toEqual({
+      start: at("2026-11-20T00:00:00Z"),
+      end: at("2026-11-20T23:59:59.999Z"),
+    });
+  });
+
+  it("this week runs Monday to Sunday", () => {
+    expect(thisWeekIn("UTC", now)).toEqual({
+      start: at("2026-11-16T00:00:00Z"),
+      end: at("2026-11-22T23:59:59.999Z"),
+    });
+  });
+});
+
+describe("America/New_York across daylight saving", () => {
+  const zone = "America/New_York";
+
+  it("the day clocks go forward is 23 hours", () => {
+    const day = zonedDaySpan("2026-03-08", zone);
+    expect(day).toEqual({ start: at("2026-03-08T05:00:00Z"), end: at("2026-03-09T03:59:59.999Z") });
+    expect(length(day)).toBe(23);
+  });
+
+  it("the day clocks go back is 25 hours", () => {
+    const day = zonedDaySpan("2026-11-01", zone);
+    expect(day).toEqual({ start: at("2026-11-01T04:00:00Z"), end: at("2026-11-02T04:59:59.999Z") });
+    expect(length(day)).toBe(25);
+  });
+
+  it("the weeks holding those days are 167 and 169 hours", () => {
+    const spring = thisWeekIn(zone, at("2026-03-04T12:00:00Z"));
+    expect(spring).toEqual({
+      start: at("2026-03-02T05:00:00Z"),
+      end: at("2026-03-09T03:59:59.999Z"),
+    });
+    expect(length(spring)).toBe(167);
+    const autumn = thisWeekIn(zone, at("2026-10-28T12:00:00Z"));
+    expect(autumn).toEqual({
+      start: at("2026-10-26T04:00:00Z"),
+      end: at("2026-11-02T04:59:59.999Z"),
+    });
+    expect(length(autumn)).toBe(169);
+  });
+
+  it("23:30 local belongs to that day, on both sides of a change", () => {
+    // 23:30 EDT on 8 March and 23:30 EST on 1 November.
+    expect(todayIn(zone, at("2026-03-09T03:30:00Z")).start).toBe(at("2026-03-08T05:00:00Z"));
+    expect(todayIn(zone, at("2026-11-02T04:30:00Z")).start).toBe(at("2026-11-01T04:00:00Z"));
+  });
+
+  it("both passes through the repeated hour are the same day", () => {
+    expect(zonedDay(at("2026-11-01T05:30:00Z"), zone)).toBe("2026-11-01");
+    expect(zonedDay(at("2026-11-01T06:30:00Z"), zone)).toBe("2026-11-01");
+  });
+});
+
+describe("every day of 2026", () => {
+  // Santiago, Havana and Beirut move their clocks forward at midnight, so some of their days don't start at 00:00.
+  const zones = [
+    "Asia/Kolkata",
+    "UTC",
+    "America/New_York",
+    "America/Santiago",
+    "America/Havana",
+    "Asia/Beirut",
+    "Australia/Lord_Howe",
+  ];
+  const days: string[] = [];
+  for (
+    let d = new Date("2026-01-01T00:00:00Z");
+    d.getUTCFullYear() === 2026;
+    d.setUTCDate(d.getUTCDate() + 1)
+  ) {
+    days.push(d.toISOString().slice(0, 10));
+  }
+
+  it("starts at the day's first instant and ends where the next day starts", () => {
+    let lateStarts = 0;
+    for (const zone of zones) {
+      let previous = zonedDaySpan("2025-12-31", zone);
+      for (const day of days) {
+        const span = zonedDaySpan(day, zone);
+        expect(zonedDay(span.start, zone)).toBe(day);
+        expect(zonedDay(span.end, zone)).toBe(day);
+        expect(span.start).toBe(previous.end + 1);
+        if (span.start !== at(`${day}T00:00:00Z`) - offset(span.start, zone)) lateStarts++;
+        previous = span;
+      }
+    }
+    expect(lateStarts).toBeGreaterThan(0);
+  });
+});
+
+/** The zone's offset from UTC at an instant, read from Intl independently of the code under test. */
+function offset(ms: number, zone: string) {
+  const text = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" })
+    .formatToParts(ms)
+    .find((p) => p.type === "timeZoneName")?.value;
+  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(text ?? "");
+  if (!match) return 0;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return (match[1] === "-" ? -1 : 1) * minutes * 60 * 1000;
+}
+
+describe("timezone names", () => {
+  it("accepts IANA names and refuses anything else", () => {
+    expect(isTimeZone("Asia/Kolkata")).toBe(true);
+    expect(isTimeZone("America/New_York")).toBe(true);
+    expect(isTimeZone("UTC")).toBe(true);
+    expect(isTimeZone("Mars/Olympus_Mons")).toBe(false);
+    expect(isTimeZone("not a zone")).toBe(false);
+  });
+
+  it("throws instead of guessing", () => {
+    expect(() => todayIn("Mars/Olympus_Mons", 0)).toThrow(RangeError);
+    expect(() => zonedDaySpan("2026-02-30", "UTC")).toThrow(/Not a date/);
+  });
+});
+
+describe("team slug and task prefix", () => {
+  it("makes a slug from a name", () => {
+    expect(slugFromName("Kovaan")).toBe("kovaan");
+    expect(slugFromName("  Kovaan Labs & Co. ")).toBe("kovaan-labs-co");
+    expect(slugFromName("Café Résumé")).toBe("cafe-resume");
+    expect(slugFromName("!!!")).toBe("team");
+    const long = slugFromName("a very long team name that goes on and on and on forever");
+    expect(long.length).toBeLessThanOrEqual(40);
+    expect(long.endsWith("-")).toBe(false);
+  });
+
+  it("takes the slug's first three letters as capitals", () => {
+    expect(taskPrefixFromSlug("kovaan")).toBe("KOV");
+    expect(taskPrefixFromSlug("ai")).toBe("AI");
+    expect(taskPrefixFromSlug("42-labs")).toBe("LAB");
+    expect(taskPrefixFromSlug("x1")).toBe("TSK");
+  });
+});

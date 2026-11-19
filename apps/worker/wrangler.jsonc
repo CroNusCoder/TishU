@@ -25,7 +25,10 @@
     },
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-local-files" }],
-  "kv_namespaces": [{ "binding": "CLIPS", "id": "00000000000000000000000000000000" }],
+  "kv_namespaces": [
+    { "binding": "CLIPS", "id": "00000000000000000000000000000000" },
+    { "binding": "CACHE", "id": "00000000000000000000000000000001" },
+  ],
   "env": {
     "staging": {
       "name": "tishu-staging",
@@ -44,8 +47,12 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
-      "kv_namespaces": [{ "binding": "CLIPS", "id": "521f59935ac24656a3964c4b791ec91e" }],
+      "kv_namespaces": [
+        { "binding": "CLIPS", "id": "521f59935ac24656a3964c4b791ec91e" },
+        { "binding": "CACHE", "id": "606f5c0c15244b6f90d2cebd059c04da" },
+      ],
     },
+    // CACHE arrives here in step 1.04, which creates production's resources.
     "production": {
       "name": "tishu-production",
       "triggers": { "crons": ["*/5 * * * *"] },
