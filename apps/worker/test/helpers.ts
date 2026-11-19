@@ -1,12 +1,15 @@
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { ulid } from "ulid";
+import { monotonicFactory } from "ulid";
 import { createMemberCode } from "../src/auth/member-codes";
 import { newSession } from "../src/auth/sessions";
 import { getDb } from "../src/db/client";
 import { memberCodes, members, projectAccess, projects, sessions, teams } from "../src/db/schema";
 
 export const db = () => getDb(env);
+
+/** Everything in makeTeam shares a createdAt, so lists fall back to the id. Two plain ULIDs from the same millisecond sort at random. */
+const ulid = monotonicFactory();
 
 type Role = "admin" | "member" | "intern";
 
