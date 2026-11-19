@@ -2,6 +2,9 @@ packages:
   - apps/*
   - packages/*
 
+# `pnpm add` writes the exact version, so every session installs the same code.
+saveExact: true
+
 allowBuilds:
   esbuild: true
   sharp: true

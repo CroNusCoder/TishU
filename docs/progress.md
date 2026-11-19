@@ -1,79 +1,120 @@
-# TishU build progress
+# TishU progress
 
-`[ ]` not started · `[~]` built, waiting for the owner's checks · `[x]` done and committed
+`[ ]` not started · `[~]` built, waiting for the owner's check · `[x]` committed · `[-]` skipped (say why)
 
-## Week 1 — Foundation
-- [x] 01 Scaffold the monorepo
-- [x] 02 Database, schema and seed data
-- [x] 03 Design tokens and the app shell
-- [x] 04 Move Quick Send in
-- [x] 05 Automatic deploys to staging and production
+`/next` picks the first step below that is not `[x]` or `[-]`. Phase 7 is a parallel track: start it any time after 1.04 by naming a 7.xx step.
 
-## Week 2 — Sign-in and team
-- [x] 06 Members and member codes
-- [x] 07 Join, sessions and the first admin
-- [x] 08 Devices, revoke, roles and project access
-- [x] 09 The project tree
-- [~] A  Gate A · Before interns get codes
 
-## Week 3 — Tasks and prompts
-- [x] 10 Tasks API
-- [x] 11 Task screens
-- [x] 12 Prompts
-- [x] 13 Cheap live updates
-- [ ] B  Gate B · The team uses it every day
+## Phase 1 — Core workspace
+File: `docs/phases/phase-1-core.md`
 
-## Week 4 — Notifications
-- [x] 14 Inbox
-- [x] 15 Make it installable
-- [x] 16 Web push
-- [x] 17 Scheduled reminders
+- [x] 1.01 · Scaffold the monorepo
+- [ ] 1.02 · Database, schema and seed data
+- [ ] 1.03 · Design tokens and the app shell
+- [ ] 1.04 · Deploys, domain and logs
+- [ ] 1.05 · Members, roles and invites
+- [ ] 1.06 · Google sign-in, sessions and the first owner
+- [ ] 1.07 · Devices, revoke and the permission table
+- [ ] 1.08 · Rate limits and request guards
+- [ ] 1.09 · The project tree
+- [ ] Gate A · Before anyone is invited
+- [ ] 1.10 · Tasks API
+- [ ] 1.11 · Task screens
+- [ ] 1.12 · Guides
+- [ ] 1.13 · Submit and review
+- [ ] 1.14 · Daily check-ins
+- [ ] 1.15 · The map as the home screen
+- [ ] 1.16 · Cheap live updates
+- [ ] 1.17 · Notification inbox
+- [ ] 1.18 · Landing page and waitlist
+- [ ] Gate B · The team uses it every day
 
-## Week 5 — Map and team rhythm
-- [x] 18 Project map
-- [x] 19 Daily check-ins
-- [x] 20 Calendar
-- [x] 21 Templates
+## Phase 2 — Stickiness
+File: `docs/phases/phase-2-stickiness.md`
 
-## Week 6 — Files, search, polish and launch
-- [x] 22 Attachments
-- [x] 23 Search
-- [x] 24 Polish and accessibility
-- [x] 25 Load test, backups and runbook
-- [ ] C  Gate C · Launch
+- [ ] 2.01 · Make it installable
+- [ ] 2.02 · Web push
+- [ ] 2.03 · Reminders, daily summary and nudges
+- [ ] 2.04 · Prompts
+- [ ] 2.05 · Prompt results
+- [ ] 2.06 · Attachments
+- [ ] 2.07 · Search
+- [ ] 2.08 · Calendar and availability
+- [ ] 2.09 · Templates and playbooks
+- [ ] 2.10 · Skill map and assignee suggestions
+- [ ] 2.11 · Certificates, letters and portfolios
+- [ ] 2.12 · Handover on exit
+- [ ] 2.13 · Polish and accessibility
+- [ ] 2.14 · Load test, backups and runbook
+- [ ] Gate C · Ready for outside teams
+
+## Phase 3 — Connector, rhythm and the deep map
+File: `docs/phases/phase-3-connector-rhythm-map.md`
+
+- [ ] 3.01 · The Claude connector for owners and admins
+- [ ] 3.02 · Weekly review
+- [ ] 3.03 · Goals
+- [ ] 3.04 · Decision log
+- [ ] 3.05 · Shipped wall and streaks
+- [ ] 3.06 · Map overlays
+- [ ] 3.07 · Map time travel
+- [ ] 3.08 · Real-time updates
+- [ ] 3.09 · Quick capture and share-to-TishU
+- [ ] 3.10 · Shortcuts, command palette and saved views
+- [ ] Gate D · Outside teams, onboarded by hand
+
+## Phase 4 — AI layer
+File: `docs/phases/phase-4-ai.md`
+
+- [ ] 4.01 · AI foundation: client, budgets and kill switch
+- [ ] 4.02 · Tasks from a sentence
+- [ ] 4.03 · Explain simply, and translate
+- [ ] 4.04 · Notes to tasks
+- [ ] 4.05 · Pre-review of submitted work
+- [ ] 4.06 · Ask on a task
+- [ ] 4.07 · Risk radar
+- [ ] 4.08 · Drafted weekly and investor updates
+
+## Phase 5 — Open to every team
+File: `docs/phases/phase-5-product.md`
+
+- [ ] 5.01 · Self-serve teams and the team switcher
+- [ ] 5.02 · Email: invites and digests
+- [ ] 5.03 · More ways to sign in
+- [ ] 5.04 · Plans, limits and usage
+- [ ] 5.05 · Billing
+- [ ] 5.06 · Data controls and legal pages
+- [ ] 5.07 · Operator console
+- [ ] 5.08 · Monitoring and alerts
+- [ ] 5.09 · Scale check
+- [ ] 5.10 · Share links and guests
+- [ ] 5.11 · Public template gallery
+- [ ] 5.12 · Hiring pipeline with trial tasks
+- [ ] Gate E · Ready for strangers and payments
+
+## Phase 6 — Integrations
+File: `docs/phases/phase-6-integrations.md`
+
+- [ ] 6.01 · Public API, access tokens and webhooks
+- [ ] 6.02 · GitHub
+- [ ] 6.03 · Calendar feed
+- [ ] 6.04 · Email in
+- [ ] 6.05 · Chat notifications
+- [ ] 6.06 · The connector for every member
+- [ ] 6.07 · The phone app guide
+
+## Phase 7 — Quick Send rebuilt
+File: `docs/phases/phase-7-quick-send.md`
+
+- [ ] 7.01 · Quick Send as its own Worker
+- [ ] 7.02 · Limits and guards
+- [ ] 7.03 · Read once, for real
+- [ ] 7.04 · Receive-first with a QR code
+- [ ] 7.05 · Public-computer hygiene
+- [ ] 7.06 · Files and images
+- [ ] 7.07 · One-time secrets for teams
+- [ ] 7.08 · The front door
 
 ## Notes
-<!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. -->
-- 01: AFK run on native Windows with portable Node 22 in `.tools/`; TypeScript pinned to 6.0.x for typescript-eslint; @cloudflare/vitest-plugin replaces the renamed pool-workers package.
-- 02: local only with placeholder staging IDs; `team_id` added to every team-owned table (see docs/afk-report.md for all §5 departures).
-- 03: fonts self-hosted for the CSP; 44px targets override the designs' 42px and 40px controls; two dark colours derived.
-- 04: CSP via `_headers`, assets never inlined as data: URLs; received-text view taken from the live page, as the design has none.
-- 05: workflow written, not pushed; smoke test added from tech-plan §13; owner steps in docs/deploy-setup.md.
-- 06: last admin cannot be revoked; project chips offer leaf projects only; `pnpm e2e` re-seeds local data.
-- 07: no live team-code check on /join (it would be an unthrottled oracle); minimal task and project reads added early for the cross-team test; `pnpm db:seed` prints a local admin code.
-- 08: thin task, prompt and check-in routes added early for the Who-can tests; "Mark their tasks done" shown disabled, as the plan always allows it; "Sign out all my devices" replaces revoking yourself.
-- 09: a member's tree hides branches above what they may see; archiving cascades down the tree.
-- A: security review done (docs/security-gate-a.md); 7 kinds of gap fixed. Domain, production bootstrap and inviting interns are waiting on the owner.
-- 05: real resources use the owner's names (`tishu-db-*`, `tishu-files-*`, `tishu-clips-*`), not those in docs/deploy-setup.md; PR checks added in `checks.yml`, separate from deploys.
-- 10: "this week" is the next 7 IST days; Home holds your own tasks; status and checklist for assignee, creator or admin, everything else for creator or admin.
-- 11: New task gains a Project field the design lacks; 44px controls override the designs' 34–40px; Edit task added under More options.
-- 12: restore copies old text into a new version; the innermost braces win and JSON isn't a variable; field labels are the variable's name.
-- 13: a poll reads 3 rows (session, member, team in one statement), and the session check can't be skipped; Home reads 56-73 rows; recursive queries force join order with CROSS JOIN.
-- B: skipped on the AFK run, left `[ ]`: it needs 2–3 days of real use and the owner's feedback list.
-- 14: notify() runs after the save and a failure there is only logged; a mentioned person gets one notification; everyone notified must still be able to see the task.
-- 15: Lighthouse has no PWA check since v12, so Chrome's Page.getInstallabilityErrors stands in; the service worker never touches /api; icons upscaled from the 256px logo.
-- 16: built and tested without a real phone; one VAPID pair for all environments; endpoints limited to real push services; the owner must add the secret for staging and production.
-- 17: unused-code warning checks every run, not daily, to honour 6 hours; the deadline toggle defaults on though the design shows off; nobody gets a summary of nothing; 15 people per run.
-- 18: no new API, built from the tree and the tasks list; people on a project are those with tasks in it; Move up and down alongside dragging; React Flow's attribution stays.
-- 19: the count leaves out admins, as the design does; the feed shows only projects you can see; the design's Reply button isn't built.
-- 20: a month has as many weeks as it needs; done tasks stay on the day they were due; a device in another zone still sees IST days.
-- 21: a repeat's time is when its tasks are due, and they appear a day before; a repeat needs a project; using a template follows Create tasks for others; no backlog after an outage.
-- 22: an allowlist with nothing that can run in a page; everything but raster images downloads; 30 uploads per person per hour; the paperclip attaches to the task, as attachments has no comment.
-- 23: FTS5 as the guide says, which conflicts with Step 25's d1 export: the index can be rebuilt, so Step 25 must export around it; every result reloads from its real table with the access rules.
-- 24: axe finds no serious issues on any screen, at both sizes and in both themes; dark primary darkened slightly to pass 4.5:1; whole cards are tap targets.
-- 16: owner confirmed the real push on a second device, so this is ticked; Allow now clears an old subscription first, so VAPID rotation works.
-- 25: `d1 export` can't do FTS5, and a plain `--table` export can't be restored (rows before their foreign key's table) and drops indexes, so backups write schema, indexes, then data, and a restore rebuilds search; attachments aren't backed up; Worker test timeout raised to 30 s, as busy-team tests passed 5 s under `pnpm test`.
-- A: first production deploy is `v0.1.1`: `v0.1.0` was tagged on a stale local `main` and failed before touching anything. The production `CODE_PEPPER` was replaced before anyone joined.
-- B: first feedback, ahead of the real-use list: Team was stuck left on a PC, so it now has two columns from 1024px; Team.dc.html is phone only, so that layout is ours. Still open: the owner's name is "Owner", with no way to change a name in the app.
-- B: the admin area was hard to find, so admins get an Admin group in the sidebar, an Admin section on Team, and "create a project" buttons when there are none. None of these are in the designs.
-- B: the owner asked for everyone to see the whole project tree (names, status, counts, people), working only where they're assigned: the one exception to the allowed-projects rule. Fixed too: non-admins couldn't click map boxes on a laptop. Still open: an admin can't change someone's projects after adding them.
+<!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. Notes from the older guide are in git history. -->
+- 1.01: brought up to date: 57 version ranges pinned to the lockfile's versions (nothing installed changed) and `saveExact` set; the extra root scripts stay and are listed in CLAUDE.md; no health page, as the real app replaced it.
