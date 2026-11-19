@@ -45,6 +45,13 @@ A phone app (Expo) comes after the web.
 - `pnpm db:migrate`     apply migrations to the LOCAL D1
 - `pnpm db:seed`        local sample data
 - `pnpm e2e`            Playwright
+- `pnpm build`          build every app (the deploy runs it)
+- `pnpm format`         Prettier, writing the fixes
+- `pnpm cron`           run the cron once against `pnpm dev`
+- `pnpm admin:bootstrap --env <staging|production>`  first admin from a code; only the owner runs it; step 1.06 replaces it
+- `pnpm backup --env <staging|production|local> --output <file>`  export the database; see docs/runbook.md
+- `pnpm restore-backup --database <name> --remote|--local --file <file>`  load an export into an empty database
+- `pnpm load-test --url <staging or localhost>`  refuses anything else
 
 ## Rules
 - TypeScript strict. No `any`.

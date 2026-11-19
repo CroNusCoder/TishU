@@ -8,7 +8,7 @@
 ## Phase 1 — Core workspace
 File: `docs/phases/phase-1-core.md`
 
-- [ ] 1.01 · Scaffold the monorepo
+- [x] 1.01 · Scaffold the monorepo
 - [ ] 1.02 · Database, schema and seed data
 - [ ] 1.03 · Design tokens and the app shell
 - [ ] 1.04 · Deploys, domain and logs
@@ -114,3 +114,7 @@ File: `docs/phases/phase-7-quick-send.md`
 - [ ] 7.06 · Files and images
 - [ ] 7.07 · One-time secrets for teams
 - [ ] 7.08 · The front door
+
+## Notes
+<!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. Notes from the older guide are in git history. -->
+- 1.01: brought up to date: 57 version ranges pinned to the lockfile's versions (nothing installed changed) and `saveExact` set; the extra root scripts stay and are listed in CLAUDE.md; no health page, as the real app replaced it.
