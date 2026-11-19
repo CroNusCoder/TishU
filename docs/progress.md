@@ -9,7 +9,7 @@
 File: `docs/phases/phase-1-core.md`
 
 - [x] 1.01 · Scaffold the monorepo
-- [ ] 1.02 · Database, schema and seed data
+- [x] 1.02 · Database, schema and seed data
 - [ ] 1.03 · Design tokens and the app shell
 - [ ] 1.04 · Deploys, domain and logs
 - [ ] 1.05 · Members, roles and invites
@@ -118,3 +118,4 @@ File: `docs/phases/phase-7-quick-send.md`
 ## Notes
 <!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. Notes from the older guide are in git history. -->
 - 1.01: brought up to date: 57 version ranges pinned to the lockfile's versions (nothing installed changed) and `saveExact` set; the extra root scripts stay and are listed in CLAUDE.md; no health page, as the real app replaced it.
+- 1.02: migration 0005 only adds (users, team slug/prefix/timezone/settings/task_seq, members.user_id, projects.owner_member_id, task number/done example/reviewer, audit source and targets); roles, statuses, sessions, renames and dropping codes wait for the steps that rewrite that code (1.05–1.13). Added columns stay nullable in the database, since rebuilding `teams` on D1 would cascade-delete everything. Unique (team, email) waits for 1.05. Weeks start on Monday. `CACHE` KV exists locally and on staging; production's comes in 1.04.

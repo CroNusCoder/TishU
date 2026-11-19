@@ -1,18 +1,20 @@
 import { joinResponseSchema, normalizeMemberCode } from "@tishu/shared";
 import { env } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { hashMemberCode } from "../src/auth/member-codes";
 import { adminCodeStatements, buildBootstrap, parseBootstrapArgs } from "../src/db/bootstrap";
-import { members } from "../src/db/schema";
+import { members, teams } from "../src/db/schema";
 import { call, db } from "./helpers";
 
 const run = (statements: string[]) =>
   env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 
 describe("buildBootstrap", () => {
-  const build = () =>
+  // Storage is shared within this file, and team slugs are unique, so each team that is saved needs its own name.
+  const build = (teamName = "Kovaan") =>
     buildBootstrap({
-      teamName: "Kovaan",
+      teamName,
       adminName: "Owner",
       pepper: env.CODE_PEPPER,
       now: Date.now(),
@@ -51,11 +53,21 @@ describe("buildBootstrap", () => {
     expect(again.status).toBe(401);
   });
 
-  it("the --reissue statements stop older codes and make a working new one", async () => {
-    const { statements, teamCode, memberCode } = await build();
+  it("gives the team a slug and task prefix from its name", async () => {
+    const { statements } = await build("Acme Robotics");
     await run(statements);
+    const team = await env.DB.prepare(
+      "SELECT slug, task_prefix, timezone FROM teams WHERE name = 'Acme Robotics'",
+    ).first();
+    expect(team).toEqual({ slug: "acme-robotics", task_prefix: "ACM", timezone: "Asia/Kolkata" });
+  });
+
+  it("the --reissue statements stop older codes and make a working new one", async () => {
+    const { statements, teamCode, memberCode } = await build("Reissue Labs");
+    await run(statements);
+    const [team] = await db().select().from(teams).where(eq(teams.teamCode, teamCode));
     const admins = await db().select().from(members);
-    const admin = admins.find((m) => m.status === "invited" && m.role === "admin");
+    const admin = admins.find((m) => m.teamId === team?.id && m.role === "admin");
     if (!admin) throw new Error("No admin");
 
     const fresh = await adminCodeStatements(

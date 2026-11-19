@@ -1,6 +1,6 @@
-import { nextWeeklyAt } from "@tishu/shared";
+import { DEFAULT_TIME_ZONE, nextWeeklyAt, slugFromName, taskPrefixFromSlug } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
-import { adminCodeStatements, insert } from "./bootstrap";
+import { adminCodeStatements, insert, literal } from "./bootstrap";
 import { SEARCH_BACKFILL } from "./search-backfill";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
@@ -22,10 +22,14 @@ export async function buildSeed(now: number, pepper: string) {
   ];
 
   const teamId = ulid(now);
+  const slug = slugFromName("Kovaan");
   statements.push(
     insert("teams", {
       id: teamId,
       name: "Kovaan",
+      slug,
+      task_prefix: taskPrefixFromSlug(slug),
+      timezone: DEFAULT_TIME_ZONE,
       team_code: SEED_TEAM_CODE,
       changed_at: now,
       interns_can_edit_prompts: 1,
@@ -36,7 +40,8 @@ export async function buildSeed(now: number, pepper: string) {
 
   const addMember = (
     name: string,
-    role: "admin" | "intern",
+    email: string,
+    role: "admin" | "member" | "intern",
     status: "invited" | "active",
     endsOn: number | null,
   ) => {
@@ -46,7 +51,7 @@ export async function buildSeed(now: number, pepper: string) {
         id,
         team_id: teamId,
         name,
-        email: null,
+        email,
         role,
         ends_on: endsOn,
         status,
@@ -56,11 +61,19 @@ export async function buildSeed(now: number, pepper: string) {
     return id;
   };
 
-  const owner = addMember("Owner", "admin", "invited", null);
+  const owner = addMember("Owner", "owner@example.com", "admin", "invited", null);
+  // The lead. Roles arrive in step 1.05; until then a lead is a member.
+  const lead = addMember("Dev Patel", "dev.patel@example.com", "member", "active", null);
   const interns = {
-    asha: addMember("Asha Rao", "intern", "active", now + 90 * DAY),
-    bilal: addMember("Bilal Khan", "intern", "active", now + 90 * DAY),
-    chitra: addMember("Chitra Menon", "intern", "active", now + 60 * DAY),
+    asha: addMember("Asha Rao", "asha.rao@example.com", "intern", "active", now + 90 * DAY),
+    bilal: addMember("Bilal Khan", "bilal.khan@example.com", "intern", "active", now + 90 * DAY),
+    chitra: addMember(
+      "Chitra Menon",
+      "chitra.menon@example.com",
+      "intern",
+      "active",
+      now + 60 * DAY,
+    ),
   };
 
   // Join locally as the owner with this code. Step 07 removed the dev sign-in.
@@ -72,6 +85,7 @@ export async function buildSeed(now: number, pepper: string) {
     name: string,
     status: "live" | "building" | "planned",
     parentId: string | null,
+    ownerMemberId: string | null = null,
   ) => {
     const id = ulid(now);
     statements.push(
@@ -81,6 +95,7 @@ export async function buildSeed(now: number, pepper: string) {
         parent_id: parentId,
         name,
         status,
+        owner_member_id: ownerMemberId,
         sort: sort++,
         created_at: now,
       }),
@@ -89,7 +104,7 @@ export async function buildSeed(now: number, pepper: string) {
   };
 
   const kovaanOs = addProject("KovaanOS", "live", null);
-  const labs = addProject("Labs", "building", kovaanOs);
+  const labs = addProject("Labs", "building", kovaanOs, lead);
   const codingLab = addProject("Coding Lab", "live", labs);
   const electronicsLab = addProject("Electronics Lab", "building", labs);
   const languageLab = addProject("Language Lab", "building", labs);
@@ -102,12 +117,16 @@ export async function buildSeed(now: number, pepper: string) {
     statements.push(
       insert("project_access", { team_id: teamId, member_id: memberId, project_id: projectId }),
     );
+  grantAccess(lead, codingLab);
+  grantAccess(lead, electronicsLab);
+  grantAccess(lead, languageLab);
   grantAccess(interns.asha, codingLab);
   grantAccess(interns.bilal, electronicsLab);
   grantAccess(interns.bilal, contestPortal);
   grantAccess(interns.chitra, languageLab);
   grantAccess(interns.chitra, website);
 
+  let taskNumber = 0;
   const addTask = (
     title: string,
     projectId: string,
@@ -119,6 +138,7 @@ export async function buildSeed(now: number, pepper: string) {
       insert("tasks", {
         id: ulid(now),
         team_id: teamId,
+        number: ++taskNumber,
         project_id: projectId,
         title,
         assignee_id: assigneeId,
@@ -136,6 +156,7 @@ export async function buildSeed(now: number, pepper: string) {
   addTask("Record the Tamil lesson audio", languageLab, interns.chitra, now + 3 * DAY);
   addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing");
   addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done");
+  statements.push(`UPDATE teams SET task_seq = ${taskNumber} WHERE id = ${literal(teamId)};`);
 
   const addPrompt = (title: string, tag: string, body: string) => {
     const id = ulid(now);

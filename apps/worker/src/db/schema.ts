@@ -8,7 +8,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-// IDs are ULIDs. Times are UTC epoch milliseconds, shown in IST by the clients.
+// IDs are ULIDs. Times are UTC epoch milliseconds, shown in the team's timezone.
+// Columns added to an existing table stay nullable here even where the app always fills them: making them
+// NOT NULL means SQLite rebuilding the table, and rebuilding `teams` on D1 would cascade-delete every team's data.
 
 const id = () => text("id").primaryKey();
 const createdAt = () => integer("created_at").notNull();
@@ -17,23 +19,55 @@ const teamId = () =>
     .notNull()
     .references(() => teams.id, { onDelete: "cascade" });
 
-export const teams = sqliteTable("teams", {
-  id: id(),
-  name: text("name").notNull(),
-  teamCode: text("team_code").notNull().unique(),
-  changedAt: integer("changed_at").notNull(),
-  internsCanEditPrompts: integer("interns_can_edit_prompts", { mode: "boolean" })
-    .notNull()
-    .default(true),
-  internsCanAssign: integer("interns_can_assign", { mode: "boolean" }).notNull().default(false),
-  createdAt: createdAt(),
-});
+export const teams = sqliteTable(
+  "teams",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    slug: text("slug"),
+    /** 2–4 capitals shown before a task's number, as in KOV-42. */
+    taskPrefix: text("task_prefix"),
+    /** An IANA name. "Today", "this week" and schedules use it. */
+    timezone: text("timezone").notNull().default("Asia/Kolkata"),
+    settings: text("settings", { mode: "json" })
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    /** The last task number handed out. */
+    taskSeq: integer("task_seq").notNull().default(0),
+    teamCode: text("team_code").notNull().unique(),
+    changedAt: integer("changed_at").notNull(),
+    internsCanEditPrompts: integer("interns_can_edit_prompts", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    internsCanAssign: integer("interns_can_assign", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
+);
+
+/** A person. Their place in each team is a `members` row. */
+export const users = sqliteTable(
+  "users",
+  {
+    id: id(),
+    /** Google's id for the account. Null until their first Google sign-in. */
+    googleSub: text("google_sub"),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    avatarUrl: text("avatar_url"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_google_sub_idx").on(t.googleSub)],
+);
 
 export const members = sqliteTable(
   "members",
   {
     id: id(),
     teamId: teamId(),
+    /** Null until they first sign in. */
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     email: text("email"),
     role: text("role", { enum: ["admin", "member", "intern"] }).notNull(),
@@ -47,7 +81,7 @@ export const members = sqliteTable(
     notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [index("members_team_idx").on(t.teamId)],
+  (t) => [index("members_team_idx").on(t.teamId), index("members_user_idx").on(t.userId)],
 );
 
 export const memberCodes = sqliteTable(
@@ -126,6 +160,10 @@ export const projects = sqliteTable(
     status: text("status", { enum: ["live", "building", "planned"] })
       .notNull()
       .default("planned"),
+    /** The member in charge. A lead can edit this project and everything under it. */
+    ownerMemberId: text("owner_member_id").references((): AnySQLiteColumn => members.id, {
+      onDelete: "set null",
+    }),
     sort: integer("sort").notNull().default(0),
     archivedAt: integer("archived_at"),
     createdAt: createdAt(),
@@ -204,12 +242,17 @@ export const tasks = sqliteTable(
   {
     id: id(),
     teamId: teamId(),
+    /** Per team, from `teams.task_seq`. Shown as `<task_prefix>-<number>`. */
+    number: integer("number"),
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id),
     title: text("title").notNull(),
     details: text("details"),
+    /** Markdown: what the finished work looks like. */
+    doneExampleMd: text("done_example_md"),
     assigneeId: text("assignee_id").references(() => members.id),
+    reviewerId: text("reviewer_id").references(() => members.id),
     createdBy: text("created_by")
       .notNull()
       .references(() => members.id),
@@ -229,6 +272,7 @@ export const tasks = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [
+    uniqueIndex("tasks_team_number_idx").on(t.teamId, t.number),
     index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
     index("tasks_project_status_idx").on(t.projectId, t.status),
     index("tasks_team_project_idx").on(t.teamId, t.projectId),
@@ -423,8 +467,14 @@ export const auditLog = sqliteTable(
     id: id(),
     teamId: teamId(),
     actorId: text("actor_id"),
+    source: text("source", { enum: ["web", "connector", "api", "cron"] })
+      .notNull()
+      .default("web"),
     action: text("action").notNull(),
     target: text("target"),
+    targetKind: text("target_kind"),
+    targetId: text("target_id"),
+    detail: text("detail", { mode: "json" }).$type<Record<string, unknown>>(),
     at: integer("at").notNull(),
   },
   (t) => [index("audit_log_team_at_idx").on(t.teamId, t.at)],
