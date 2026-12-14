@@ -94,9 +94,16 @@ export const members = sqliteTable(
      * statement that claims it, so it fires once.
      */
     playbookId: text("playbook_id"),
+    /** Step 2.11: their public portfolio at /p/<handle>. Off unless they turn it on; never indexed unless they allow it. */
+    portfolioHandle: text("portfolio_handle"),
+    portfolioOn: integer("portfolio_on", { mode: "boolean" }),
+    portfolioIndexable: integer("portfolio_indexable", { mode: "boolean" }),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex("members_portfolio_handle_idx")
+      .on(t.portfolioHandle)
+      .where(sql`${t.portfolioHandle} IS NOT NULL`),
     index("members_team_idx").on(t.teamId),
     index("members_user_idx").on(t.userId),
     uniqueIndex("members_team_email_idx")
@@ -613,6 +620,44 @@ export const taskSkills = sqliteTable(
     primaryKey({ columns: [t.taskId, t.skillId] }),
     index("task_skills_skill_idx").on(t.skillId),
     index("task_skills_team_idx").on(t.teamId),
+  ],
+);
+
+/**
+ * Certificates and experience letters (step 2.11). A row exists only once it is issued, so nothing about it can be
+ * reached before then. `public_id` is 128 random bits for the verify link; `id` is never shown publicly.
+ */
+export const certificates = sqliteTable(
+  "certificates",
+  {
+    id: id(),
+    publicId: text("public_id").notNull(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    kind: text("kind", { enum: ["certificate", "letter"] }).notNull(),
+    roleTitle: text("role_title").notNull(),
+    fromDay: text("from_day").notNull(),
+    toDay: text("to_day").notNull(),
+    summaryMd: text("summary_md").notNull(),
+    facts: text("facts", { mode: "json" }).notNull().$type<{
+      tasksApproved: number;
+      firstTime: number;
+      topSkills: string[];
+      taskTitles: string[];
+    }>(),
+    issuedBy: text("issued_by")
+      .notNull()
+      .references(() => members.id),
+    issuedAt: integer("issued_at").notNull(),
+    revokedAt: integer("revoked_at"),
+    /** Hidden from the portfolio by an owner or admin. The verify page still answers. */
+    hiddenAt: integer("hidden_at"),
+  },
+  (t) => [
+    uniqueIndex("certificates_public_idx").on(t.publicId),
+    index("certificates_team_member_idx").on(t.teamId, t.memberId),
   ],
 );
 

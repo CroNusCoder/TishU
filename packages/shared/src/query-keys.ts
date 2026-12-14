@@ -31,4 +31,10 @@ export const queryKeys = {
   skillRecord: (memberId: string) => ["skills", "record", memberId] as const,
   skillSuggestions: (projectId: string, skillIds: string, dueAt: number | null) =>
     ["skills", "suggest", projectId, skillIds, dueAt] as const,
+  certificates: ["certificates"] as const,
+  certificate: (id: string) => ["certificates", id] as const,
+  certificateFacts: (memberId: string, fromDay: string, toDay: string) =>
+    ["certificates", "facts", memberId, fromDay, toDay] as const,
+  certificateSettings: ["certificates", "settings"] as const,
+  portfolio: ["portfolio"] as const,
 } as const;

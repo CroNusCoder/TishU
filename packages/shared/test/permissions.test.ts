@@ -417,6 +417,27 @@ const CASES: Case[] = [
     { memberId: OTHER },
   ),
   ...all("see_skill_grid", { owner: T, admin: T, lead: T, member: F, guest: F }, "the team"),
+
+  // Certificates and portfolios (step 2.11).
+  ...all("issue_certificates", { owner: T, admin: T, lead: F, member: F, guest: F }, "the team"),
+  ...all("see_certificates", { owner: T, admin: T, lead: T, member: T, guest: T }, "their own", {
+    memberId: ME,
+  }),
+  ...all(
+    "see_certificates",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "someone else's",
+    { memberId: OTHER },
+  ),
+  ...all("manage_portfolio", { owner: T, admin: T, lead: T, member: T, guest: T }, "their own", {
+    memberId: ME,
+  }),
+  ...all(
+    "manage_portfolio",
+    { owner: F, admin: F, lead: F, member: F, guest: F },
+    "someone else's",
+    { memberId: OTHER },
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

@@ -26,6 +26,12 @@ export const light = {
   "warn-soft": "#FBF0E4",
   ok: "#1F7A45",
   "ok-soft": "#EDF3EC",
+  // Step 2.11: certificates and letters are sheets of paper, the same in both themes, so they print as they look.
+  paper: "#FFFFFF",
+  "paper-ink": "#1A1A1A",
+  "paper-muted": "#5C5C5C",
+  "paper-rule": "#D8D8D8",
+  "paper-alert": "#B42318",
 } as const;
 
 export type ColorName = keyof typeof light;
@@ -57,6 +63,12 @@ export const dark: Record<ColorName, string> = {
   "warn-soft": "#3B2A18",
   ok: "#72C793",
   "ok-soft": "#1D3325",
+  // Step 2.11: certificates and letters are sheets of paper, the same in both themes, so they print as they look.
+  paper: "#FFFFFF",
+  "paper-ink": "#1A1A1A",
+  "paper-muted": "#5C5C5C",
+  "paper-rule": "#D8D8D8",
+  "paper-alert": "#B42318",
 };
 
 export const radius = { xs: 4, sm: 6, md: 8, lg: 10 } as const;

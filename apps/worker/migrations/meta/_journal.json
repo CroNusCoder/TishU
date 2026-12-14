@@ -141,6 +141,13 @@
       "when": 1797273226838,
       "tag": "0019_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797274651499,
+      "tag": "0020_certificates",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,11 @@
   --warn-soft: #fbf0e4;
   --ok: #1f7a45;
   --ok-soft: #edf3ec;
+  --paper: #ffffff;
+  --paper-ink: #1a1a1a;
+  --paper-muted: #5c5c5c;
+  --paper-rule: #d8d8d8;
+  --paper-alert: #b42318;
 }
 
 [data-theme="dark"] {
@@ -55,6 +60,11 @@
   --warn-soft: #3b2a18;
   --ok: #72c793;
   --ok-soft: #1d3325;
+  --paper: #ffffff;
+  --paper-ink: #1a1a1a;
+  --paper-muted: #5c5c5c;
+  --paper-rule: #d8d8d8;
+  --paper-alert: #b42318;
 }
 
 /* The Tailwind preset: makes `bg-card`, `text-muted-foreground`, `rounded-lg` and so on use the tokens. */
@@ -83,6 +93,11 @@
   --color-warn-soft: var(--warn-soft);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-muted: var(--paper-muted);
+  --color-paper-rule: var(--paper-rule);
+  --color-paper-alert: var(--paper-alert);
 
   --radius-xs: 4px;
   --radius-sm: 6px;
