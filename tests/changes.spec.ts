@@ -65,3 +65,42 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
 
   await context.close();
 });
+
+test("coming back to the tab asks at once, and refetches only when something changed", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Due soon" }).waitFor();
+  // The first poll, which only sets the time to ask from.
+  await page.waitForResponse((r) => r.url().includes("/api/changes"));
+
+  let homeLoads = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/home")) homeLoads += 1;
+  });
+  const backToTab = async () => {
+    const poll = page.waitForResponse((r) => r.url().includes("/api/changes"), { timeout: 5_000 });
+    // What the browser sends when the tab is shown again; TanStack Query listens on window.
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    return (await (await poll).json()) as { changed: boolean };
+  };
+
+  // Nothing changed: one cheap poll, and the screen isn't loaded again.
+  expect((await backToTab()).changed).toBe(false);
+  expect(homeLoads).toBe(0);
+
+  // A change made elsewhere shows as soon as they come back, well before the next 30-second poll.
+  const options = await request.get("/api/members/options");
+  const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
+  const made = await request.post("/api/tasks", {
+    headers: ORIGIN,
+    data: {
+      projectId: projects.find((p) => p.name === "Coding Lab")?.id,
+      title: `Focus ${Date.now()}`,
+    },
+  });
+  expect(made.status()).toBe(201);
+  expect((await backToTab()).changed).toBe(true);
+  await expect.poll(() => homeLoads, { timeout: 5_000 }).toBeGreaterThan(0);
+});
