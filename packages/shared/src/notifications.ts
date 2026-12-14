@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const NOTIFICATION_KINDS = [
   "assigned",
+  "deadline",
   "mention",
   "comment",
   "started",
@@ -21,6 +22,7 @@ export type NotificationKind = z.infer<typeof notificationKindSchema>;
 
 /** Which kinds the Deadlines filter shows. Everything else is an Update. */
 export const DEADLINE_KINDS: readonly NotificationKind[] = [
+  "deadline",
   "due_soon",
   "missed",
   "nudge",

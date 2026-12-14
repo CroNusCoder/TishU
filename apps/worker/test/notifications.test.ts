@@ -2,7 +2,7 @@ import type { ListNotificationsResponse, NotificationItem } from "@tishu/shared"
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it, vi } from "vitest";
-import { notifications, teams } from "../src/db/schema";
+import { notifications, projectAccess, teams } from "../src/db/schema";
 import { notify, notifyAdmins, type Runtime, snippet } from "../src/notify";
 import { as, call, db, makeTeam } from "./helpers";
 import { googleSignIn } from "./google";
@@ -65,12 +65,77 @@ describe("task assigned: the assignee, right away", () => {
     expect(await kinds(team.internId)).toEqual(["assigned"]);
   });
 
+  it("tells the person it was taken from, once, and nobody else", async () => {
+    const team = await makeTeam();
+    await team.grant(team.memberId, team.projectA);
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    await patch(team.adminId, id, { assigneeId: team.memberId });
+    expect((await items(team.internId)).map((n) => [n.kind, n.body])).toEqual([
+      ["assigned", 'took you off "Draft MCQs"'],
+      ["assigned", 'assigned you "Draft MCQs"'],
+    ]);
+    expect(await kinds(team.memberId)).toEqual(["assigned"]);
+    // Unassigning tells them too.
+    await patch(team.adminId, id, { assigneeId: null });
+    expect((await items(team.memberId))[0]?.body).toBe('took you off "Draft MCQs"');
+    expect(await items(team.adminId)).toEqual([]);
+  });
+
   it("doesn't tell you about a task you gave yourself", async () => {
     const team = await makeTeam();
     await addTask(team, team.internId, {});
     await addTask(team, team.adminId, { assigneeId: team.adminId });
     expect(await items(team.internId)).toEqual([]);
     expect(await items(team.adminId)).toEqual([]);
+  });
+});
+
+describe("deadline changed: the assignee, right away", () => {
+  it("says the new deadline in the team's own time, or that it was removed", async () => {
+    const team = await makeTeam();
+    await db().update(teams).set({ timezone: "America/New_York" }).where(eq(teams.id, team.teamId));
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    // 17:00 in New York on 18 December.
+    await patch(team.adminId, id, { dueAt: Date.UTC(2026, 11, 18, 22, 0) });
+    const [moved] = await items(team.internId, "deadlines");
+    expect(moved).toMatchObject({
+      kind: "deadline",
+      title: "Admin",
+      body: 'moved the deadline of "Draft MCQs" to Fri 18 Dec, 5:00 PM',
+      link: `/tasks/${id}`,
+    });
+    await patch(team.adminId, id, { dueAt: null });
+    expect((await items(team.internId, "deadlines"))[0]?.body).toBe(
+      'removed the deadline of "Draft MCQs"',
+    );
+    // It's a deadline, not an update.
+    expect((await items(team.internId, "updates")).map((n) => n.kind)).toEqual(["assigned"]);
+    expect(await items(team.adminId)).toEqual([]);
+    expect(await items(team.memberId)).toEqual([]);
+  });
+
+  it("says nothing for the same deadline, your own change, a task with nobody on it, or a new assignee", async () => {
+    const team = await makeTeam();
+    await team.grant(team.memberId, team.projectA);
+    const due = Date.now() + 86_400_000;
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId, dueAt: due });
+    await patch(team.adminId, id, { dueAt: due, title: "Same deadline" });
+    // The intern moves their own deadline: nobody else is the assignee, so nobody hears.
+    await patch(team.internId, id, { dueAt: due + 1000 }).catch(() => undefined);
+    const nobody = await addTask(team, team.adminId, {});
+    await patch(team.adminId, nobody, { dueAt: due });
+    // Given to someone new with a new deadline: they hear "assigned you", not both.
+    await patch(team.adminId, id, { assigneeId: team.memberId, dueAt: due + 2000 });
+    expect(await kinds(team.memberId)).toEqual(["assigned"]);
+    expect((await items(team.internId)).filter((n) => n.kind === "deadline")).toEqual([]);
+  });
+
+  it("isn't sent to an assignee who can no longer see the task", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    await db().delete(projectAccess).where(eq(projectAccess.memberId, team.internId));
+    await patch(team.adminId, id, { dueAt: Date.now() + 86_400_000 });
+    expect((await items(team.internId)).filter((n) => n.kind === "deadline")).toEqual([]);
   });
 });
 
@@ -249,8 +314,9 @@ describe("the inbox", () => {
         createdAt,
       });
 
-  it("groups by IST day: 00:10 IST is today though it's still yesterday in UTC", async () => {
+  it("groups by the team's day: 00:10 in India is today though it's still yesterday in UTC", async () => {
     const team = await makeTeam();
+    await db().update(teams).set({ timezone: "Asia/Kolkata" }).where(eq(teams.id, team.teamId));
     // 09:00 IST on 11 June.
     const now = Date.UTC(2026, 5, 11, 3, 30);
     await add(team, team.adminId, "assigned", Date.UTC(2026, 5, 10, 18, 40));
@@ -264,6 +330,26 @@ describe("the inbox", () => {
         ["Today", ["assigned"]],
         ["Yesterday", ["comment"]],
         ["Earlier", ["done"]],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("groups by the team's day in another timezone too", async () => {
+    const team = await makeTeam();
+    await db().update(teams).set({ timezone: "America/New_York" }).where(eq(teams.id, team.teamId));
+    // 23:30 on 10 June in New York (09:00 on the 11th in India).
+    const now = Date.UTC(2026, 5, 11, 3, 30);
+    await add(team, team.adminId, "assigned", Date.UTC(2026, 5, 10, 5, 0)); // 01:00 on the 10th: today.
+    await add(team, team.adminId, "comment", Date.UTC(2026, 5, 10, 3, 0)); // 23:00 on the 9th: yesterday.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    try {
+      const { groups } = await inbox(team.adminId);
+      expect(groups.map((g) => [g.label, g.items.map((i) => i.kind)])).toEqual([
+        ["Today", ["assigned"]],
+        ["Yesterday", ["comment"]],
       ]);
     } finally {
       vi.useRealTimers();
@@ -417,5 +503,80 @@ describe("a notification failure", () => {
     ).resolves.toEqual([]);
     expect(errors).toHaveBeenCalled();
     errors.mockRestore();
+  });
+});
+
+describe("each event reaches the right people and nobody else (step 1.17)", () => {
+  /** Everyone's inbox kinds, so one assertion shows who heard and who didn't. */
+  const everyone = async (team: Team, extra: Record<string, string> = {}) => {
+    const who = { admin: team.adminId, lead: team.memberId, intern: team.internId, ...extra };
+    return Object.fromEntries(
+      await Promise.all(Object.entries(who).map(async ([name, id]) => [name, await kinds(id)])),
+    ) as Record<string, string[]>;
+  };
+
+  it("submitted: the reviewer only; changes requested and approved: the assignee only", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    expect((await patch(team.internId, id, { status: "doing" })).status).toBe(200);
+    expect(
+      (await as(team.internId, `/api/tasks/${id}/submit`, { body: { note: "Done" } })).status,
+    ).toBe(200);
+    expect(await everyone(team)).toEqual({
+      admin: ["submitted", "started"],
+      lead: [],
+      intern: ["assigned"],
+    });
+
+    const review = (body: unknown) => as(team.adminId, `/api/tasks/${id}/review`, { body });
+    expect((await review({ decision: "changes_requested", note: "Edge cases" })).status).toBe(200);
+    expect((await patch(team.internId, id, { status: "doing" })).status).toBe(200);
+    expect(
+      (await as(team.internId, `/api/tasks/${id}/submit`, { body: { note: "Again" } })).status,
+    ).toBe(200);
+    expect((await review({ decision: "approved" })).status).toBe(200);
+    const after = await everyone(team);
+    expect(after.intern).toEqual(["reviewed", "reviewed", "assigned"]);
+    expect(after.lead).toEqual([]);
+    expect((after.admin ?? []).filter((k) => k === "reviewed")).toEqual([]);
+  });
+
+  it("blocked check-in: owners, admins and the branch lead, not other leads or members", async () => {
+    const team = await makeTeam();
+    await team.grant(team.memberId, team.projectA);
+    await team.own(team.memberId, team.projectA);
+    const otherLead = await team.addMember("Other lead", "lead");
+    await team.grant(otherLead, team.projectB);
+    await team.own(otherLead, team.projectB);
+    const otherIntern = await team.addMember("Other intern", "member");
+    await team.grant(otherIntern, team.projectA);
+    const res = await as(team.internId, "/api/checkins", {
+      body: { projectId: team.projectA, blocked: "Waiting on the question bank" },
+    });
+    expect(res.status).toBe(201);
+    expect(await everyone(team, { otherLead, otherIntern })).toEqual({
+      admin: ["blocked"],
+      lead: ["blocked"],
+      intern: [],
+      otherLead: [],
+      otherIntern: [],
+    });
+  });
+
+  it("assigned, deadline, comment and mention: never someone who can't see the task", async () => {
+    const team = await makeTeam();
+    const outsider = await team.addMember("Outsider", "member");
+    await team.grant(outsider, team.projectB);
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    await patch(team.adminId, id, { dueAt: Date.now() + 86_400_000 });
+    await comment(team.adminId, id, "Over to you @Intern and @Outsider");
+    // The outsider can't be given a task they can't see.
+    expect((await patch(team.adminId, id, { assigneeId: outsider })).status).not.toBe(200);
+    expect(await everyone(team, { outsider })).toEqual({
+      admin: [],
+      lead: [],
+      intern: ["mention", "deadline", "assigned"],
+      outsider: [],
+    });
   });
 });

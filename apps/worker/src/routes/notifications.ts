@@ -1,12 +1,12 @@
 import {
-  addIstDays,
+  addDays,
   DEADLINE_KINDS,
   idSchema,
-  istDay,
   listNotificationsQuerySchema,
   type ListNotificationsResponse,
   type NotificationItem,
   type UnreadResponse,
+  zonedDay,
 } from "@tishu/shared";
 import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -30,12 +30,13 @@ function countUnread(db: Db, { member, team }: AuthContext) {
     );
 }
 
-function groupByDay(items: NotificationItem[], now: number) {
-  const today = istDay(now);
-  const yesterday = addIstDays(today, -1);
+/** Today, Yesterday and Earlier, by the team's own calendar (step 1.17: grouped by team day). */
+function groupByDay(items: NotificationItem[], now: number, timeZone: string) {
+  const today = zonedDay(now, timeZone);
+  const yesterday = addDays(today, -1);
   const groups: ListNotificationsResponse["groups"] = [];
   for (const item of items) {
-    const day = istDay(item.createdAt);
+    const day = zonedDay(item.createdAt, timeZone);
     const label = day === today ? "Today" : day === yesterday ? "Yesterday" : "Earlier";
     const group = groups.find((g) => g.label === label);
     if (group) group.items.push(item);
@@ -79,7 +80,7 @@ notifications.get("/", async (c) => {
 
   return c.json<ListNotificationsResponse>({
     unread: unread?.count ?? 0,
-    groups: groupByDay(rows as NotificationItem[], Date.now()),
+    groups: groupByDay(rows as NotificationItem[], Date.now(), auth.team.timezone),
   });
 });
 

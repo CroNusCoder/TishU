@@ -9,6 +9,7 @@ import {
   createCommentRequestSchema,
   createTaskRequestSchema,
   findMentionIds,
+  formatZonedDateTime,
   idSchema,
   type ListTasksResponse,
   listTasksQuerySchema,
@@ -533,6 +534,22 @@ tasks.patch("/:id", async (c) => {
       kind: "assigned",
       title: auth.member.name,
       body: `assigned you "${title}"`,
+    });
+    // The person it was taken from would otherwise find it gone from their list without a word.
+    await notifyAboutTask(runtimeFor(c), auth, saved, [task.assigneeId], {
+      kind: "assigned",
+      title: auth.member.name,
+      body: `took you off "${title}"`,
+    });
+  } else if (fields.dueAt !== undefined && fields.dueAt !== task.dueAt) {
+    // A new assignee already hears about the whole task, deadline included.
+    await notifyAboutTask(runtimeFor(c), auth, saved, [assigneeId], {
+      kind: "deadline",
+      title: auth.member.name,
+      body:
+        fields.dueAt === null
+          ? `removed the deadline of "${title}"`
+          : `moved the deadline of "${title}" to ${formatZonedDateTime(fields.dueAt, auth.team.timezone)}`,
     });
   }
   if (statusChange.status === "doing") {
