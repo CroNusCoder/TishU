@@ -92,7 +92,9 @@ test("the map, a task with its guide, and a review", async ({ browser, page, req
   expect(handedIn.status()).toBe(200);
   await context.close();
 
+  // The page is already on this task, so a hash change alone wouldn't load the handed-in state.
   await page.goto(`/tasks/${id}#review`);
+  await page.reload();
   await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
   await page.evaluate(() => document.getElementById("review")?.scrollIntoView({ block: "start" }));
   await shoot(page, "review");
