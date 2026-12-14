@@ -222,10 +222,15 @@ describe("limited to what the member may see", () => {
     await as(other.adminId, "/api/checkins", {
       body: { projectId: other.projectA, done: "heron" },
     });
+    await as(other.adminId, "/api/guides", {
+      body: { projectId: null, title: "heron", body: "heron" },
+    });
     expect(await search(team.adminId, "heron")).toEqual({
       tokens: ["heron"],
+      jump: null,
       tasks: [],
       prompts: [],
+      guides: [],
       checkins: [],
       comments: [],
       files: [],
@@ -394,5 +399,164 @@ describe("the backfill", () => {
       "SELECT COUNT(*) AS n FROM search_index WHERE search_index MATCH 'text : arrays'",
     ).first<{ n: number }>();
     expect(rows?.n).toBe(1);
+  });
+});
+
+async function addGuide(team: Team, title: string, body: string, projectId: string | null) {
+  const res = await as(team.adminId, "/api/guides", { body: { projectId, title, body } });
+  expect(res.status).toBe(201);
+  return ((await res.json()) as { id: string }).id;
+}
+
+const guideTitles = async (who: string, q: string) =>
+  (await search(who, q)).guides.map((guide) => guide.title);
+
+describe("guides (step 2.07)", () => {
+  it("finds a guide by its title or a word in its body, with its project", async () => {
+    const team = await makeTeam();
+    await addGuide(
+      team,
+      "How we write practice questions",
+      "Start with a worked example.",
+      team.projectA,
+    );
+    await addGuide(team, "Team style", "Plain words, short sentences.", null);
+    const found = await search(team.internId, "worked");
+    expect(found.guides).toEqual([
+      expect.objectContaining({
+        title: "How we write practice questions",
+        projectName: expect.any(String),
+      }),
+    ]);
+    expect((await search(team.internId, "plain")).guides).toEqual([
+      expect.objectContaining({ title: "Team style", projectName: null }),
+    ]);
+  });
+
+  it("a project's guide only for people on that project", async () => {
+    const team = await makeTeam();
+    await addGuide(team, "Lab safety", "goggles", team.projectB);
+    expect(await guideTitles(team.adminId, "goggles")).toEqual(["Lab safety"]);
+    expect(await guideTitles(team.internId, "goggles")).toEqual([]);
+    expect(await guideTitles(team.memberId, "goggles")).toEqual([]);
+  });
+
+  it("guests find no team guides or prompts, only what they're given", async () => {
+    const team = await makeTeam();
+    const guest = await team.addMember("Guest", "guest");
+    await team.grant(guest, team.projectA);
+    await addGuide(team, "Team ostrich", "ostrich", null);
+    await addGuide(team, "Project ostrich", "ostrich", team.projectA);
+    await as(team.adminId, "/api/prompts", { body: { title: "ostrich", body: "ostrich" } });
+    const found = await search(guest, "ostrich");
+    expect(found.guides.map((g) => g.title)).toEqual(["Project ostrich"]);
+    expect(found.prompts).toEqual([]);
+  });
+
+  it("follows edits, moves, restores and archiving, without duplicates", async () => {
+    const team = await makeTeam();
+    const id = await addGuide(team, "Old pelican", "first words", team.projectA);
+    const edit = (body: unknown) =>
+      as(team.adminId, `/api/guides/${id}`, { method: "PATCH", body });
+
+    expect((await edit({ title: "New pelican", body: "second words" })).status).toBe(200);
+    expect(await guideTitles(team.adminId, "old")).toEqual([]);
+    expect(await guideTitles(team.adminId, "first")).toEqual([]);
+    expect(await guideTitles(team.adminId, "pelican")).toEqual(["New pelican"]);
+
+    expect((await edit({ projectId: team.projectB })).status).toBe(200);
+    expect(await guideTitles(team.internId, "pelican")).toEqual([]);
+    expect((await edit({ projectId: team.projectA })).status).toBe(200);
+
+    const restored = await as(team.adminId, `/api/guides/${id}/restore`, { body: { version: 1 } });
+    expect(restored.status).toBe(200);
+    expect(await guideTitles(team.adminId, "first")).toEqual(["New pelican"]);
+    expect(await guideTitles(team.adminId, "second")).toEqual([]);
+
+    const rows = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM search_index WHERE search_index MATCH ?",
+    )
+      .bind(`ref_id : "${id}"`)
+      .first<{ n: number }>();
+    expect(rows?.n).toBe(1);
+
+    expect((await as(team.adminId, `/api/guides/${id}/archive`, { body: {} })).status).toBe(200);
+    expect(await guideTitles(team.adminId, "pelican")).toEqual([]);
+  });
+
+  it("an edit that loses a race changes nothing in search either", async () => {
+    const team = await makeTeam();
+    const id = await addGuide(team, "Racing heron", "base text", team.projectA);
+    // Someone else's save took version 2 first.
+    await db().run(
+      `INSERT INTO guide_versions (team_id, guide_id, version, body_md, updated_by, at) VALUES ('${team.teamId}', '${id}', 2, 'theirs', '${team.adminId}', 1)`,
+    );
+    const res = await as(team.adminId, `/api/guides/${id}`, {
+      method: "PATCH",
+      body: { body: "lost words" },
+    });
+    expect(res.status).toBe(409);
+    expect(await guideTitles(team.adminId, "lost")).toEqual([]);
+    expect(await guideTitles(team.adminId, "base")).toEqual(["Racing heron"]);
+  });
+});
+
+describe("a task key jumps to the task (step 2.07)", () => {
+  async function keyOf(team: Team, id: string) {
+    const res = await as(team.adminId, `/api/tasks/${id}`);
+    return ((await res.json()) as { key: string }).key;
+  }
+
+  it("KOV-42 typed alone, in any case, finds that task", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, "Arrays set");
+    const key = await keyOf(team, id);
+    for (const q of [key, key.toLowerCase(), `  ${key} `]) {
+      expect((await search(team.internId, q)).jump, q).toEqual({ id, key, title: "Arrays set" });
+    }
+  });
+
+  it("no jump for a task they can't open, another team's key, or a key in a sentence", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam();
+    const hidden = await as(team.adminId, "/api/tasks", {
+      body: { projectId: team.projectB, title: "Hidden" },
+    });
+    const hiddenId = ((await hidden.json()) as { id: string }).id;
+    const hiddenKey = await keyOf(team, hiddenId);
+    expect((await search(team.internId, hiddenKey)).jump).toBeNull();
+    expect((await search(other.adminId, hiddenKey)).jump).toBeNull();
+    expect((await search(team.adminId, `about ${hiddenKey}`)).jump).toBeNull();
+    expect((await search(team.adminId, "ZZZZ-1")).jump).toBeNull();
+  });
+
+  it("an archived task's key doesn't jump", async () => {
+    const team = await makeTeam();
+    const id = await addTask(team, "Gone");
+    const key = await keyOf(team, id);
+    await db().update(tasks).set({ archivedAt: 1 }).where(eq(tasks.id, id));
+    expect((await search(team.adminId, key)).jump).toBeNull();
+  });
+});
+
+describe("the guide backfill", () => {
+  it("indexes guides saved straight into the table, and skips archived ones", async () => {
+    const { SEARCH_BACKFILL } = await import("../src/db/search-backfill");
+    const team = await makeTeam();
+    const now = Date.now();
+    for (const [id, title, archived] of [
+      ["01GUIDEBACKFILL0000000001", "Kingfisher notes", null],
+      ["01GUIDEBACKFILL0000000002", "Kingfisher archive", now],
+    ] as const) {
+      await env.DB.prepare(
+        "INSERT INTO guides (id, team_id, project_id, title, body_md, version, updated_by, updated_at, archived_at, created_at) VALUES (?, ?, NULL, ?, 'body', 1, ?, ?, ?, ?)",
+      )
+        .bind(id, team.teamId, title, team.adminId, now, archived, now)
+        .run();
+    }
+    const guideBackfill = SEARCH_BACKFILL.find((statement) => statement.includes("'guide'"));
+    if (!guideBackfill) throw new Error("No guide backfill");
+    await env.DB.prepare(guideBackfill).run();
+    expect(await guideTitles(team.adminId, "kingfisher")).toEqual(["Kingfisher notes"]);
   });
 });

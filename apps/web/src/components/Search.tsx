@@ -12,13 +12,13 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
-import { PromptFileIcon, SearchIcon, TasksIcon } from "@/components/icons";
+import { GuideIcon, PromptFileIcon, SearchIcon, TasksIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
-type Filter = "all" | "tasks" | "prompts" | "checkins" | "files";
+type Filter = "all" | "tasks" | "guides" | "prompts" | "checkins" | "files";
 
 const WAIT_MS = 250;
 const rowClass =
@@ -99,18 +99,21 @@ export function Search() {
 
   const counts: Record<Filter, number> = {
     tasks: results?.tasks.length ?? 0,
+    guides: results?.guides.length ?? 0,
     prompts: results?.prompts.length ?? 0,
     checkins: (results?.checkins.length ?? 0) + (results?.comments.length ?? 0),
     files: results?.files.length ?? 0,
     all: 0,
   };
-  counts.all = counts.tasks + counts.prompts + counts.checkins + counts.files;
+  counts.all = counts.tasks + counts.guides + counts.prompts + counts.checkins + counts.files;
   const shows = (kind: Filter) => filter === "all" || filter === kind;
   const people = results ? topPeople(results) : [];
+  const jump = results?.jump ?? null;
 
   const chips: { value: Filter; label: string }[] = [
     { value: "all", label: results ? `All · ${counts.all}` : "All" },
     { value: "tasks", label: "Tasks" },
+    { value: "guides", label: "Guides" },
     { value: "prompts", label: "Prompts" },
     { value: "checkins", label: "Check-ins" },
     { value: "files", label: "Files" },
@@ -120,20 +123,32 @@ export function Search() {
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-card md:border-x md:border-border">
       <h1 className="sr-only">Search</h1>
       <header className="flex items-center gap-2 border-b border-border px-4 pt-4 pb-2.5">
-        <label className="focus-box flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-3 text-muted-foreground">
-          <SearchIcon size={18} />
-          <input
-            type="search"
-            aria-label="Search everything"
-            placeholder="Search everything"
-            maxLength={100}
-
-            autoFocus
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-[16px] text-foreground outline-none"
-          />
-        </label>
+        <form
+          role="search"
+          className="flex min-w-0 flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Enter on a task key goes straight to the task, once the server has found it.
+            if (jump && !search.isPlaceholderData && query === typed.trim()) {
+              void navigate({ to: "/tasks/$id", params: { id: jump.id } });
+            }
+          }}
+        >
+          <label className="focus-box flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-3 text-muted-foreground">
+            <SearchIcon size={18} />
+            <input
+              type="search"
+              aria-label="Search everything"
+              placeholder="Search everything"
+              maxLength={100}
+              enterKeyHint="go"
+              autoFocus
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-[16px] text-foreground outline-none"
+            />
+          </label>
+        </form>
         <button
           type="button"
           onClick={() => void navigate({ to: "/" })}
@@ -175,10 +190,24 @@ export function Search() {
         )}
         {query === "" && (
           <p className="text-base text-muted-foreground">
-            Search tasks, prompts, comments, check-ins and files.
+            Search tasks, guides, prompts, comments, check-ins and files. Type a task key such as
+            KOV-42 to go straight to it.
           </p>
         )}
-        {results && counts.all === 0 && (
+        {jump && (
+          <Link
+            to="/tasks/$id"
+            params={{ id: jump.id }}
+            data-testid="search-jump"
+            className={cn(rowClass, "border border-border")}
+          >
+            <span className={cn(iconBox, "bg-foreground text-background")}>
+              <TasksIcon size={16} />
+            </span>
+            <Lines top={`Go to ${jump.key}`} bottom={jump.title} />
+          </Link>
+        )}
+        {results && counts.all === 0 && !jump && (
           <p className="text-base text-muted-foreground">Nothing matches that.</p>
         )}
 
@@ -208,6 +237,28 @@ export function Search() {
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                />
+              </Link>
+            ))}
+          </Group>
+        )}
+
+        {results && shows("guides") && results.guides.length > 0 && (
+          <Group title="Guides">
+            {results.guides.map((guide) => (
+              <Link
+                key={guide.id}
+                to="/guides/$id"
+                params={{ id: guide.id }}
+                data-testid="search-guide"
+                className={rowClass}
+              >
+                <span className={cn(iconBox, "bg-ok-soft text-ok")}>
+                  <GuideIcon size={16} />
+                </span>
+                <Lines
+                  top={<Marked text={guide.title} tokens={tokens} />}
+                  bottom={guide.projectName ?? "For the whole team"}
                 />
               </Link>
             ))}

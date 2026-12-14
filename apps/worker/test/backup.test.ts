@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import migration from "../migrations/0004_search_index.sql?raw";
+import guideMigration from "../migrations/0016_search_guides.sql?raw";
 import {
   backupTarget,
   extrasToBackUp,
@@ -77,10 +78,11 @@ CREATE TABLE IF NOT EXISTS tasks_extra (id TEXT);`;
 describe("rebuilding search after a restore", () => {
   const collapse = (sql: string) => sql.replace(/\s+/g, " ").trim();
 
-  it("makes the same index as the migration", () => {
+  it("makes the same index as the migrations", () => {
     expect(migration).toContain(SEARCH_INDEX_TABLE);
+    const migrations = collapse(`${migration} ${guideMigration}`);
     for (const statement of SEARCH_BACKFILL) {
-      expect(collapse(migration)).toContain(collapse(statement));
+      expect(migrations).toContain(collapse(statement));
     }
   });
 

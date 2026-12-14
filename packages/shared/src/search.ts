@@ -31,6 +31,8 @@ export function highlightMatches(text: string, tokens: string[]): HighlightSegme
 
 export const searchResponseSchema = z.object({
   tokens: z.array(z.string()),
+  /** A task key such as KOV-42, typed on its own, for a task they can open: the screen goes straight there. */
+  jump: z.object({ id: z.string(), key: z.string(), title: z.string() }).nullable(),
   tasks: z.array(
     z.object({
       id: z.string(),
@@ -48,6 +50,14 @@ export const searchResponseSchema = z.object({
       title: z.string(),
       tag: z.string().nullable(),
       currentVersion: z.number(),
+    }),
+  ),
+  guides: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      /** Null for a team guide. */
+      projectName: z.string().nullable(),
     }),
   ),
   checkins: z.array(

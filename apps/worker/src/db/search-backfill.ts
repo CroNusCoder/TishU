@@ -21,4 +21,7 @@ export const SEARCH_BACKFILL = [
    SELECT 'prompt', p.id, p.team_id, NULL, p.title || ' ' || COALESCE(p.tag, '') || ' ' || v.body
    FROM prompts p JOIN prompt_versions v ON v.prompt_id = p.id AND v.version = p.current_version
    WHERE p.archived_at IS NULL;`,
+  `INSERT INTO search_index (kind, ref_id, team_id, project_id, text)
+   SELECT 'guide', id, team_id, project_id, title || ' ' || body_md
+   FROM guides WHERE archived_at IS NULL;`,
 ];
