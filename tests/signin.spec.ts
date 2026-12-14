@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
-import { chooseGoogleAccount, e2eEmail, signIn } from "./helpers";
+import { blockLiveSocket, chooseGoogleAccount, e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 const LANDING_HEADING = "Know what your team is doing, in one screen.";
@@ -154,6 +154,8 @@ test("a revoked person is sent to /signin as soon as the app next asks the serve
     baseURL: "http://localhost:5173",
     viewport: { width: 390, height: 844 },
   });
+  // Without the live socket, which would tell the tab at once (step 3.08), this checks the next request alone.
+  await blockLiveSocket(context);
   const page = await context.newPage();
   await signIn(page, member.email);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
