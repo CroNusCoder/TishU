@@ -9,12 +9,18 @@ test.describe("phone", () => {
     await page.goto("/");
     const tabs = page.getByRole("navigation", { name: "Main" });
     await expect(tabs).toHaveCount(1);
-    await expect(tabs.getByRole("link")).toHaveText(["Home", "Prompts", "Tasks", "Send", "Team"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Home", "Tasks", "Library", "Team"]);
     await tabs.getByRole("link", { name: "Tasks" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tasks");
     await expect(tabs.getByRole("link", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
-    await tabs.getByRole("link", { name: "Send" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quick Send");
+    await tabs.getByRole("link", { name: "Library" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Library");
+    // Prompts live inside Library, so the Library tab stays lit there.
+    await page.getByRole("link", { name: /Prompts/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prompts");
+    await expect(page).toHaveURL(/\/prompts$/);
+    await page.goto("/team");
+    await expect(tabs.getByRole("link", { name: "Team" })).toHaveAttribute("aria-current", "page");
   });
 
   test("touch targets are at least 44px tall and the page does not scroll sideways", async ({
@@ -42,22 +48,46 @@ test.describe("laptop", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav).toHaveCount(1);
     await expect(nav.getByRole("link")).toHaveText([
-      "Due soon",
-      "Prompts",
+      "Home",
+      "Map",
       "Tasks",
-      "Quick Send",
+      "Check-ins",
+      "Library",
       "Team",
     ]);
+    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveText([
+      "Members",
+      "Projects",
+    ]);
+  });
+
+  test("Library opens prompts and templates and stays lit inside them", async ({ page }) => {
+    await page.goto("/library");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Library" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await page.getByRole("link", { name: /Templates/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Templates");
+    await expect(nav.getByRole("link", { name: "Library" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await nav.getByRole("link", { name: "Check-ins" }).click();
+    await expect(page).toHaveURL(/\/checkin$/);
   });
 });
 
 test("the sidebar starts at exactly 768px", async ({ page }) => {
   await page.setViewportSize({ width: 767, height: 800 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  // Check-ins is only in the sidebar, so it shows exactly when the sidebar does.
+  const checkins = page.getByRole("link", { name: "Check-ins" });
+  await expect(page.getByRole("link", { name: "Library" })).toBeVisible();
+  await expect(checkins).toBeHidden();
   await page.setViewportSize({ width: 768, height: 800 });
-  await expect(page.getByRole("link", { name: "Due soon" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Home" })).toBeHidden();
+  await expect(checkins).toBeVisible();
 });
 
 test("/join and /admin have routes; /join has no navigation", async ({ page }) => {

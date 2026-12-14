@@ -104,7 +104,7 @@ function DevicesSection() {
               type="button"
               disabled={makeCode.isPending}
               onClick={() => makeCode.mutate()}
-              className="min-h-[46px] cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground disabled:opacity-50"
+              className="min-h-[46px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50"
             >
               Add a device
             </button>
@@ -441,7 +441,7 @@ export function Team() {
                 </div>
                 <Link
                   to="/admin"
-                  className="flex min-h-[46px] items-center justify-center rounded-md bg-primary text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+                  className="flex min-h-[46px] items-center justify-center rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground no-underline hover:text-button-foreground"
                 >
                   + Add member &amp; get their code
                 </Link>

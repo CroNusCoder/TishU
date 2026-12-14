@@ -271,7 +271,7 @@ function SidePanel({
         <Link
           to="/tasks/new"
           search={{ project: project.id }}
-          className="mt-auto flex h-12 flex-none items-center justify-center rounded-md bg-primary px-3 text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+          className="mt-auto flex h-12 flex-none items-center justify-center rounded-md bg-button hover:bg-button-hover px-3 text-md font-semibold text-button-foreground no-underline hover:text-button-foreground"
         >
           + Assign a task in {project.name}
         </Link>

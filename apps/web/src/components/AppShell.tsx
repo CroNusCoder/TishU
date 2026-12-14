@@ -4,69 +4,88 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { homeQuery } from "@/components/Home";
 import {
+  CheckinIcon,
   HomeIcon,
   type IconProps,
+  LibraryIcon,
+  MapIcon,
   ProjectsIcon,
-  PromptsIcon,
   SendIcon,
+  ShieldIcon,
   TasksIcon,
   TeamIcon,
 } from "@/components/icons";
 import { api } from "@/lib/api";
 import { useChangePolling } from "@/lib/changes";
 import { useMe } from "@/lib/me";
+import { cn } from "@/lib/utils";
 
 type NavItem = {
-  to: "/" | "/prompts" | "/tasks" | "/send" | "/team" | "/admin" | "/admin/projects" | "/map";
-  tab: string;
-  sidebar: string;
+  to:
+    | "/"
+    | "/map"
+    | "/tasks"
+    | "/checkin"
+    | "/library"
+    | "/team"
+    | "/admin"
+    | "/admin/projects"
+    | "/send";
+  label: string;
   icon: ComponentType<IconProps>;
+  /** Pages under this one that keep the item highlighted (Library holds prompts and templates). */
+  also?: RegExp;
 };
 
-// The tab and sidebar labels differ on purpose: they follow Main.dc.html and Desktop.dc.html.
-const NAV_ITEMS: NavItem[] = [
-  { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
-  { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
-  { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
-  { to: "/send", tab: "Send", sidebar: "Quick Send", icon: SendIcon },
-  { to: "/team", tab: "Team", sidebar: "Team", icon: TeamIcon },
+// Step 1.03: the sidebar from 768px up. Admin is added for owners and admins.
+const SIDEBAR_ITEMS: NavItem[] = [
+  { to: "/", label: "Home", icon: HomeIcon },
+  { to: "/map", label: "Map", icon: MapIcon },
+  { to: "/tasks", label: "Tasks", icon: TasksIcon },
+  { to: "/checkin", label: "Check-ins", icon: CheckinIcon },
+  { to: "/library", label: "Library", icon: LibraryIcon, also: /^\/(prompts|templates)(\/|$)/ },
+  { to: "/team", label: "Team", icon: TeamIcon },
 ];
 
-// Admin.dc.html's sidebar. Projects is the plain editor from Step 09. The design's Reminders page has no design of its own.
-const ADMIN_NAV_ITEMS: NavItem[] = [
-  { to: "/", tab: "Home", sidebar: "Due soon", icon: HomeIcon },
-  { to: "/prompts", tab: "Prompts", sidebar: "Prompts", icon: PromptsIcon },
-  { to: "/tasks", tab: "Tasks", sidebar: "Tasks", icon: TasksIcon },
-  { to: "/map", tab: "Map", sidebar: "Project map", icon: ProjectsIcon },
-  { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
-  { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
+// Under 768px: four bottom tabs.
+const TAB_ITEMS: NavItem[] = [
+  { to: "/", label: "Home", icon: HomeIcon },
+  { to: "/tasks", label: "Tasks", icon: TasksIcon },
+  { to: "/library", label: "Library", icon: LibraryIcon, also: /^\/(prompts|templates)(\/|$)/ },
+  { to: "/team", label: "Team", icon: TeamIcon },
 ];
 
-// So an admin on any other screen can reach these. The designs only show them once you're already in the admin area.
-const ADMIN_LINKS: NavItem[] = [
-  { to: "/admin", tab: "Members", sidebar: "Members", icon: TeamIcon },
-  { to: "/admin/projects", tab: "Projects", sidebar: "Projects", icon: ProjectsIcon },
-  { to: "/map", tab: "Map", sidebar: "Project map", icon: ProjectsIcon },
+const ADMIN_ITEMS: NavItem[] = [
+  { to: "/admin", label: "Members", icon: ShieldIcon },
+  { to: "/admin/projects", label: "Projects", icon: ProjectsIcon },
 ];
 
-function SidebarLink({
-  item: { to, sidebar, icon: NavIcon },
-  children,
-}: {
-  item: NavItem;
-  children?: ReactNode;
-}) {
+// Quick Send moves to its own domain in phase 7; until then it stays one click away (step 7.08 swaps this
+// for an outside link).
+const QUICK_SEND: NavItem = { to: "/send", label: "Quick Send", icon: SendIcon };
+
+function useIsActive(item: NavItem) {
+  return useLocation({ select: (location) => item.also?.test(location.pathname) ?? false });
+}
+
+const sidebarActive = "bg-accent text-foreground hover:bg-accent hover:text-foreground";
+
+function SidebarLink({ item, children }: { item: NavItem; children?: ReactNode }) {
+  const { to, label, icon: NavIcon } = item;
+  const alsoActive = useIsActive(item);
   return (
     <Link
       to={to}
-      activeOptions={{ exact: to !== "/tasks" && to !== "/prompts" }}
-      className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground"
-      activeProps={{
-        className: "bg-accent text-foreground hover:bg-accent hover:text-foreground",
-      }}
+      activeOptions={{ exact: to === "/" || to === "/admin" }}
+      className={cn(
+        "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base font-semibold text-secondary-foreground no-underline hover:bg-muted hover:text-secondary-foreground",
+        alsoActive && sidebarActive,
+      )}
+      activeProps={{ className: sidebarActive }}
+      aria-current={alsoActive ? "page" : undefined}
     >
       <NavIcon size={18} />
-      {sidebar}
+      {label}
       {children}
     </Link>
   );
@@ -92,10 +111,10 @@ function TeamCodeCard() {
 }
 
 function Sidebar() {
-  const isAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
-  const items = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const inAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
   const me = useMe();
   const overdue = useQuery({ ...homeQuery, enabled: me !== null }).data?.overdue.length ?? 0;
+  const isAdmin = me?.member.role === "admin";
 
   return (
     <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
@@ -104,14 +123,10 @@ function Sidebar() {
           <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
           <span className="text-lg font-bold tracking-[-0.02em] text-foreground">TishU</span>
         </div>
-        {me && (
-          <div className="text-sm text-muted-foreground">
-            {me.team.name} team{isAdmin ? " · Admin" : ""}
-          </div>
-        )}
+        {me && <div className="text-sm text-muted-foreground">{me.team.name} team</div>}
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {items.map((item) => (
+        {SIDEBAR_ITEMS.map((item) => (
           <SidebarLink key={item.to} item={item}>
             {item.to === "/" && overdue > 0 && (
               <span className="ml-auto rounded-lg bg-danger-soft px-[7px] py-px text-xs font-bold text-danger">
@@ -122,16 +137,39 @@ function Sidebar() {
           </SidebarLink>
         ))}
       </nav>
-      {!isAdmin && me?.member.role === "admin" && (
+      {isAdmin && (
         <nav aria-label="Admin" className="flex flex-col gap-0.5">
           <div className="px-3 pb-1 text-sm font-semibold text-muted-foreground">Admin</div>
-          {ADMIN_LINKS.map((item) => (
+          {ADMIN_ITEMS.map((item) => (
             <SidebarLink key={item.to} item={item} />
           ))}
         </nav>
       )}
-      {isAdmin && <TeamCodeCard />}
+      <nav aria-label="Tools" className="flex flex-col gap-0.5">
+        <SidebarLink item={QUICK_SEND} />
+      </nav>
+      {inAdmin && isAdmin && <TeamCodeCard />}
     </aside>
+  );
+}
+
+function TabLink({ item }: { item: NavItem }) {
+  const { to, label, icon: NavIcon } = item;
+  const alsoActive = useIsActive(item);
+  return (
+    <Link
+      to={to}
+      activeOptions={{ exact: to === "/" }}
+      className={cn(
+        "flex min-h-12 flex-1 flex-col items-center justify-center gap-[3px] text-tab font-semibold text-muted-foreground no-underline hover:text-muted-foreground",
+        alsoActive && "text-foreground hover:text-foreground",
+      )}
+      activeProps={{ className: "text-foreground hover:text-foreground" }}
+      aria-current={alsoActive ? "page" : undefined}
+    >
+      <NavIcon size={22} />
+      {label}
+    </Link>
   );
 }
 
@@ -147,17 +185,8 @@ function BottomTabs() {
       aria-label="Main"
       className="flex flex-none border-t border-border bg-card px-1.5 pt-1.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:hidden"
     >
-      {NAV_ITEMS.map(({ to, tab, icon: NavIcon }) => (
-        <Link
-          key={to}
-          to={to}
-          activeOptions={{ exact: to === "/" }}
-          className="flex min-h-12 flex-1 flex-col items-center justify-center gap-[3px] text-tab font-semibold text-muted-foreground no-underline hover:text-muted-foreground"
-          activeProps={{ className: "text-foreground hover:text-foreground" }}
-        >
-          <NavIcon size={22} />
-          {tab}
-        </Link>
+      {TAB_ITEMS.map((item) => (
+        <TabLink key={item.to} item={item} />
       ))}
     </nav>
   );
@@ -174,7 +203,7 @@ export function AppShell() {
           event.preventDefault();
           document.getElementById("main")?.focus();
         }}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:font-semibold focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-button focus:px-4 focus:font-semibold focus:text-button-foreground"
       >
         Skip to content
       </a>

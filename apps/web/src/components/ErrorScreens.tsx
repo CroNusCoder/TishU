@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 const page =
   "flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center";
 const homeLink =
-  "flex min-h-11 items-center rounded-md bg-primary px-5 text-md font-semibold text-primary-foreground no-underline hover:text-primary-foreground";
+  "flex min-h-11 items-center rounded-md bg-button hover:bg-button-hover px-5 text-md font-semibold text-button-foreground no-underline hover:text-button-foreground";
 
 export function NotFound() {
   return (

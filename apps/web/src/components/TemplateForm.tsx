@@ -259,7 +259,7 @@ export function TemplateForm({ template }: { template?: Template }) {
         <button
           type="submit"
           disabled={save.isPending || !ready}
-          className="h-[52px] w-full cursor-pointer rounded-lg bg-primary text-[16px] font-semibold text-primary-foreground disabled:opacity-50"
+          className="h-[52px] w-full cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           {template ? "Save changes" : "Add template"}
         </button>

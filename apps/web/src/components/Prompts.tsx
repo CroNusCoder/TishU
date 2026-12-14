@@ -125,7 +125,7 @@ export function Prompts() {
           {me?.can.editPrompts && (
             <Link
               to="/prompts/new"
-              className="flex h-11 items-center gap-1.5 rounded-sm bg-primary px-4 text-base font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+              className="flex h-11 items-center gap-1.5 rounded-sm bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground no-underline hover:text-button-foreground"
             >
               <PlusIcon size={16} />
               New

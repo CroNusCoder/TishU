@@ -14,25 +14,28 @@ async function noProjectsYet(page: Page) {
 test.describe("on a laptop", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
-  test("an admin reaches members, projects and the map from the sidebar", async ({ page }) => {
+  test("an admin reaches members and projects from the sidebar, and the map from Main", async ({
+    page,
+  }) => {
     await page.goto("/");
     await page.getByRole("heading", { name: "Due soon" }).waitFor();
     const admin = page.getByRole("navigation", { name: "Admin" });
-    await expect(admin.getByRole("link")).toHaveText(["Members", "Projects", "Project map"]);
+    await expect(admin.getByRole("link")).toHaveText(["Members", "Projects"]);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: "tmp/admin-links-1280-home.png" });
 
-    await admin.getByRole("link", { name: "Project map" }).click();
+    const main = page.getByRole("navigation", { name: "Main" });
+    await main.getByRole("link", { name: "Map" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Project map");
-    await expect(admin.getByRole("link", { name: "Project map" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(main.getByRole("link", { name: "Map" })).toHaveAttribute("aria-current", "page");
 
     await admin.getByRole("link", { name: "Projects" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
-    // The admin area has its own sidebar with these in it, so they aren't listed twice.
-    await expect(admin).toHaveCount(0);
+    // One sidebar everywhere: the Admin section stays, with the current page lit.
+    await expect(admin.getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
 
     await page.goto("/tasks");
     await page

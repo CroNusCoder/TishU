@@ -37,7 +37,7 @@ export function PushCard({ joined = "this device" }: { joined?: string }) {
             type="button"
             disabled={allow.isPending}
             onClick={() => allow.mutate()}
-            className="min-h-11 flex-none cursor-pointer rounded-lg bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-50"
+            className="min-h-11 flex-none cursor-pointer rounded-lg bg-button hover:bg-button-hover px-3 text-base font-semibold text-button-foreground disabled:opacity-50"
           >
             Allow
           </button>

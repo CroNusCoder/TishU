@@ -83,7 +83,7 @@ test("an intern sees the team but no admin controls", async ({ browser, request 
   await expect(intern.page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
 
   await intern.page.setViewportSize({ width: 1280, height: 800 });
-  await expect(intern.page.getByRole("link", { name: "Due soon" })).toBeVisible();
+  await expect(intern.page.getByRole("link", { name: "Check-ins" })).toBeVisible();
   await expect(intern.page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
   await intern.page.setViewportSize({ width: 390, height: 844 });
 

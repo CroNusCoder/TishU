@@ -11,6 +11,10 @@ export const light = {
   "secondary-foreground": "#55534E",
   primary: "#2B66C2",
   "primary-foreground": "#FFFFFF",
+  // Step 1.03a: primary buttons are near-black in light mode. The brand blue stays for links, focus and status.
+  button: "#22211E",
+  "button-foreground": "#FFFFFF",
+  "button-hover": "#3A3935",
   focus: "#2B66C2",
   accent: "#EBF2FC",
   link: "#2B66C2",
@@ -38,6 +42,10 @@ export const dark: Record<ColorName, string> = {
   "secondary-foreground": "#C4C3BF",
   primary: "#2F71CD",
   "primary-foreground": "#FFFFFF",
+  // Near-white with near-black text in dark mode (1.03a).
+  button: "#ECEBE8",
+  "button-foreground": "#1A1A19",
+  "button-hover": "#D4D3CF",
   focus: "#6EA8F0",
   accent: "#22344D",
   link: "#6EA8F0",
@@ -73,3 +81,18 @@ export const type = {
   sizes: { tab: 11, xs: 12, sm: 13, base: 14, md: 15, lg: 20, stat: 26, title: 28 },
   weights: { regular: 400, medium: 500, semibold: 600, bold: 700 },
 } as const;
+
+/** WCAG 2.x relative luminance of a #RRGGBB colour. */
+export function luminance(hex: string): number {
+  const channel = (index: number) => {
+    const value = Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+
+/** WCAG contrast ratio between two #RRGGBB colours, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}

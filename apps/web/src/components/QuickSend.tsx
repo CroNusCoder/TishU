@@ -13,7 +13,7 @@ const TTL_OPTIONS: { value: ClipTtl; label: string }[] = [
 ];
 
 const primaryButton =
-  "min-h-[52px] cursor-pointer rounded-md bg-primary text-[16px] font-semibold text-primary-foreground disabled:cursor-default disabled:opacity-50";
+  "min-h-[52px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:cursor-default disabled:opacity-50";
 const card = "flex flex-col rounded-lg border border-border bg-card";
 const mono = "font-mono";
 
@@ -138,7 +138,7 @@ function SendPanel() {
               setSent(null);
               setMessage(null);
             }}
-            className="min-h-12 cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground"
+            className="min-h-12 cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground"
           >
             Send another
           </button>
@@ -277,7 +277,7 @@ function ReceivePanel({ initialCode }: { initialCode: string }) {
           <button
             type="button"
             onClick={() => void copy()}
-            className="min-h-12 cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground"
+            className="min-h-12 cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground"
           >
             {copied ? "Copied" : "Copy"}
           </button>

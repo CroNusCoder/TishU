@@ -1,9 +1,10 @@
 name: Checks
 
 # Runs on pull requests. It uses no secrets and has no deploy step; deploy.yml does that, on push to main or a v* tag.
+# Everything runs locally on the runner: local D1, R2 and KV through Wrangler, never a Cloudflare account.
+# It runs on every pull request, including ones stacked on another step's branch, so each step is checked on its own.
 on:
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -39,3 +40,37 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Builds the web app, migrates and seeds the LOCAL database, starts `pnpm dev` and runs Playwright.
+      - name: End-to-end tests
+        run: pnpm e2e
+
+      # Screenshots the steps ask for (390 and 1280 px, light and dark) and any failure traces.
+      - name: Keep screenshots and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-${{ github.event.pull_request.number }}
+          path: |
+            tmp/*.png
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

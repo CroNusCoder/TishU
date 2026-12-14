@@ -68,7 +68,7 @@ function PairScreen() {
         <button
           type="submit"
           disabled={pair.isPending}
-          className="min-h-[54px] cursor-pointer rounded-lg bg-primary text-[16px] font-semibold text-primary-foreground disabled:opacity-50"
+          className="min-h-[54px] cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           Add this device
         </button>
