@@ -310,6 +310,19 @@ const CASES: Case[] = [
   ...all("review_submission", { owner: T, admin: T, lead: F, member: F, guest: F }, "elsewhere", {
     projectId: ELSEWHERE,
   }),
+  // The task's named reviewer may review it too, whatever their role but guest (step 1.13).
+  ...all(
+    "review_submission",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "elsewhere, as the named reviewer",
+    { projectId: ELSEWHERE, reviewerId: ME },
+  ),
+  ...all(
+    "review_submission",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "elsewhere, someone else named",
+    { projectId: ELSEWHERE, reviewerId: OTHER },
+  ),
 
   // Write and link guides: owner, admin, lead in own branches, member only with the switch.
   ...all("write_guides", { owner: T, admin: T, lead: T, member: F, guest: F }, "in my own branch", {

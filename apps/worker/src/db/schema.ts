@@ -280,7 +280,7 @@ export const tasks = sqliteTable(
     createdBy: text("created_by")
       .notNull()
       .references(() => members.id),
-    status: text("status", { enum: ["todo", "doing", "done"] })
+    status: text("status", { enum: ["todo", "doing", "submitted", "changes_requested", "done"] })
       .notNull()
       .default("todo"),
     priority: text("priority", { enum: ["low", "normal", "high"] })
@@ -291,6 +291,8 @@ export const tasks = sqliteTable(
     remindBefore: integer("remind_before", { mode: "boolean" }).notNull().default(true),
     remindAtDeadline: integer("remind_at_deadline", { mode: "boolean" }).notNull().default(true),
     doneAt: integer("done_at"),
+    /** Set when the work is first approved (step 1.13): true if that was on the first round. */
+    acceptedFirstTime: integer("accepted_first_time", { mode: "boolean" }),
     archivedAt: integer("archived_at"),
     createdAt: createdAt(),
     updatedAt: integer("updated_at").notNull(),
@@ -300,6 +302,8 @@ export const tasks = sqliteTable(
     index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
     index("tasks_project_status_idx").on(t.projectId, t.status),
     index("tasks_team_project_idx").on(t.teamId, t.projectId),
+    // Home's "To review" list (step 1.13).
+    index("tasks_reviewer_status_idx").on(t.reviewerId, t.status),
   ],
 );
 
@@ -525,4 +529,46 @@ export const taskGuides = sqliteTable(
     primaryKey({ columns: [t.taskId, t.guideId] }),
     index("task_guides_guide_idx").on(t.guideId),
   ],
+);
+
+/** Work handed in for review (step 1.13). One row per round. */
+export const submissions = sqliteTable(
+  "submissions",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    noteMd: text("note_md").notNull().default(""),
+    /** JSON array of https links. Stored as text, never fetched. */
+    links: text("links", { mode: "json" }).$type<string[]>().notNull(),
+    round: integer("round").notNull(),
+    createdAt: createdAt(),
+  },
+  // Two hand-ins racing for the same round: the second fails here.
+  (t) => [uniqueIndex("submissions_task_round_idx").on(t.taskId, t.round)],
+);
+
+/** The reviewer's answer to a submission. At most one per submission. */
+export const reviews = sqliteTable(
+  "reviews",
+  {
+    id: id(),
+    teamId: teamId(),
+    submissionId: text("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    reviewerId: text("reviewer_id")
+      .notNull()
+      .references(() => members.id),
+    decision: text("decision", { enum: ["approved", "changes_requested"] }).notNull(),
+    noteMd: text("note_md").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  // Two reviewers answering at once: the second fails here.
+  (t) => [uniqueIndex("reviews_submission_idx").on(t.submissionId)],
 );

@@ -39,7 +39,7 @@ const list = async (who: string, query = "") => {
 const home = async (who: string) => {
   const res = await as(who, "/api/home");
   expect(res.status).toBe(200);
-  return (await res.json()) as Record<"overdue" | "today" | "week", Summary[]>;
+  return (await res.json()) as Record<"toReview" | "overdue" | "today" | "week", Summary[]>;
 };
 
 const changedAt = async (team: Team) => {
@@ -527,11 +527,16 @@ describe("GET /api/home", () => {
     const due = atIst(today, 21, 0);
     await add("Someone else's", due, team.adminId);
     const finished = await add("Finished", due);
-    await as(team.internId, `/api/tasks/${finished}`, {
+    // The admin made it, so they review it: they mark it done (step 1.13).
+    await as(team.adminId, `/api/tasks/${finished}`, {
       method: "PATCH",
       body: { status: "done" },
     });
+    const handedIn = await add("Handed in", due);
+    await as(team.internId, `/api/tasks/${handedIn}/submit`, { body: { note: "Done" } });
     expect(await titles(team.internId)).toEqual({ overdue: [], today: [], week: [] });
+    expect((await home(team.internId)).toReview).toEqual([]);
+    expect((await home(team.adminId)).toReview.map((t) => t.title)).toEqual(["Handed in"]);
     expect((await titles(team.adminId)).today).toEqual(["Someone else's"]);
   });
 

@@ -1,4 +1,7 @@
 import {
+  type Actor,
+  can,
+  canMoveStatus,
   DEFAULT_TIME_ZONE,
   dueBucketIn,
   formatDueIn,
@@ -6,16 +9,15 @@ import {
   formatZonedWeekdayDay,
   type HomeResponse,
   type ListTasksResponse,
-  type MeResponse,
   okResponseSchema,
   queryKeys,
+  type StatusMover,
   type TaskDetail,
   type TaskStatus,
   type TaskSummary,
 } from "@tishu/shared";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { managesTeam } from "@/lib/me";
 
 export type DueTone = "overdue" | "today" | "plain" | "done";
 
@@ -36,8 +38,70 @@ export const DUE_CHIP: Record<DueTone, string> = {
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "To do",
   doing: "In progress",
+  submitted: "In review",
+  changes_requested: "Changes asked",
   done: "Done",
 };
+
+/** The board's columns (step 1.13). "Changes asked" sits with In progress: the work is back with the member. */
+export const BOARD_COLUMNS = [
+  { key: "todo", label: "To do", statuses: ["todo"] },
+  { key: "doing", label: "In progress", statuses: ["doing", "changes_requested"] },
+  { key: "review", label: "In review", statuses: ["submitted"] },
+  { key: "done", label: "Done", statuses: ["done"] },
+] as const satisfies readonly { key: string; label: string; statuses: readonly TaskStatus[] }[];
+export type BoardColumn = (typeof BOARD_COLUMNS)[number]["key"];
+
+export const inColumn = (column: BoardColumn, status: TaskStatus) =>
+  (BOARD_COLUMNS.find((c) => c.key === column)?.statuses as readonly TaskStatus[]).includes(status);
+
+/** What the one button on a task card does: change the status, or open the task to hand in or review it. */
+export type CardAction =
+  { kind: "status"; label: string; status: TaskStatus } | { kind: "open"; label: string };
+
+/**
+ * The card's button for this member, from the same rules the server uses (`canMoveStatus`, `can`). Null when there's
+ * nothing they can do from the card. The server still decides on every request.
+ */
+export function cardAction(
+  actor: Actor | null,
+  task: Pick<TaskSummary, "status" | "projectId" | "createdBy" | "assigneeId" | "reviewerId">,
+): CardAction | null {
+  if (!actor) return null;
+  const who: StatusMover = {
+    works: can(actor, "edit_task", { ...task, part: "status" }),
+    reviews: can(actor, "review_submission", task),
+    needsReview: task.reviewerId !== null,
+  };
+  const may = (to: TaskStatus) => canMoveStatus(task.status, to, who);
+  switch (task.status) {
+    case "todo":
+      return may("doing") ? { kind: "status", label: "Start", status: "doing" } : null;
+    case "doing":
+    case "changes_requested":
+      if (may("done")) return { kind: "status", label: "Mark done", status: "done" };
+      return task.assigneeId === actor.id ? { kind: "open", label: "Hand in" } : null;
+    case "submitted":
+      return who.reviews ? { kind: "open", label: "Review" } : null;
+    case "done":
+      return may("todo") ? { kind: "status", label: "Reopen", status: "todo" } : null;
+  }
+}
+
+/**
+ * Home shows only the step that finishes a task: the tick box, or Hand in when someone else checks the work. Work not
+ * started yet can be finished straight from Home too, so a to-do gets the same step it would get once started.
+ */
+export function homeAction(
+  actor: Actor | null,
+  task: Pick<TaskSummary, "status" | "projectId" | "createdBy" | "assigneeId" | "reviewerId">,
+): CardAction | null {
+  if (task.status === "todo") {
+    const next = cardAction(actor, { ...task, status: "doing" });
+    if (next && !(next.kind === "status" && next.status !== "done")) return next;
+  }
+  return cardAction(actor, task);
+}
 
 /** Days are the team's days: pass the team's timezone (screens get it from `useTeamTimeZone`). */
 export function dueTone(
@@ -97,15 +161,6 @@ export function filterTasks(
   );
 }
 
-/** The server decides, on every request. This only hides buttons that would be refused. */
-export function canWork(
-  me: MeResponse | null,
-  task: Pick<TaskSummary, "assigneeId" | "createdBy">,
-) {
-  if (!me) return false;
-  return managesTeam(me) || task.assigneeId === me.member.id || task.createdBy === me.member.id;
-}
-
 export function invalidateTask(queryClient: QueryClient, id?: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.allTasks }),
@@ -143,6 +198,7 @@ export function useSetTaskStatus() {
           queryKeys.home,
           (current) =>
             current && {
+              toReview: without(current.toReview),
               overdue: without(current.overdue),
               today: without(current.today),
               week: without(current.week),

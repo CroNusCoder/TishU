@@ -16,6 +16,7 @@ const task = (title: string, dueAt: number | null): TaskSummary => ({
   assigneeId: null,
   assigneeName: null,
   createdBy: "x",
+  reviewerId: null,
   promptId: null,
   promptTitle: null,
 });

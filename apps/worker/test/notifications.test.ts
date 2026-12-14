@@ -149,7 +149,8 @@ describe("comments and @mentions", () => {
 describe("task started or done: the creator, right away", () => {
   it("tells the creator when the assignee starts and finishes", async () => {
     const team = await makeTeam();
-    const id = await addTask(team, team.adminId, { assigneeId: team.internId });
+    // No reviewer, so the assignee marks it done themselves (step 1.13).
+    const id = await addTask(team, team.adminId, { assigneeId: team.internId, reviewerId: null });
     await patch(team.internId, id, { status: "doing" });
     expect((await items(team.adminId))[0]).toMatchObject({
       kind: "started",

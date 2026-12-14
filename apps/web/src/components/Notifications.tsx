@@ -33,6 +33,8 @@ const ICONS: Record<NotificationKind, { glyph: string; tone: string }> = {
   comment: COMMENT,
   started: UPDATE,
   done: UPDATE,
+  submitted: UPDATE,
+  reviewed: UPDATE,
   blocked: DUE,
   joined: PEOPLE,
   due_soon: SOON,

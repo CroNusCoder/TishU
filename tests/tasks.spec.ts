@@ -106,12 +106,14 @@ test("an admin assigns a task, the intern sees it, ticks an item and replies wit
   await expect(page.getByRole("checkbox", { name: "Loops: 5 questions" })).toBeChecked();
   await expect(page.getByTestId("comment").last().getByTestId("mention")).toHaveText("@Owner");
 
-  // The intern marks it done from Home, and it leaves the list.
+  // The admin checks the work (step 1.13), so the intern hands it in from Home rather than ticking it off.
   await intern.page.goto("/");
-  const doneButton = intern.page.getByRole("button", { name: `Mark done: ${title}` });
-  expect((await doneButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await doneButton.click();
-  await expect(intern.page.getByTestId("home-task").filter({ hasText: title })).toHaveCount(0);
+  const handIn = intern.page.getByRole("button", { name: `Hand in: ${title}` });
+  expect((await handIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(intern.page.getByRole("button", { name: `Mark done: ${title}` })).toHaveCount(0);
+  await handIn.click();
+  await expect(intern.page).toHaveURL(/#review$/);
+  await expect(intern.page.getByRole("button", { name: "Hand in for review" })).toBeVisible();
 
   await intern.context.close();
 });
@@ -163,7 +165,7 @@ test("the tasks screen has tabs on a phone, a board on a laptop, and works in da
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 
   await page.setViewportSize({ width: 1280, height: 860 });
-  for (const column of ["To do", "In progress", "Done"]) {
+  for (const column of ["To do", "In progress", "In review", "Done"]) {
     await expect(page.getByRole("region", { name: column })).toBeVisible();
   }
   await expect(page.getByText(/\d+ open · \d+ overdue · \d+ due today/)).toBeVisible();

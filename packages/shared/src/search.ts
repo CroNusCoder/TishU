@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskStatusSchema } from "./tasks";
 
 export const searchQuerySchema = z.object({ q: z.string().trim().max(100) }).strict();
 
@@ -34,7 +35,7 @@ export const searchResponseSchema = z.object({
     z.object({
       id: z.string(),
       title: z.string(),
-      status: z.enum(["todo", "doing", "done"]),
+      status: taskStatusSchema,
       dueAt: z.number().nullable(),
       doneAt: z.number().nullable(),
       projectName: z.string(),

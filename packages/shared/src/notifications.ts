@@ -6,6 +6,8 @@ export const NOTIFICATION_KINDS = [
   "comment",
   "started",
   "done",
+  "submitted",
+  "reviewed",
   "blocked",
   "joined",
   "due_soon",

@@ -22,7 +22,7 @@ File: `docs/phases/phase-1-core.md`
 - [x] 1.10 · Tasks API: numbers like KOV-42 (also by key), reviewer, "what done looks like", audit rows, Home in the team's timezone; plan in docs/plans/1.10.md
 - [x] 1.11 · Task screens
 - [x] 1.12 · Guides
-- [ ] 1.13 · Submit and review
+- [x] 1.13 · Submit and review
 - [ ] 1.14 · Daily check-ins
 - [ ] 1.15 · The map as the home screen
 - [ ] 1.16 · Cheap live updates
@@ -131,3 +131,4 @@ File: `docs/phases/phase-7-quick-send.md`
 - 1.07: one `can()` table in shared for the API and the UI; own branches for leads (`owner_member_id` and below); settings renamed to `members_can_*` plus `members_can_write_guides`; devices are sessions with a label, listed on Team with Sign out and Sign out everywhere else; pairing codes and `CODE_PEPPER` removed (migration 0008); one-owner warning on Members. Plan, decisions and Team.dc.html differences: `docs/plans/1.07.md`.
 - 1.08: Workers rate-limiting binding (per address on every API call, stricter per address when signed out, per session when signed in), 429 with Retry-After; security headers on every API answer, HSTS off `local`; body limit kept at 256 KB; older D1 throttles kept. Founder checks the binding is on their plan at first deploy. Plan: `docs/plans/1.08.md`.
 - 1.09: tree nodes carry `ownerMemberId` and `canManage`; "In charge" picker and `GET /api/projects/owners`; leads use the Projects screen for their own branches (other rows read-only, no top level); guests see only their projects; audit rows for project changes; counts still roll up in the Worker (fewer rows than a recursive query). Plan: `docs/plans/1.09.md`.
+- 1.13: statuses `submitted` and `changes_requested`; `submissions` and `reviews` tables (migration 0011, adds only); no reviewer means no loop; only the assignee hands in, the named reviewer (any role but guest) or a manager answers; one shared `canMoveStatus` rule; `accepted_first_time` fixed by the first approval; handed-in work stops reminders; https-only links, never fetched; Home To review; Home rows budget 110. Plan: `docs/plans/1.13.md`.

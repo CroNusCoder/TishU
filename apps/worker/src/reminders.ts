@@ -1,3 +1,4 @@
+import { isHandedIn, type TaskStatus } from "@tishu/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { ulid } from "ulid";
 import type { Db } from "./db/client";
@@ -10,7 +11,7 @@ export type ReminderTask = {
   teamId: string;
   assigneeId: string | null;
   dueAt: number | null;
-  status: string;
+  status: TaskStatus;
   remindBefore: boolean;
   remindAtDeadline: boolean;
 };
@@ -30,7 +31,7 @@ export const clearReminders = (db: Db, task: { id: string; teamId: string }) =>
 /** The reminders a task should have: 3 hours before its deadline, and at the deadline. Anything already past is skipped. */
 export function remindersFor(task: ReminderTask, now: number) {
   const { assigneeId, dueAt } = task;
-  if (assigneeId === null || dueAt === null || task.status === "done") return [];
+  if (assigneeId === null || dueAt === null || isHandedIn(task.status)) return [];
 
   const wanted: { kind: string; fireAt: number }[] = [];
   if (task.remindBefore) wanted.push({ kind: "due_soon", fireAt: dueAt - REMIND_BEFORE_MS });

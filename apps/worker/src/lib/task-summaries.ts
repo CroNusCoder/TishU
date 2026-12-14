@@ -30,6 +30,7 @@ export function selectTaskSummaries(
       assigneeId: tasks.assigneeId,
       assigneeName: members.name,
       createdBy: tasks.createdBy,
+      reviewerId: tasks.reviewerId,
       promptId: prompts.id,
       promptTitle: prompts.title,
     })

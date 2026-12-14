@@ -124,7 +124,7 @@ const ACTIONS: ((person: Person, people: Person[], projectId: string) => Promise
     }),
   ({ token, tasks }) =>
     send(token, "PATCH /api/tasks/:id", "PATCH", `/api/tasks/${pick(tasks)?.id}`, {
-      status: pick(["todo", "doing", "done"]),
+      status: pick(["todo", "doing", "submitted", "changes_requested", "done"]),
     }),
   ({ token }) => send(token, "GET /api/search", "GET", "/api/search?q=load"),
   ({ token }) => send(token, "GET /api/prompts", "GET", "/api/prompts"),

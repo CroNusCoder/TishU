@@ -1,4 +1,10 @@
-import { DEFAULT_TIME_ZONE, nextWeeklyAt, slugFromName, taskPrefixFromSlug } from "@tishu/shared";
+import {
+  DEFAULT_TIME_ZONE,
+  nextWeeklyAt,
+  slugFromName,
+  type TaskStatus,
+  taskPrefixFromSlug,
+} from "@tishu/shared";
 import { monotonicFactory } from "ulid";
 import { insert, literal } from "./bootstrap";
 import { SEARCH_BACKFILL } from "./search-backfill";
@@ -133,7 +139,7 @@ export function buildSeed(now: number) {
     projectId: string,
     assigneeId: string,
     dueAt: number,
-    status: "todo" | "doing" | "done" = "todo",
+    status: TaskStatus = "todo",
   ) =>
     statements.push(
       insert("tasks", {
