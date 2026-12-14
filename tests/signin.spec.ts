@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
-import { e2eEmail, signIn } from "./helpers";
+import { chooseGoogleAccount, e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
@@ -19,26 +19,69 @@ test.describe("signed out", () => {
   test("every screen except Quick Send leads to /signin", async ({ page }) => {
     for (const path of ["/", "/tasks", "/prompts", "/team", "/admin"]) {
       await page.goto(path);
-      await expect(page, path).toHaveURL(/\/signin$/);
+      await expect(page, path).toHaveURL(/\/signin(\?.*)?$/);
     }
     await page.goto("/send");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quick Send");
     await expect(page).toHaveURL(/\/send$/);
   });
 
-  test("an address that isn't on a team gets one plain message, with the form still there", async ({
+  test("a Google account that isn't on a team is told so, by name, and can try another", async ({
     page,
   }) => {
     await page.goto("/signin");
-    await page.getByLabel("Email").fill("nobody@example.com");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText(
-      "That address isn't on a team. Ask your admin to add the email you use with Google.",
-    );
-    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join your team");
+    await chooseGoogleAccount(page, "nobody@example.com");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not invited");
+    await expect(page.getByText("nobody@example.com")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Use a different account" })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "tmp/signin-390-light.png" });
   });
+
+  test("an unverified Google address gets no session", async ({ page }) => {
+    await page.goto("/signin");
+    await chooseGoogleAccount(page, "owner@example.com", { unverified: true });
+    await expect(page.getByRole("alert")).toHaveText("Google sign-in didn't work. Try again.");
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/signin(\?.*)?$/);
+  });
+
+  test("a deep link comes back to the same screen after signing in", async ({ page }) => {
+    await page.goto("/prompts");
+    await expect(page).toHaveURL(/\/signin\?returnTo=/);
+    await chooseGoogleAccount(page, "owner@example.com");
+    await expect(page).toHaveURL(/localhost:5173\/prompts$/);
+  });
+});
+
+test("a first sign-in shows the welcome screen, then sign out works", async ({
+  browser,
+  request,
+}) => {
+  const { email } = await newMember(request, `Welcome Person ${Date.now()}`);
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.goto("/signin");
+  await chooseGoogleAccount(page, email, { name: "Welcome Person" });
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^You’re in, Welcome/);
+  await expect(page.getByText("You can see")).toBeVisible();
+  await page.screenshot({ path: "tmp/welcome-390-light.png" });
+  await page.getByRole("link", { name: "See my tasks" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
+
+  // A second sign-in on the same account goes straight in.
+  await page.goto("/team");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/signin(\?.*)?$/);
+  await chooseGoogleAccount(page, email);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");
+  await context.close();
 });
 
 test("a person signs in in a private window, any case, and stays signed in", async ({
@@ -88,7 +131,7 @@ test("revoking someone signs them out on their next request", async ({ browser, 
   expect(revoked.status()).toBe(200);
 
   await page.reload();
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   await context.close();
 });
 
@@ -114,7 +157,7 @@ test("a revoked person is sent to /signin as soon as the app next asks the serve
 
   // No reload: the tab just moves to a screen that needs data.
   await page.getByRole("navigation").getByRole("link", { name: "Team" }).click();
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   await context.close();
 });
 

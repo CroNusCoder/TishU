@@ -2,17 +2,9 @@ import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
-import { newSession } from "../src/auth/sessions";
-import {
-  checklistItems,
-  members,
-  projectAccess,
-  projects,
-  sessions,
-  tasks,
-} from "../src/db/schema";
+import { checklistItems, projectAccess, projects, tasks } from "../src/db/schema";
 import app from "../src/index";
-import { as, db, makeTeam } from "./helpers";
+import { as, db, makeTeam, signIn } from "./helpers";
 
 // Runs the real handlers against a D1 binding that adds up `meta.rows_read`, the number the free plan's limit counts.
 
@@ -140,10 +132,7 @@ async function busyTeam() {
 }
 
 async function measure(memberId: string, paths: string[]) {
-  const [member] = await db().select().from(members).where(eq(members.id, memberId));
-  if (!member) throw new Error("No such member");
-  const session = await newSession({ teamId: member.teamId, memberId }, member.endsOn, Date.now());
-  await db().insert(sessions).values(session.row);
+  const session = await signIn(memberId);
 
   const { database, totals } = meter(env.DB);
   const meteredEnv = { ...env, DB: database } as typeof env;

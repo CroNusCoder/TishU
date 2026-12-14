@@ -123,7 +123,7 @@ describe("responses are safe on a shared computer", () => {
   it("logging out clears the cookie, keeping its attributes", async () => {
     const team = await makeTeam();
     const { token } = await signIn(team.internId);
-    const res = await call("/api/logout", {
+    const res = await call("/api/auth/signout", {
       body: {},
       headers: {
         origin: "https://tishu.test",
@@ -147,7 +147,7 @@ describe("responses are safe on a shared computer", () => {
 describe("huge bodies", () => {
   const big = "x".repeat(300 * 1024);
 
-  it.each(["/api/auth/dev", "/api/pair", "/api/members", "/api/tasks"])(
+  it.each(["/api/auth/signout", "/api/pair", "/api/members", "/api/tasks"])(
     "%s refuses one before reading it",
     async (path) => {
       const team = await makeTeam();
@@ -239,9 +239,13 @@ describe("the public paths can't be used to get around sign-in", () => {
     "/api/clip/%2e%2e/members",
     "/api/clip/x/../../members",
     "/api/clip/../members",
-    "/api/auth/dev/../members",
+    "/api/auth/google/../../members",
+    "/api/auth/google/..%2f..%2fmembers",
+    "/api/auth/%2e%2e/members",
+    "/api/auth/signout/../../members",
     "/api/health/../members",
-    "/api/auth/dev/",
+    "/api/auth/",
+    "/api/auth/members",
     "/api/health/",
     "//api/members",
     "/api//members",

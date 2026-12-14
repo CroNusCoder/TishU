@@ -1,90 +1,109 @@
-import { ApiError, queryKeys, signInResponseSchema } from "@tishu/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthLayout } from "@/components/AuthLayout";
 import { InstallCard } from "@/components/InstallCard";
-import { api } from "@/lib/api";
+import { meQuery } from "@/lib/me";
 
-function signInErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 429) {
-    return "Too many tries. Wait a few minutes and try again.";
-  }
-  if (error instanceof ApiError && error.status === 404) {
-    return "Sign-in isn't switched on here yet.";
-  }
-  if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
-    return "That address isn't on a team. Ask your admin to add the email you use with Google.";
-  }
-  return "Couldn't reach TishU. Check your connection and try again.";
+type SignInSearch = { error?: string; account?: string; returnTo?: string };
+
+const text = (value: unknown) =>
+  typeof value === "string" && value.length <= 512 ? value : undefined;
+
+/** Plain words for each way a sign-in can come back. Anything unknown gets the general message. */
+const MESSAGES: Record<string, string> = {
+  failed: "Google sign-in didn't work. Try again.",
+  cancelled: "Sign-in was cancelled. Try again when you're ready.",
+  too_many: "Too many sign-in tries. Wait a few minutes and try again.",
+  unavailable: "Sign-in isn't set up here yet. Ask the person who runs TishU for your team.",
+};
+
+/** The Worker runs the whole Google flow (step 1.06). It checks returnTo again, so this only passes it along. */
+function googleStartUrl(returnTo?: string) {
+  return returnTo?.startsWith("/") && !returnTo.startsWith("//")
+    ? `/api/auth/google/start?returnTo=${encodeURIComponent(returnTo)}`
+    : "/api/auth/google/start";
 }
 
-/**
- * Step 1.05 keeps one way in for local development: an email on the invite list, accepted only when the Worker runs
- * with ENVIRONMENT=local. Step 1.06 replaces this screen with Sign in with Google.
- */
-function SignInScreen() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+/** Google's own "G", kept as a file because its brand colours aren't TishU tokens. */
+function GoogleMark() {
+  return <img src="/icons/google-g.svg" alt="" width={20} height={20} />;
+}
 
-  const signIn = useMutation({
-    mutationFn: () => api.post(signInResponseSchema, "/api/auth/dev", { email }),
-    onSuccess: async () => {
-      // A sign-in's answer has less than /api/me's, so fetch the full record.
-      queryClient.removeQueries({ queryKey: queryKeys.me });
-      await navigate({ to: "/", replace: true });
-    },
-  });
+const googleButton =
+  "flex min-h-[54px] items-center justify-center gap-3 rounded-lg border border-border bg-card px-4 text-[16px] font-semibold text-foreground no-underline hover:bg-accent hover:text-foreground";
+
+/** The Google account they used isn't on any team, or only on ones they've left. */
+function NotInvited({ account, returnTo }: { account?: string; returnTo?: string }) {
+  return (
+    <div className="flex flex-col gap-[22px]">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-[30px] font-bold tracking-[-0.02em]">Not invited</h1>
+        <p className="text-md leading-normal text-muted-foreground">
+          {account ? (
+            <>
+              <span className="font-semibold break-all text-foreground">{account}</span> isn’t on a
+              TishU team.
+            </>
+          ) : (
+            "That Google account isn’t on a TishU team."
+          )}{" "}
+          Ask your admin to add the address you use with Google, or try another account.
+        </p>
+      </div>
+      <a href={googleStartUrl(returnTo)} className={googleButton}>
+        <GoogleMark />
+        Use a different account
+      </a>
+    </div>
+  );
+}
+
+function SignInScreen() {
+  const { error, account, returnTo } = Route.useSearch();
 
   return (
     <AuthLayout>
       <div className="flex flex-col gap-[22px]">
         <InstallCard beforeJoining />
-        <form
-          className="flex flex-col gap-[22px]"
-          onSubmit={(e) => {
-            e.preventDefault();
-            signIn.mutate();
-          }}
-        >
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-[30px] font-bold tracking-[-0.02em]">Sign in</h1>
-            <div className="text-md leading-normal text-muted-foreground">
-              Use the email your admin added you with. This device stays signed in.
+        {error === "not_invited" ? (
+          <NotInvited account={account} returnTo={returnTo} />
+        ) : (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="text-[30px] font-bold tracking-[-0.02em]">Join your team</h1>
+              <div className="text-md leading-normal text-muted-foreground">
+                Sign in with the Google account your admin added. This device stays signed in.
+              </div>
             </div>
-          </div>
-          <label className="flex flex-col gap-2">
-            <span className="text-base font-semibold">Email</span>
-            <input
-              required
-              type="email"
-              autoComplete="email"
-              maxLength={254}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="min-h-[54px] w-full rounded-md border border-border bg-card px-4 text-[17px] text-foreground"
-            />
-          </label>
-          {signIn.isError && (
-            <p role="alert" className="text-base font-semibold text-danger">
-              {signInErrorMessage(signIn.error)}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={signIn.isPending}
-            className="min-h-[54px] cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
-          >
-            Sign in
-          </button>
-          <div className="text-center text-sm leading-normal text-muted-foreground">
-            Already signed in on another device? Open Team there and choose Add a device.
-          </div>
-        </form>
+            {error && (
+              <p role="alert" className="text-base font-semibold text-danger">
+                {MESSAGES[error] ?? MESSAGES.failed}
+              </p>
+            )}
+            <a href={googleStartUrl(returnTo)} className={googleButton}>
+              <GoogleMark />
+              Continue with Google
+            </a>
+            <div className="text-center text-sm leading-normal text-muted-foreground">
+              Not added yet? Ask your admin to add the email you use with Google.
+            </div>
+          </>
+        )}
       </div>
     </AuthLayout>
   );
 }
 
-export const Route = createFileRoute("/signin")({ component: SignInScreen });
+export const Route = createFileRoute("/signin")({
+  validateSearch: (search: Record<string, unknown>): SignInSearch => ({
+    error: text(search.error),
+    account: text(search.account),
+    returnTo: text(search.returnTo),
+  }),
+  // Already signed in, from another tab or the back button: straight into the app.
+  beforeLoad: async ({ context, search }) => {
+    if (search.error) return;
+    const me = await context.queryClient.ensureQueryData(meQuery);
+    if (me) throw redirect({ to: "/", replace: true });
+  },
+  component: SignInScreen,
+});

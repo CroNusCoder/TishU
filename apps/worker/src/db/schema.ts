@@ -36,7 +36,6 @@ export const teams = sqliteTable(
       .default({}),
     /** The last task number handed out. */
     taskSeq: integer("task_seq").notNull().default(0),
-    teamCode: text("team_code").notNull().unique(),
     changedAt: integer("changed_at").notNull(),
     internsCanEditPrompts: integer("interns_can_edit_prompts", { mode: "boolean" })
       .notNull()
@@ -57,6 +56,8 @@ export const users = sqliteTable(
     email: text("email").notNull(),
     name: text("name").notNull(),
     avatarUrl: text("avatar_url"),
+    /** The team they used last. Signing in opens it again if they are still an active member there. */
+    currentTeamId: text("current_team_id").references(() => teams.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_google_sub_idx").on(t.googleSub)],
@@ -98,6 +99,10 @@ export const sessions = sqliteTable(
   "sessions",
   {
     id: id(),
+    /** Who signed in. A session belongs to an account and is open in one team at a time: `teamId` and `memberId`. */
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     teamId: teamId(),
     memberId: text("member_id")
       .notNull()
@@ -111,6 +116,7 @@ export const sessions = sqliteTable(
   (t) => [
     index("sessions_token_hash_idx").on(t.tokenHash),
     index("sessions_member_idx").on(t.memberId),
+    index("sessions_user_idx").on(t.userId),
   ],
 );
 

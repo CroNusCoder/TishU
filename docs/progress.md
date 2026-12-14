@@ -14,7 +14,7 @@ File: `docs/phases/phase-1-core.md`
   - [~] 1.03a · Near-black primary buttons
 - [~] 1.04 · Deploys, domain and logs
 - [~] 1.05 · Members, roles and invites
-- [ ] 1.06 · Google sign-in, sessions and the first owner
+- [x] 1.06 · Google sign-in, sessions and the first owner
 - [ ] 1.07 · Devices, revoke and the permission table
 - [ ] 1.08 · Rate limits and request guards
 - [ ] 1.09 · The project tree
@@ -127,3 +127,4 @@ File: `docs/phases/phase-7-quick-send.md`
 - 1.03: one sidebar everywhere (Admin section for admins, not a separate admin sidebar); Library page holds Prompts and Templates; Quick Send stays a sidebar Tools link until 7.08. 1.03a near-black `button` tokens, AA checked in unit tests; brand blue kept only for three state markers. E2e now runs in CI on every PR (no browser can be installed in the build session). Differences from the designs: `docs/plans/1.03.md`.
 - 1.04: request id via `nodejs_als`; errors `{ error, message, requestId }` (code kept for the app); logs only through `lib/log.ts` (enforced by test); deploy config check stops production until its `CACHE` KV exists; actionlint job in CI; custom domains go in `wrangler.jsonc` once named. Plan: `docs/plans/1.04.md`.
 - 1.05: five roles (admin→owner for the earliest, member→lead, intern→member); invites by email, unique per team; no codes; non-managers get 404; `ended` status from the cron; restore returns the previous status; dev sign-in only on `local`; `team_code` column kept unused until 1.06. Merge with 1.06, since off `local` nobody can sign in until Google. Plan and Admin.dc.html differences: `docs/plans/1.05.md`.
+- 1.06: Google redirect sign-in with PKCE, state and nonce in one 10-minute cookie; sessions belong to a user and open in one team (`current_team_id`); invited members link on first verified sign-in, never re-linked; "Not invited" screen; `team_code` dropped (migration 0007 rebuilds `sessions`, so everyone signs in again once); local stand-in Google when `GOOGLE_CLIENT_ID=fake`. Plan and Join.dc.html differences: `docs/plans/1.06.md`.

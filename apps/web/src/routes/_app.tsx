@@ -13,7 +13,11 @@ export const Route = createFileRoute("/_app")({
     }
     if (PUBLIC_PATHS.includes(location.pathname)) return;
     const me = await context.queryClient.ensureQueryData(meQuery);
-    if (!me) throw redirect({ to: "/signin", replace: true });
+    if (!me) {
+      // Back to where they were going once they've signed in. The Worker only accepts a same-site path.
+      const returnTo = location.pathname === "/" ? undefined : location.href;
+      throw redirect({ to: "/signin", search: { returnTo }, replace: true });
+    }
   },
   component: AppShell,
 });

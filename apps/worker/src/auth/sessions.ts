@@ -30,7 +30,7 @@ function randomToken() {
 }
 
 export async function newSession(
-  ids: { teamId: string; memberId: string },
+  ids: { userId: string; teamId: string; memberId: string },
   endsOn: number | null,
   now: number,
   deviceName: string | null = null,
@@ -42,6 +42,7 @@ export async function newSession(
     expiresAt,
     row: {
       id: ulid(now),
+      userId: ids.userId,
       teamId: ids.teamId,
       memberId: ids.memberId,
       tokenHash: await sha256Hex(token),
@@ -67,7 +68,7 @@ export function clearSessionCookie(c: Context) {
   deleteCookie(c, SESSION_COOKIE, { path: "/", secure: true });
 }
 
-function readToken(c: Context) {
+export function readToken(c: Context) {
   const header = c.req.header("authorization");
   if (header?.startsWith("Bearer ")) return header.slice("Bearer ".length);
   return getCookie(c, SESSION_COOKIE);
@@ -87,7 +88,9 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     .where(and(eq(sessions.tokenHash, await sha256Hex(token)), eq(members.teamId, teams.id)));
 
   const ended = row?.member.endsOn != null && row.member.endsOn <= now;
-  if (!row || row.session.expiresAt <= now || row.member.status !== "active" || ended) {
+  // A membership unlinked from this account (Reset sign-in, or a new email) no longer lets the account in.
+  const unlinked = row !== undefined && row.member.userId !== row.session.userId;
+  if (!row || row.session.expiresAt <= now || row.member.status !== "active" || ended || unlinked) {
     if (row) await db.delete(sessions).where(eq(sessions.id, row.session.id));
     if (getCookie(c, SESSION_COOKIE) !== undefined) clearSessionCookie(c);
     // Returned rather than thrown: a thrown error's response would lose the cookie above.
@@ -106,6 +109,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   let allowed: Promise<string[]> | undefined;
   c.set("auth", {
     sessionId: row.session.id,
+    userId: row.session.userId,
     member: row.member,
     team: row.team,
     allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, row.member, row.team.id)),

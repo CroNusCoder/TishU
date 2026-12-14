@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { notifications, teams } from "../src/db/schema";
 import { notify, notifyAdmins, type Runtime, snippet } from "../src/notify";
 import { as, call, db, makeTeam } from "./helpers";
+import { googleSignIn } from "./google";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
 
@@ -221,11 +222,8 @@ describe("member joined: owners and admins, right away", () => {
     const team = await makeTeam();
     const email = `newcomer-${team.teamId.toLowerCase()}@example.com`;
     const newcomer = await team.addMember("Newcomer", "member", "invited", null, email);
-    const res = await call("/api/auth/dev", {
-      body: { email },
-      headers: { origin: "https://tishu.test" },
-    });
-    expect(res.status).toBe(200);
+    const { session } = await googleSignIn(email);
+    expect(session).toBeDefined();
     expect((await items(team.adminId))[0]).toMatchObject({
       kind: "joined",
       title: "Newcomer",

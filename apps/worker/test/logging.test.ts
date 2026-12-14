@@ -36,7 +36,7 @@ describe("request ids", () => {
   });
 
   it("a too-large body still gets the plain-words reply", async () => {
-    const res = await exports.default.fetch("https://tishu.test/api/auth/dev", {
+    const res = await exports.default.fetch("https://tishu.test/api/auth/signout", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://tishu.test" },
       body: JSON.stringify({ code: "x".repeat(300 * 1024) }),

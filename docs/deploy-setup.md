@@ -89,13 +89,44 @@ waits for your click.
 Set each one per environment with `pnpm exec wrangler secret put <NAME> --env staging` and again with
 `--env production`, from `apps/worker`. Never commit them, and use a different value for each environment.
 
-| Name                | Needed from     | Value                                                                          |
-| ------------------- | --------------- | ------------------------------------------------------------------------------ |
-| `CODE_PEPPER`       | now, until 1.06 | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
-| `VAPID_PRIVATE_KEY` | now             | The private half of the VAPID key pair (see the push step)                     |
+| Name                   | Needed from | Value                                                                          |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `CODE_PEPPER`          | now         | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `VAPID_PRIVATE_KEY`    | now         | The private half of the VAPID key pair (see the push step)                     |
+| `GOOGLE_CLIENT_ID`     | 1.06        | The OAuth client's ID, from Google Cloud (below)                               |
+| `GOOGLE_CLIENT_SECRET` | 1.06        | The same client's secret                                                       |
 
-Step 1.06 replaces `CODE_PEPPER` with the Google sign-in secrets, and later steps add their own; each step's
-"You do first" says which.
+`CODE_PEPPER` now protects only phone pairing codes. Later steps add their own secrets; each step's "You do first"
+says which.
+
+### Google sign-in (step 1.06)
+
+Without both Google secrets the Join screen says sign-in is unavailable, and nobody can get in.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project for TishU.
+2. **APIs & Services → OAuth consent screen**: choose **External**; add only the `openid`, `email` and
+   `profile` scopes; then **Publish app**. An app left in Testing only lets in the test users you list.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Add these
+   **Authorised redirect URIs**:
+   - `http://localhost:5173/api/auth/google/callback` and `http://localhost:8787/api/auth/google/callback`
+     (only if you want to try real Google locally)
+   - `https://<staging domain>/api/auth/google/callback`
+   - `https://<production domain>/api/auth/google/callback`
+4. Copy the client ID and secret, and set them with `wrangler secret put GOOGLE_CLIENT_ID` and
+   `wrangler secret put GOOGLE_CLIENT_SECRET` for staging and again for production.
+5. Locally you need none of this: `.dev.vars` sets both to `fake`, which shows a stand-in Google page where you
+   type any invited email. `fake` is refused everywhere except `ENVIRONMENT=local`. To try real Google locally,
+   put the real values in `apps/worker/.dev.vars` instead.
+
+### The first owner
+
+After the first deploy to an environment, create the team and invite yourself as owner:
+
+```powershell
+pnpm admin:bootstrap --env production --team "<team name>" --timezone Asia/Kolkata --email <your Google address>
+```
+
+Then open the app, choose **Continue with Google** and pick that account. It prints nothing secret.
 
 Each deployed environment runs a cron trigger every 5 minutes, which sends real reminders and summaries to whoever
 is on that environment.

@@ -1,21 +1,25 @@
-import { signInResponseSchema } from "@tishu/shared";
+import { meResponseSchema } from "@tishu/shared";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { buildBootstrap, ownerEmailStatements, parseBootstrapArgs } from "../src/db/bootstrap";
 import { members, sessions, teams } from "../src/db/schema";
 import { call, db, signIn } from "./helpers";
+import { bearer, googleSignIn } from "./google";
 
 const run = (statements: string[]) =>
   env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 
-const devSignIn = (email: string) =>
-  call("/api/auth/dev", { body: { email }, headers: { origin: "https://tishu.test" } });
-
 describe("buildBootstrap", () => {
   // Storage is shared within this file, and team slugs are unique, so each team that is saved needs its own name.
   const build = (teamName: string, ownerEmail: string) =>
-    buildBootstrap({ teamName, ownerName: "Owner", ownerEmail, now: Date.now() });
+    buildBootstrap({
+      teamName,
+      ownerName: "Owner",
+      ownerEmail,
+      timeZone: "Asia/Kolkata",
+      now: Date.now(),
+    });
 
   it("makes no code or secret of any kind", () => {
     const sql = build("Kovaan", "owner@example.com").join("\n");
@@ -31,19 +35,34 @@ describe("buildBootstrap", () => {
       .where(eq(members.email, "founder@example.com"));
     expect(owner).toMatchObject({ name: "Owner", role: "owner", status: "invited", userId: null });
 
-    const res = await devSignIn("founder@example.com");
-    expect(res.status).toBe(200);
-    const body = signInResponseSchema.parse(await res.json());
+    const { session, location } = await googleSignIn("founder@example.com");
+    expect(location).toBe("/welcome");
+    const res = await call("/api/me", { headers: bearer(session ?? "") });
+    const body = meResponseSchema.parse(await res.json());
     expect(body.member).toMatchObject({ name: "Owner", role: "owner" });
     expect(body.team.name).toBe("Kovaan");
   });
 
-  it("gives the team a slug and task prefix from its name", async () => {
+  it("gives the team a slug and task prefix from its name, and the timezone it's given", async () => {
     await run(build("Acme Robotics", "acme@example.com"));
     const team = await env.DB.prepare(
       "SELECT slug, task_prefix, timezone FROM teams WHERE name = 'Acme Robotics'",
     ).first();
     expect(team).toEqual({ slug: "acme-robotics", task_prefix: "ACM", timezone: "Asia/Kolkata" });
+
+    await run(
+      buildBootstrap({
+        teamName: "Berlin Works",
+        ownerName: "Owner",
+        ownerEmail: "berlin@example.com",
+        timeZone: "Europe/Berlin",
+        now: Date.now(),
+      }),
+    );
+    const berlin = await env.DB.prepare(
+      "SELECT timezone FROM teams WHERE name = 'Berlin Works'",
+    ).first();
+    expect(berlin).toEqual({ timezone: "Europe/Berlin" });
   });
 
   it("--set-owner-email moves the owner to a new address and signs them out", async () => {
@@ -63,8 +82,8 @@ describe("buildBootstrap", () => {
     const [after] = await db().select().from(members).where(eq(members.id, owner.id));
     expect(after).toMatchObject({ email: "new@example.com", status: "invited", userId: null });
     expect(await db().select().from(sessions).where(eq(sessions.memberId, owner.id))).toEqual([]);
-    expect((await devSignIn("lost@example.com")).status).toBe(401);
-    expect((await devSignIn("new@example.com")).status).toBe(200);
+    expect((await googleSignIn("lost@example.com")).location).toMatch(/error=not_invited/);
+    expect((await googleSignIn("new@example.com")).session).toBeDefined();
     const [team] = await db().select().from(teams).where(eq(teams.id, owner.teamId));
     expect(team?.name).toBe("Lost Labs");
   });
@@ -93,6 +112,18 @@ describe("parseBootstrapArgs", () => {
     );
   });
 
+  it("takes the team's timezone, and refuses one that isn't real", () => {
+    expect(
+      parseBootstrapArgs(["--env", "staging", ...email, "--timezone", "America/New_York"]).timeZone,
+    ).toBe("America/New_York");
+    expect(() =>
+      parseBootstrapArgs(["--env", "staging", ...email, "--timezone", "Mars/Olympus"]),
+    ).toThrow(/--timezone/);
+    expect(parseBootstrapArgs(["--env", "staging", ...email, "--team", "Acme"]).teamName).toBe(
+      "Acme",
+    );
+  });
+
   it("refuses anything it doesn't know", () => {
     expect(() => parseBootstrapArgs(["--env", "staging", ...email, "--force"])).toThrow(/Unknown/);
     expect(() => parseBootstrapArgs(["--env", "staging", ...email, "--reissue"])).toThrow(
@@ -107,6 +138,7 @@ describe("parseBootstrapArgs", () => {
       teamName: "Kovaan",
       ownerName: "Owner",
       ownerEmail: "owner@example.com",
+      timeZone: "Asia/Kolkata",
       setOwnerEmail: false,
     });
     expect(

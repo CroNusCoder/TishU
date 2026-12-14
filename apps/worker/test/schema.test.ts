@@ -71,6 +71,7 @@ describe("schema", () => {
       teams_slug_idx: ["slug"],
       notifications_member_read_idx: ["member_id", "read_at"],
       sessions_token_hash_idx: ["token_hash"],
+      sessions_user_idx: ["user_id"],
       members_team_email_idx: ["team_id", "email"],
       reminders_fire_sent_idx: ["fire_at", "sent_at"],
     };
@@ -120,7 +121,6 @@ describe("constraints", () => {
     const row: Record<string, string | number> = {
       id: ulid(),
       name: "T",
-      team_code: `T-${ulid()}`,
       changed_at: 0,
       created_at: 0,
       ...overrides,
@@ -225,10 +225,8 @@ describe("migration 0005 on teams that already exist", () => {
     .filter((s) => s.startsWith("UPDATE `teams`") || s.includes("`teams_slug_idx`"));
 
   const addOldTeam = async (id: string, name: string) => {
-    await env.DB.prepare(
-      "INSERT INTO teams (id, name, team_code, changed_at, created_at) VALUES (?, ?, ?, 0, 0)",
-    )
-      .bind(id, name, `CODE-${id}`)
+    await env.DB.prepare("INSERT INTO teams (id, name, changed_at, created_at) VALUES (?, ?, 0, 0)")
+      .bind(id, name)
       .run();
     return id;
   };
@@ -269,8 +267,8 @@ describe("migration 0006 on members that already exist", () => {
 
   const team = (id: string) =>
     env.DB.prepare(
-      "INSERT INTO teams (id, name, slug, team_code, changed_at, created_at) VALUES (?, ?, ?, ?, 0, 0)",
-    ).bind(id, `Team ${id}`, `team-${id.toLowerCase()}`, `CODE-${id}`);
+      "INSERT INTO teams (id, name, slug, changed_at, created_at) VALUES (?, ?, ?, 0, 0)",
+    ).bind(id, `Team ${id}`, `team-${id.toLowerCase()}`);
   const member = (
     id: string,
     teamId: string,

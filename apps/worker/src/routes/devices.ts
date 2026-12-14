@@ -197,7 +197,8 @@ pair.post("/", async (c) => {
     : [];
 
   const ended = row?.member.endsOn != null && row.member.endsOn <= now;
-  if (!row || row.member.status !== "active" || ended) {
+  const userId = row?.member.userId;
+  if (!row || row.member.status !== "active" || ended || !userId) {
     await clearOldAttempts(db, now);
     throw apiError(401, "invalid_code");
   }
@@ -206,7 +207,7 @@ pair.post("/", async (c) => {
 
   const { member, team } = row;
   const session = await newSession(
-    { teamId: team.id, memberId: member.id },
+    { userId, teamId: team.id, memberId: member.id },
     member.endsOn,
     now,
     body.deviceName ?? null,

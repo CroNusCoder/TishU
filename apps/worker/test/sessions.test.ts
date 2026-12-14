@@ -126,7 +126,7 @@ describe("auth middleware", () => {
     ["GET", "/api/members"],
     ["POST", "/api/members"],
     ["GET", "/api/members/options"],
-    ["POST", "/api/logout"],
+    ["POST", "/api/logout/all"],
     ["GET", "/api/projects/x"],
     ["GET", "/api/tasks/x"],
     ["GET", "/api/anything-new"],
@@ -143,18 +143,28 @@ describe("auth middleware", () => {
 
   it.each([
     ["GET", "/api/health", 200],
-    ["POST", "/api/auth/dev", 400],
+    ["POST", "/api/auth/signout", 200],
     ["GET", `/api/clip/${"a".repeat(64)}`, 404],
   ] as const)("leaves %s %s public", async (method, path, status) => {
     const res = await call(path, {
       method,
       ...(method === "POST" && {
-        body: { email: "not an email" },
-        headers: { "cf-connecting-ip": "198.51.100.9" },
+        body: {},
+        headers: { origin: "https://tishu.test" },
       }),
     });
     expect(res.status).toBe(status);
     expect((await res.json()) as object).not.toEqual(errorBody("unauthorized"));
+  });
+
+  it("the dev-only sign-in from step 1.05 is gone", async () => {
+    const team = await makeTeam();
+    const res = await call("/api/auth/dev", {
+      body: { email: "member@example.com" },
+      headers: { origin: "https://tishu.test" },
+    });
+    expect(res.status).toBe(404);
+    expect(await as(team.adminId, "/api/me")).toHaveProperty("status", 200);
   });
 
   it("the old dev sign-in header no longer signs anyone in", async () => {
@@ -171,15 +181,35 @@ describe("auth middleware", () => {
   });
 });
 
-describe("POST /api/logout", () => {
+describe("POST /api/auth/signout", () => {
   it("ends this session only", async () => {
     const team = await makeTeam();
     const phone = await signIn(team.internId);
     const laptop = await signIn(team.internId);
-    const res = await call("/api/logout", { body: {}, headers: bearer(phone.token) });
+    const res = await call("/api/auth/signout", { body: {}, headers: bearer(phone.token) });
     expect(res.status).toBe(200);
     expect((await call("/api/me", { headers: bearer(phone.token) })).status).toBe(401);
     expect((await call("/api/me", { headers: bearer(laptop.token) })).status).toBe(200);
+  });
+
+  it("ends a cookie session and clears the cookie", async () => {
+    const team = await makeTeam();
+    const { token } = await signIn(team.internId);
+    const res = await call("/api/auth/signout", {
+      body: {},
+      headers: { origin: "https://tishu.test", cookie: `tishu_session=${token}` },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toMatch(/tishu_session=;.*Max-Age=0/);
+    expect((await call("/api/me", { headers: bearer(token) })).status).toBe(401);
+  });
+
+  it("is fine with no session at all", async () => {
+    const res = await call("/api/auth/signout", {
+      body: {},
+      headers: { origin: "https://tishu.test" },
+    });
+    expect(res.status).toBe(200);
   });
 });
 
