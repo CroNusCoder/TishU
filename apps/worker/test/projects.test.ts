@@ -1,8 +1,8 @@
 import { type ProjectNode, projectTreeResponseSchema } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
-import { projects, tasks, teams } from "../src/db/schema";
+import { auditLog, members, projects, tasks, teams } from "../src/db/schema";
 import { as, call, db, errorBody, makeTeam } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -433,5 +433,178 @@ describe("admin project changes", () => {
     [{ name: "X", parentId: "a b" }],
   ])("rejects the new project %j", async (body) => {
     expect((await create(body)).status).toBe(400);
+  });
+});
+
+describe("step 1.09: the tree's owners, guests and leads", () => {
+  it("each node says who is in charge and whether this person can manage it", async () => {
+    const { team, root, labs, coding, website } = await makeTree();
+    const lead = await team.addMember("Lead", "lead");
+    await team.own(lead, labs);
+
+    const forLead = await treeFor(lead);
+    expect(find(forLead, labs)).toMatchObject({ ownerMemberId: lead, canManage: true });
+    expect(find(forLead, coding)).toMatchObject({ ownerMemberId: null, canManage: true });
+    for (const other of [root, website]) expect(find(forLead, other)?.canManage, other).toBe(false);
+
+    const forAdmin = await treeFor(team.adminId);
+    for (const id of [root, labs, coding, website])
+      expect(find(forAdmin, id)?.canManage).toBe(true);
+
+    const forMember = await treeFor(team.internId);
+    for (const id of [root, labs, coding, website])
+      expect(find(forMember, id)?.canManage).toBe(false);
+  });
+
+  it("a guest sees only the projects they were given and what's under them, as roots, with their counts", async () => {
+    const { team, root, labs, coding, electronics, website } = await makeTree();
+    const guest = await team.addMember("Guest", "guest");
+    await team.grant(guest, labs);
+    await addTask(team, coding, { status: "todo" });
+    await addTask(team, website, { status: "todo" });
+
+    const roots = await treeFor(guest);
+    expect(roots.map((r) => r.id)).toEqual([labs]);
+    expect(roots[0]).toMatchObject({ parentId: null, open: 1, canManage: false });
+    expect(find(roots, coding)).toBeDefined();
+    expect(find(roots, electronics)).toBeDefined();
+    expect(find(roots, root)).toBeUndefined();
+    expect(find(roots, website)).toBeUndefined();
+  });
+
+  it("a guest with nothing given sees an empty tree", async () => {
+    const { team } = await makeTree();
+    const guest = await team.addMember("Guest", "guest");
+    expect(await treeFor(guest)).toEqual([]);
+  });
+});
+
+describe("step 1.09: a lead edits only under their own branches", () => {
+  const setup = async () => {
+    const tree = await makeTree();
+    const lead = await tree.team.addMember("Lead", "lead");
+    await tree.team.own(lead, tree.labs);
+    return { ...tree, lead };
+  };
+  const create = (who: string, body: Record<string, unknown>) => as(who, "/api/projects", { body });
+  const patch = (who: string, id: string, body: Record<string, unknown>) =>
+    as(who, `/api/projects/${id}`, { method: "PATCH", body });
+  const archive = (who: string, id: string) => as(who, `/api/projects/${id}/archive`, { body: {} });
+  const stored = async (id: string) =>
+    (await db().select().from(projects).where(eq(projects.id, id)))[0];
+
+  it("adds, renames, moves inside and archives within their branch", async () => {
+    const { lead, labs, coding, electronics } = await setup();
+    const res = await create(lead, { name: "Robotics", parentId: labs, ownerMemberId: lead });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    expect(await stored(id)).toMatchObject({ parentId: labs, ownerMemberId: lead });
+
+    expect((await patch(lead, coding, { name: "Code Lab", status: "live" })).status).toBe(200);
+    expect((await patch(lead, electronics, { parentId: coding })).status).toBe(200);
+    expect(await stored(electronics)).toMatchObject({ parentId: coding });
+    expect((await archive(lead, id)).status).toBe(200);
+    expect((await stored(id))?.archivedAt).not.toBeNull();
+  });
+
+  it("can't add at the top level or outside their branch", async () => {
+    const { lead, root, website } = await setup();
+    expect((await create(lead, { name: "Mine" })).status).toBe(404);
+    expect((await create(lead, { name: "Mine", parentId: root })).status).toBe(404);
+    expect((await create(lead, { name: "Mine", parentId: website })).status).toBe(404);
+  });
+
+  it("can't edit, archive or reparent anything outside their branch", async () => {
+    const { lead, root, website } = await setup();
+    expect((await patch(lead, website, { name: "Taken" })).status).toBe(404);
+    expect((await patch(lead, root, { status: "live" })).status).toBe(404);
+    expect((await archive(lead, website)).status).toBe(404);
+    expect(await stored(website)).toMatchObject({ name: "Website", archivedAt: null });
+  });
+
+  it("can't move a project out of their branch, or their branch to the top level", async () => {
+    const { lead, labs, coding, root, website } = await setup();
+    expect((await patch(lead, coding, { parentId: website })).status).toBe(404);
+    expect((await patch(lead, coding, { parentId: null })).status).toBe(404);
+    expect((await patch(lead, labs, { parentId: null })).status).toBe(404);
+    expect(await stored(coding)).toMatchObject({ parentId: labs });
+    expect(await stored(labs)).toMatchObject({ parentId: root });
+  });
+
+  it("can't pull a project from elsewhere into their branch", async () => {
+    const { lead, labs, website } = await setup();
+    expect((await patch(lead, website, { parentId: labs })).status).toBe(404);
+    expect(await stored(website)).toMatchObject({ name: "Website" });
+  });
+
+  it("a lead with no branch of their own, a member and a guest can't change any project", async () => {
+    const { team, labs, coding } = await setup();
+    const otherLead = await team.addMember("Other lead", "lead");
+    const guest = await team.addMember("Guest", "guest");
+    await team.grant(guest, labs);
+    for (const who of [otherLead, team.internId, guest]) {
+      expect((await create(who, { name: "X", parentId: labs })).status, who).toBe(404);
+      expect((await patch(who, coding, { name: "X" })).status, who).toBe(404);
+      expect((await archive(who, coding)).status, who).toBe(404);
+    }
+  });
+});
+
+describe("step 1.09: loops, owners and the audit log", () => {
+  it("refuses a move under a grandchild, and moving a project under itself", async () => {
+    const { team, root, coding } = await makeTree();
+    const deep = await team.addProject("Deep", coding);
+    for (const parentId of [deep, coding, root]) {
+      const res = await as(team.adminId, `/api/projects/${root}`, {
+        method: "PATCH",
+        body: { parentId },
+      });
+      expect(res.status, parentId).toBe(400);
+    }
+  });
+
+  it("puts only an invited or active member of the same team in charge", async () => {
+    const { team, labs } = await makeTree();
+    const other = await makeTeam();
+    const revoked = await team.addMember("Gone", "lead");
+    await db().update(members).set({ status: "revoked" }).where(eq(members.id, revoked));
+    const res = (ownerMemberId: string) =>
+      as(team.adminId, `/api/projects/${labs}`, { method: "PATCH", body: { ownerMemberId } });
+    expect((await res(other.memberId)).status).toBe(400);
+    expect((await res(revoked)).status).toBe(400);
+  });
+
+  it("lists who can be put in charge for anyone who manages a project, and 404 for everyone else", async () => {
+    const { team, labs } = await makeTree();
+    const lead = await team.addMember("Lead", "lead");
+    await team.own(lead, labs);
+    for (const who of [team.adminId, lead]) {
+      const res = await as(who, "/api/projects/owners");
+      expect(res.status).toBe(200);
+      const { people } = (await res.json()) as { people: { id: string; role: string }[] };
+      expect(people.map((p) => p.id)).toContain(lead);
+      expect(people.map((p) => p.id)).toContain(team.adminId);
+    }
+    expect((await as(team.memberId, "/api/projects/owners")).status).toBe(404);
+    expect((await as(team.internId, "/api/projects/owners")).status).toBe(404);
+  });
+
+  it("writes an audit row for every change", async () => {
+    const { team, labs } = await makeTree();
+    const res = await as(team.adminId, "/api/projects", { body: { name: "New", parentId: labs } });
+    const { id } = (await res.json()) as { id: string };
+    await as(team.adminId, `/api/projects/${id}`, { method: "PATCH", body: { name: "Renamed" } });
+    await as(team.adminId, `/api/projects/${id}/archive`, { body: {} });
+    const rows = await db()
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.teamId, team.teamId), eq(auditLog.targetId, id)));
+    expect(rows.map((r) => r.action).sort()).toEqual([
+      "project.archived",
+      "project.created",
+      "project.updated",
+    ]);
+    expect(rows.every((r) => r.actorId === team.adminId && r.targetKind === "project")).toBe(true);
+    expect(rows.find((r) => r.action === "project.updated")?.detail).toEqual({ fields: ["name"] });
   });
 });

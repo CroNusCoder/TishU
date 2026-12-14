@@ -1,6 +1,7 @@
 import {
   PROJECT_STATUSES,
   type ProjectNode,
+  projectOwnerOptionsResponseSchema,
   type ProjectStatus,
   projectResponseSchema,
   projectStatusSchema,
@@ -11,6 +12,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { useCan } from "@/lib/me";
+
+type Person = { id: string; name: string };
 
 const STATUS_LABELS: Record<ProjectStatus, string> = {
   live: "Live",
@@ -63,11 +67,14 @@ function ParentSelect({
   label,
   value,
   options,
+  allowTop,
   onChange,
 }: {
   label: string;
   value: string | null;
   options: Flat[];
+  /** Only owners and admins can put a project at the top level. */
+  allowTop: boolean;
   onChange: (parentId: string | null) => void;
 }) {
   return (
@@ -77,7 +84,11 @@ function ParentSelect({
       onChange={(e) => onChange(e.target.value || null)}
       className={control}
     >
-      <option value="">Top level</option>
+      {(allowTop || value === null) && (
+        <option value="" disabled={!allowTop}>
+          Top level
+        </option>
+      )}
       {options.map(({ node, depth }) => (
         <option key={node.id} value={node.id}>
           {indent(depth)}
@@ -88,21 +99,76 @@ function ParentSelect({
   );
 }
 
+function OwnerSelect({
+  label,
+  value,
+  people,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  people: Person[];
+  onChange: (ownerMemberId: string | null) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+      className={control}
+    >
+      <option value="">No one in charge</option>
+      {people.map((person) => (
+        <option key={person.id} value={person.id}>
+          {person.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function ProjectRow({
   flat,
   all,
+  people,
+  allowTop,
   onUpdate,
   onArchive,
 }: {
   flat: Flat;
   all: Flat[];
+  people: Person[];
+  allowTop: boolean;
   onUpdate: (id: string, change: UpdateProjectRequest) => void;
   onArchive: (node: ProjectNode) => void;
 }) {
   const { node, depth } = flat;
   const [name, setName] = useState(node.name);
   const inside = new Set(allIds(node));
-  const moveOptions = all.filter((option) => !inside.has(option.node.id));
+  // A lead can only move a project somewhere else they manage.
+  const moveOptions = all.filter((option) => !inside.has(option.node.id) && option.node.canManage);
+  const ownerName = people.find((person) => person.id === node.ownerMemberId)?.name;
+
+  if (!node.canManage) {
+    return (
+      <li
+        data-testid="project-row"
+        className="flex flex-wrap items-center gap-2 border-t border-muted px-3.5 py-3 text-muted-foreground first:border-t-0"
+      >
+        <span aria-hidden="true" className="flex-none font-mono">
+          {indent(depth)}
+        </span>
+        <span className="font-semibold text-foreground">{node.name}</span>
+        <span className="text-sm">
+          {STATUS_LABELS[node.status]}
+          {ownerName ? ` · ${ownerName} in charge` : ""}
+        </span>
+        <span className="ml-auto text-xs">
+          {node.open} open · {node.overdue} overdue · {node.done} done
+        </span>
+      </li>
+    );
+  }
 
   return (
     <li
@@ -136,7 +202,14 @@ function ProjectRow({
           label={`Move ${node.name} under`}
           value={node.parentId}
           options={moveOptions}
+          allowTop={allowTop}
           onChange={(parentId) => onUpdate(node.id, { parentId })}
+        />
+        <OwnerSelect
+          label={`Who is in charge of ${node.name}`}
+          value={node.ownerMemberId}
+          people={people}
+          onChange={(ownerMemberId) => onUpdate(node.id, { ownerMemberId })}
         />
         <button
           type="button"
@@ -156,13 +229,20 @@ function ProjectRow({
 export function Projects() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
-  const [parentId, setParentId] = useState<string | null>(null);
+  const [chosenParent, setParentId] = useState<string | null | undefined>(undefined);
   const [status, setStatus] = useState<ProjectStatus>("planned");
+  const [ownerMemberId, setOwner] = useState<string | null>(null);
+  const allowTop = useCan("manage_projects", { projectId: null });
 
   const tree = useQuery({
     queryKey: queryKeys.projectTree,
     queryFn: () => api.get(projectTreeResponseSchema, "/api/projects/tree"),
   });
+  const owners = useQuery({
+    queryKey: queryKeys.projectOwners,
+    queryFn: () => api.get(projectOwnerOptionsResponseSchema, "/api/projects/owners"),
+  });
+  const people = owners.data?.people ?? [];
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.projectTree }),
@@ -171,7 +251,8 @@ export function Projects() {
     ]);
 
   const add = useMutation({
-    mutationFn: () => api.post(projectResponseSchema, "/api/projects", { name, parentId, status }),
+    mutationFn: () =>
+      api.post(projectResponseSchema, "/api/projects", { name, parentId, status, ownerMemberId }),
     onSuccess: () => {
       setName("");
       return refresh();
@@ -188,6 +269,10 @@ export function Projects() {
   });
 
   const flat = flatten(tree.data?.roots ?? []);
+  const managed = flat.filter((item) => item.node.canManage);
+  // A lead's new project goes under one of their own branches; nobody picks "Top level" by accident.
+  const parentId =
+    chosenParent !== undefined ? chosenParent : allowTop ? null : (managed[0]?.node.id ?? null);
   const failed = add.isError || update.isError || archive.isError;
 
   return (
@@ -216,13 +301,23 @@ export function Projects() {
           <ParentSelect
             label="New project under"
             value={parentId}
-            options={flat}
+            options={managed}
+            allowTop={allowTop}
             onChange={setParentId}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <span className={fieldLabel}>Status</span>
           <StatusSelect label="New project status" value={status} onChange={setStatus} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>In charge</span>
+          <OwnerSelect
+            label="Who is in charge of the new project"
+            value={ownerMemberId}
+            people={people}
+            onChange={setOwner}
+          />
         </div>
         <button
           type="submit"
@@ -251,6 +346,8 @@ export function Projects() {
             key={`${item.node.id}:${item.node.name}`}
             flat={item}
             all={flat}
+            people={people}
+            allowTop={allowTop}
             onUpdate={(id, change) => update.mutate({ id, change })}
             onArchive={(node) => {
               const under = node.children.length > 0 ? " and everything under it" : "";

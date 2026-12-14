@@ -24,7 +24,9 @@ const node = (id: string, children: ProjectNode[] = []): ProjectNode => ({
   overdue: 0,
   done: 0,
   people: [],
+  ownerMemberId: null,
   canContribute: true,
+  canManage: false,
   children,
 });
 

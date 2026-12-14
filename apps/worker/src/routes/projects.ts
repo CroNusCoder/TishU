@@ -1,25 +1,29 @@
 import {
+  type Actor,
+  can,
   createProjectRequestSchema,
   idSchema,
+  type ProjectOwnerOptionsResponse,
   type ProjectNode,
   type ProjectPerson,
   type ProjectStatus,
   type ProjectTreeResponse,
   updateProjectRequestSchema,
 } from "@tishu/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { ensure } from "../auth/permissions";
+import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
-import { members, projects as projectsTable, teams } from "../db/schema";
+import { auditLog, members, projects as projectsTable, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
 type ProjectRow = {
   id: string;
   parent_id: string | null;
+  owner_member_id: string | null;
   name: string;
   status: ProjectStatus;
   sort: number;
@@ -35,13 +39,14 @@ type TaskCountRow = {
 
 /**
  * Every project in the team, the task counts for each project and person, and everyone's names. The tree is the one thing not
- * limited to the member's allowed projects: everyone sees names, status, counts and people, and nothing from inside a task.
- * Rolling up in the Worker reads far fewer rows than a recursive query that walks every branch from every project.
+ * limited to the member's allowed projects (tech-plan §10): everyone but guests sees names, status, counts and people, and
+ * nothing from inside a task. Rolling up in the Worker reads far fewer rows than a recursive query that walks every branch
+ * from every project (docs/plans/1.09.md).
  */
 function loadTreeData(db: Db, teamId: string, now: number) {
   return Promise.all([
     db.all<ProjectRow>(sql`
-      SELECT id, parent_id, name, status, sort FROM projects
+      SELECT id, parent_id, owner_member_id, name, status, sort FROM projects
       WHERE team_id = ${teamId} AND archived_at IS NULL
       ORDER BY sort, name`),
     db.all<TaskCountRow>(sql`
@@ -88,11 +93,14 @@ function rollUp(
 }
 
 function buildTree(
-  rows: ProjectRow[],
+  allRows: ProjectRow[],
   countRows: TaskCountRow[],
   memberRows: { id: string; name: string }[],
   allowedIds: Set<string>,
+  actor: Actor,
 ): ProjectNode[] {
+  // A guest sees only the projects they were given and what's under them; those become their roots.
+  const rows = actor.role === "guest" ? allRows.filter((r) => allowedIds.has(r.id)) : allRows;
   const nodes = new Map<string, ProjectNode>(
     rows.map((r) => [
       r.id,
@@ -106,7 +114,9 @@ function buildTree(
         overdue: 0,
         done: 0,
         people: [],
+        ownerMemberId: r.owner_member_id,
         canContribute: allowedIds.has(r.id),
+        canManage: can(actor, "manage_projects", { projectId: r.id }),
         children: [],
       },
     ]),
@@ -177,18 +187,52 @@ async function checkOwner(db: Db, teamId: string, memberId: string | null | unde
   if (!row) throw apiError(400, "bad_request");
 }
 
+const audit = (
+  db: Db,
+  ids: { teamId: string; actorId: string; targetId: string },
+  action: "project.created" | "project.updated" | "project.archived",
+  at: number,
+  detail?: Record<string, unknown>,
+) =>
+  db.insert(auditLog).values({
+    id: ulid(at),
+    teamId: ids.teamId,
+    actorId: ids.actorId,
+    action,
+    targetKind: "project",
+    targetId: ids.targetId,
+    detail,
+    at,
+  });
+
 export const projects = new Hono<AppEnv>();
 
 projects.get("/tree", async (c) => {
   const db = getDb(c.env);
   const { team, allowedProjectIds } = c.var.auth;
-  const [[rows, countRows, memberRows], allowedIds] = await Promise.all([
+  const [[rows, countRows, memberRows], allowedIds, actor] = await Promise.all([
     loadTreeData(db, team.id, Date.now()),
     allowedProjectIds(),
+    actorFor(c.var.auth),
   ]);
   return c.json<ProjectTreeResponse>({
-    roots: buildTree(rows, countRows, memberRows, new Set(allowedIds)),
+    roots: buildTree(rows, countRows, memberRows, new Set(allowedIds), actor),
   });
+});
+
+/** Who can be put in charge, for anyone who can manage at least one project. Everyone else gets a 404. */
+projects.get("/owners", async (c) => {
+  const { team } = c.var.auth;
+  const actor = await actorFor(c.var.auth);
+  const managesSome =
+    can(actor, "manage_projects", { projectId: null }) || actor.ownBranchIds.length > 0;
+  if (!managesSome) throw apiError(404, "not_found");
+  const people = await getDb(c.env)
+    .select({ id: members.id, name: members.name, role: members.role })
+    .from(members)
+    .where(and(eq(members.teamId, team.id), inArray(members.status, ["invited", "active"])))
+    .orderBy(asc(members.name));
+  return c.json<ProjectOwnerOptionsResponse>({ people });
 });
 
 projects.get("/:id", async (c) => {
@@ -250,6 +294,12 @@ projects.post("/", async (c) => {
       createdAt: now,
     }),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+    audit(
+      db,
+      { teamId: team.id, actorId: c.var.auth.member.id, targetId: id },
+      "project.created",
+      now,
+    ),
   ]);
   return c.json({ id }, 201);
 });
@@ -283,6 +333,13 @@ projects.patch("/:id", async (c) => {
       .set(body)
       .where(and(eq(projectsTable.id, project.id), eq(projectsTable.teamId, team.id))),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+    audit(
+      db,
+      { teamId: team.id, actorId: c.var.auth.member.id, targetId: project.id },
+      "project.updated",
+      now,
+      { fields: Object.keys(body).sort() },
+    ),
   ]);
   return c.json({ id: project.id });
 });
@@ -301,6 +358,13 @@ projects.post("/:id/archive", async (c) => {
       .set({ archivedAt: now })
       .where(and(inArray(projectsTable.id, ids), eq(projectsTable.teamId, team.id))),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+    audit(
+      db,
+      { teamId: team.id, actorId: c.var.auth.member.id, targetId: project.id },
+      "project.archived",
+      now,
+      { projects: ids.length },
+    ),
   ]);
   return c.json({ id: project.id });
 });
