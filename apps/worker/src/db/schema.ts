@@ -621,8 +621,10 @@ export const taskSkills = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.taskId, t.skillId] }),
-    index("task_skills_skill_idx").on(t.skillId),
-    index("task_skills_team_idx").on(t.teamId),
+    // Two columns each, so a lookup by task or by skill inside a team never falls back to scanning the whole team's
+    // tags (step 2.14: the skills list read skills × tags before this).
+    index("task_skills_skill_team_idx").on(t.skillId, t.teamId),
+    index("task_skills_team_task_idx").on(t.teamId, t.taskId),
   ],
 );
 

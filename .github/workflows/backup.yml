@@ -1,10 +1,11 @@
 name: Backup
 
-# Every Sunday at 02:00 IST, when nobody is using it: an export holds up other database requests while it runs.
+# Every day at 02:00 IST, when nobody is using it: an export holds up other database requests while it runs.
+# The bucket keeps 30 days of them: a lifecycle rule deletes older ones (docs/runbook.md, "What the backups cover").
 # It has no `environment:`, so a required reviewer on production can't leave a backup waiting for approval.
 on:
   schedule:
-    - cron: "30 20 * * 6"
+    - cron: "30 20 * * *"
   workflow_dispatch:
 
 permissions:

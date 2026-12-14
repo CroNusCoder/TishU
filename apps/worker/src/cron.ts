@@ -1,3 +1,4 @@
+import { isReadOnly } from "./lib/read-only";
 import {
   HANDED_IN_STATUSES,
   isHandedIn,
@@ -528,6 +529,12 @@ export async function lastCronRun(db: Db) {
 }
 
 export function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // Read-only (step 2.14): every job writes, so none runs. They start again on the first run after it is turned off;
+  // a summary or nudge whose time passed meanwhile is skipped for that day.
+  if (isReadOnly(env)) {
+    log.info("Cron skipped: read-only");
+    return;
+  }
   const runtime: Runtime = {
     db: getDb(env),
     keys: env,

@@ -46,7 +46,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.11 · Certificates, letters and portfolios
 - [x] 2.12 · Handover on exit
 - [x] 2.13 · Polish and accessibility
-- [ ] 2.14 · Load test, backups and runbook
+- [x] 2.14 · Load test, backups and runbook
 - [ ] Gate C · Ready for outside teams
 
 ## Phase 3 — Connector, rhythm and the deep map

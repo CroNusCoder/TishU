@@ -12,6 +12,7 @@ import { describeError } from "./lib/http";
 import { withPageHeaders } from "./page-headers";
 import { log, newRequestId, withRequestId } from "./lib/log";
 import { limitByIp, limitBySession, limitPublic } from "./lib/rate-limit";
+import { readOnlyGuard } from "./lib/read-only";
 import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
@@ -101,6 +102,8 @@ app.use("/api/*", (c, next) =>
   isFileUpload(c.req.method, c.req.path) ? next() : limitBody(c, next),
 );
 app.use("/api/*", writeGuard);
+// After the origin check, before the session check: nothing is written while the app is read-only.
+app.use("/api/*", readOnlyGuard);
 const isPublic = (path: string) =>
   PUBLIC_PATHS.includes(path) ||
   path.startsWith("/api/auth/") ||
