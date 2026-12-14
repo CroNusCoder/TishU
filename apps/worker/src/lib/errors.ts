@@ -28,6 +28,8 @@ const MESSAGES: Record<string, string> = {
   not_blocked: "This check-in doesn't say anything is blocking them.",
   already_reviewed: "Someone has already reviewed this. Reload to see their answer.",
   email_taken: "Someone in this team already uses that email.",
+  too_many_skills:
+    "This team has a lot of skills already. Pick one from the list instead of adding another.",
   last_owner: "The team needs at least one owner, so this can't be changed.",
   method: "That action isn't allowed here.",
   not_found: "We couldn't find that.",
