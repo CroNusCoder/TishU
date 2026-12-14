@@ -2,7 +2,7 @@ import {
   onlyOneOwner,
   ApiError,
   canManageRole,
-  formatIstDateTime as formatRunTime,
+  formatZonedDateTime,
   formatIstDay,
   inviteMessage,
   listMembersResponseSchema,
@@ -16,6 +16,7 @@ import {
   teamHealthResponseSchema,
   zonedDay,
 } from "@tishu/shared";
+import { useTeamTimeZone } from "@/lib/me";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -556,6 +557,7 @@ type Panel =
     };
 
 export function Members() {
+  const timeZone = useTeamTimeZone();
   const queryClient = useQueryClient();
   const [panel, setPanel] = useState<Panel>({ kind: "add", key: 0 });
   const [actionError, setActionError] = useState<string | null>(null);
@@ -613,7 +615,7 @@ export function Members() {
           >
             Reminders may not be going out.{" "}
             {health.data.lastCronAt
-              ? `The last run was ${formatRunTime(health.data.lastCronAt)}.`
+              ? `The last run was ${formatZonedDateTime(health.data.lastCronAt, timeZone)}.`
               : "They haven't run yet."}
           </div>
         )}
@@ -699,7 +701,7 @@ export function Members() {
             key={panel.member.id}
             member={panel.member}
             isYou={panel.member.id === list.data?.youId}
-            timeZone={options.data?.timeZone ?? "Asia/Kolkata"}
+            timeZone={options.data?.timeZone ?? timeZone}
             projects={options.data?.projects ?? []}
             allowedRoles={allowedRoles}
             onDone={() => {

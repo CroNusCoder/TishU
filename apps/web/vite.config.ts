@@ -50,6 +50,11 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // xfwd tells the Worker which address the browser is on, so Google sends people back here (local only).
-    proxy: { "/api": { target: "http://127.0.0.1:8787", xfwd: true } },
+    proxy: {
+      "/api": { target: "http://127.0.0.1:8787", xfwd: true },
+      // Step 3.01: the connector's discovery documents and MCP endpoint, so a local MCP client can use this address.
+      "/.well-known/oauth-": { target: "http://127.0.0.1:8787", xfwd: true },
+      "^/mcp$": { target: "http://127.0.0.1:8787", xfwd: true },
+    },
   },
 });

@@ -38,6 +38,7 @@ export const ACTIONS = [
   "see_team_library",
   "see_branches_above",
   "submit_work",
+  "use_connector",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -215,6 +216,9 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   see_team_library: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   see_branches_above: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   submit_work: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  // The Claude connector (step 3.01) is for owners and admins until step 6.06 (fixed decision 11): approving it,
+  // every tool call made with it, and the team's list of connected apps.
+  use_connector: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

@@ -1,3 +1,4 @@
+import { viaSchema } from "./via";
 import { z } from "zod";
 
 const titleSchema = z.string().trim().min(1).max(200);
@@ -76,6 +77,7 @@ export const promptDetailSchema = promptSummarySchema.extend({
       authorName: z.string(),
       authorId: z.string(),
       createdAt: z.number(),
+      via: viaSchema,
       results: promptResultsSchema,
     }),
   ),

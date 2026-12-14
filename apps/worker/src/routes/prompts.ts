@@ -16,6 +16,7 @@ import { inIds } from "../auth/access";
 import { allowed, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
+  auditLog,
   members,
   promptAnswers,
   prompts as promptsTable,
@@ -26,7 +27,7 @@ import {
 import { apiError, parseJson } from "../lib/http";
 import { loadPromptResults, NO_RESULTS } from "../prompt-results";
 import { addToSearch, promptSearchText, removeFromSearch } from "../search";
-import type { AppEnv } from "../types";
+import { auditSource, type AppEnv, type AuthContext } from "../types";
 
 const MAX_PROMPTS = 200;
 const MAX_VERSIONS = 100;
@@ -38,6 +39,27 @@ const requirePromptEditor = createMiddleware<AppEnv>(async (c, next) => {
 
 const touchTeam = (db: Db, teamId: string, now: number) =>
   db.update(teams).set({ changedAt: now }).where(eq(teams.id, teamId));
+
+/** Step 3.01: prompt changes are audited, so a change made through the Claude connector is on record. */
+const audit = (
+  db: Db,
+  auth: AuthContext,
+  action: "prompt.created" | "prompt.updated" | "prompt.restored",
+  promptId: string,
+  at: number,
+  detail?: Record<string, unknown>,
+) =>
+  db.insert(auditLog).values({
+    id: ulid(at),
+    teamId: auth.team.id,
+    actorId: auth.member.id,
+    source: auditSource(auth),
+    action,
+    targetKind: "prompt",
+    targetId: promptId,
+    detail,
+    at,
+  });
 
 /** A prompt's fixed fields and its current version. Every prompt on a team is visible to everyone on it. */
 function selectPrompts(db: Db, teamId: string, id?: string) {
@@ -159,6 +181,7 @@ prompts.post("/", requirePromptEditor, async (c) => {
       version: 1,
       body: body.body,
       authorId: member.id,
+      via: c.var.auth.via,
       createdAt: now,
     }),
     addToSearch(db, {
@@ -169,6 +192,7 @@ prompts.post("/", requirePromptEditor, async (c) => {
       text: promptSearchText({ title: body.title, tag: body.tag ?? null, body: body.body }),
     }),
     touchTeam(db, team.id, now),
+    audit(db, c.var.auth, "prompt.created", id, now),
   ]);
   return c.json({ id }, 201);
 });
@@ -190,6 +214,7 @@ prompts.get("/:id", async (c) => {
         authorId: promptVersions.authorId,
         authorName: members.name,
         createdAt: promptVersions.createdAt,
+        via: promptVersions.via,
       })
       .from(promptVersions)
       .innerJoin(members, eq(members.id, promptVersions.authorId))
@@ -280,15 +305,23 @@ prompts.patch("/:id", requirePromptEditor, async (c) => {
         body: body.body ?? "",
         note: body.note ?? null,
         authorId: member.id,
+        via: c.var.auth.via,
         createdAt: now,
       }),
       updatePrompt,
       removeOld,
       addNew,
       touchTeam(db, team.id, now),
+      audit(db, c.var.auth, "prompt.updated", prompt.id, now, { version }),
     ]);
   } else {
-    await db.batch([updatePrompt, removeOld, addNew, touchTeam(db, team.id, now)]);
+    await db.batch([
+      updatePrompt,
+      removeOld,
+      addNew,
+      touchTeam(db, team.id, now),
+      audit(db, c.var.auth, "prompt.updated", prompt.id, now),
+    ]);
   }
   return c.json({ version });
 });
@@ -318,6 +351,7 @@ prompts.post("/:id/restore", requirePromptEditor, async (c) => {
       body: oldBody,
       note: `Restored v${body.version}`,
       authorId: member.id,
+      via: c.var.auth.via,
       createdAt: now,
     }),
     db
@@ -333,6 +367,7 @@ prompts.post("/:id/restore", requirePromptEditor, async (c) => {
       text: promptSearchText({ title: prompt.title, tag: prompt.tag, body: oldBody }),
     }),
     touchTeam(db, team.id, now),
+    audit(db, c.var.auth, "prompt.restored", prompt.id, now, { version, from: body.version }),
   ]);
   return c.json({ version });
 });

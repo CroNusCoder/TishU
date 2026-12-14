@@ -1,3 +1,4 @@
+import { viaSchema } from "./via";
 import { z } from "zod";
 import { awaySpanSchema } from "./availability";
 import { attachmentSchema } from "./files";
@@ -141,6 +142,8 @@ export const commentSchema = z.object({
   body: z.string(),
   createdAt: z.number(),
   mentions: z.array(personSchema),
+  /** "claude" when written through the Claude connector (step 3.01). */
+  via: viaSchema,
 });
 export type TaskComment = z.infer<typeof commentSchema>;
 
@@ -156,6 +159,8 @@ export const taskDetailSchema = taskSummarySchema.extend({
   /** The task's skills (step 2.10). */
   skills: z.array(skillSchema),
   createdByName: z.string(),
+  /** "claude" when created through the Claude connector (step 3.01). */
+  via: viaSchema,
   /** Names from the top of the tree down, leaving out anything this member can't see. */
   projectPath: z.array(z.string()),
   promptVersionId: z.string().nullable(),

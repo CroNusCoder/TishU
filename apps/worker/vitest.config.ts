@@ -20,6 +20,8 @@ export default defineConfig({
           IP_LIMIT: { namespace_id: "1001", simple: { limit: 5000, period: 60 } },
           PUBLIC_LIMIT: { namespace_id: "1002", simple: { limit: 30, period: 60 } },
           SESSION_LIMIT: { namespace_id: "1003", simple: { limit: 300, period: 60 } },
+          OAUTH_LIMIT: { namespace_id: "1004", simple: { limit: 300, period: 60 } },
+          CONNECTOR_LIMIT: { namespace_id: "1005", simple: { limit: 120, period: 60 } },
         },
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),

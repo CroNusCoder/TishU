@@ -26,7 +26,7 @@ import {
 } from "../db/schema";
 import { canReadGuide, canWriteGuide, readableOnly } from "../lib/guides";
 import { apiError, isUniqueViolation, parseJson, parseQuery } from "../lib/http";
-import type { AppEnv, AuthContext } from "../types";
+import { auditSource, type AppEnv, type AuthContext } from "../types";
 
 const MAX_GUIDES = 500;
 
@@ -46,6 +46,7 @@ const audit = (
     id: ulid(at),
     teamId: auth.team.id,
     actorId: auth.member.id,
+    source: auditSource(auth),
     action,
     targetKind: "guide",
     targetId: guideId,
@@ -177,6 +178,7 @@ guides.post("/", async (c) => {
       version: 1,
       bodyMd: body.body,
       updatedBy: auth.member.id,
+      via: auth.via,
       at: now,
     }),
     ...replaceGuideInSearch(db, {
@@ -205,6 +207,7 @@ guides.get("/:id", async (c) => {
         version: guideVersions.version,
         updatedByName: members.name,
         at: guideVersions.at,
+        via: guideVersions.via,
       })
       .from(guideVersions)
       .innerJoin(members, eq(members.id, guideVersions.updatedBy))
@@ -302,6 +305,7 @@ guides.patch("/:id", async (c) => {
               version,
               bodyMd: body.body ?? "",
               updatedBy: auth.member.id,
+              via: auth.via,
               at: now,
             }),
           ]
@@ -352,6 +356,7 @@ guides.post("/:id/restore", async (c) => {
       version,
       bodyMd: old.body,
       updatedBy: auth.member.id,
+      via: auth.via,
       at: now,
     }),
     db

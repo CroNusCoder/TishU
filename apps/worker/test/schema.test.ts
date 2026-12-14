@@ -100,7 +100,7 @@ describe("schema", () => {
     expect(await unique("tasks")).toContain("tasks_team_number_idx");
   });
 
-  it("gives every table a team except the three that are not team data", async () => {
+  it("gives every table a team except the few that are not team data", async () => {
     const withoutTeam: string[] = [];
     for (const table of await names("table")) {
       if (table === "teams" || table === "d1_migrations") continue;
@@ -111,8 +111,16 @@ describe("schema", () => {
         .all<{ name: string }>();
       if (!results.some((c) => c.name === "team_id")) withoutTeam.push(table);
     }
-    // A user is a person, who can belong to several teams.
-    expect(withoutTeam.sort()).toEqual(["cron_runs", "join_attempts", "users", "waitlist"]);
+    // A user is a person, who can belong to several teams. An OAuth client (step 3.01) is an app such as Claude, which
+    // any team may connect; a connector token belongs to a grant, and the grant has the team.
+    expect(withoutTeam.sort()).toEqual([
+      "connector_tokens",
+      "cron_runs",
+      "join_attempts",
+      "oauth_clients",
+      "users",
+      "waitlist",
+    ]);
   });
 });
 

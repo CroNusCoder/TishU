@@ -129,7 +129,8 @@ export async function createTasksFrom(
     /** Who "the new person" is. */
     personId?: string | null;
     createdBy: string;
-    actor: { id: string; name: string } | null;
+    /** Who asked. `via` is "claude" when they asked through the Claude connector (step 3.01). */
+    actor: { id: string; name: string; via?: "claude" | null } | null;
   },
   now: number,
 ) {
@@ -169,6 +170,7 @@ export async function createTasksFrom(
       reviewerId: createdBy,
       dueAt: zonedDateTime(day, time, timeZone),
       promptVersionId: step.promptId ? (versions.get(step.promptId) ?? null) : null,
+      via: actor?.via ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -218,7 +220,7 @@ export async function createTasksFrom(
         id: ulid(now),
         teamId: row.teamId,
         actorId: actor?.id ?? null,
-        source: actor ? "web" : "cron",
+        source: !actor ? "cron" : actor.via ? "connector" : "web",
         action: "task.created",
         targetKind: "task",
         targetId: row.id,

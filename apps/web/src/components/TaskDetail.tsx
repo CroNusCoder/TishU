@@ -43,6 +43,7 @@ import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { ViaClaude } from "./Via";
 
 const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "bg-muted text-secondary-foreground",
@@ -715,6 +716,8 @@ export function TaskDetail({ id }: { id: string }) {
                   {task.key}
                 </span>
                 <span>{task.projectPath.join(" › ")}</span>
+                {task.via && <span>Created by {task.createdByName}</span>}
+                <ViaClaude via={task.via} />
               </div>
               <h1 className="text-[24px] leading-tight font-bold tracking-[-0.01em]">
                 {task.title}
@@ -765,6 +768,11 @@ export function TaskDetail({ id }: { id: string }) {
                       <b className="font-semibold">
                         {comment.authorId === me?.member.id ? "You" : comment.authorName}
                       </b>{" "}
+                      {comment.via && (
+                        <>
+                          <ViaClaude via={comment.via} />{" "}
+                        </>
+                      )}
                       <span className="text-muted-foreground">
                         {commentTime(comment.createdAt, now, timeZone)}
                       </span>

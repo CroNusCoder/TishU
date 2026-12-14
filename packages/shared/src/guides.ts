@@ -1,3 +1,4 @@
+import { viaSchema } from "./via";
 import { z } from "zod";
 import { idSchema } from "./members";
 
@@ -76,6 +77,7 @@ export const guideVersionSchema = z.object({
   version: z.number(),
   updatedByName: z.string(),
   at: z.number(),
+  via: viaSchema,
 });
 
 export const guideDetailSchema = guideSummarySchema.extend({

@@ -16,6 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { ConnectedApps } from "@/components/ConnectedApps";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -369,6 +370,8 @@ export function Team() {
   const leadsBranch = managesSomeProject(useMe());
   // Step 2.10: everyone's top skills, and the grid for owners, admins and leads. Guests don't see skills.
   const seesSkills = useCan("tag_skills");
+  // Step 3.01: the Claude connector is for owners and admins.
+  const usesConnector = useCan("use_connector");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -470,6 +473,7 @@ export function Team() {
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
           {isAdmin && data && <MemberSettings settings={data.settings} />}
+          {usesConnector && <ConnectedApps />}
 
           <section className="flex max-w-md flex-col gap-2.5">
             <h2 className={sectionTitle}>Notifications</h2>

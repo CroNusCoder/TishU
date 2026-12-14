@@ -1,9 +1,9 @@
 import {
   ApiError,
   fileBadge,
-  formatDue,
+  formatDueIn,
   formatFileSize,
-  formatIstDateTime,
+  formatZonedDateTime,
   highlightMatches,
   queryKeys,
   searchResponseSchema,
@@ -15,7 +15,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { GuideIcon, PromptFileIcon, SearchIcon, TasksIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, useTeamTimeZone } from "@/lib/me";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 
@@ -76,6 +76,7 @@ function topPeople(results: SearchResponse) {
 }
 
 export function Search() {
+  const timeZone = useTeamTimeZone();
   const me = useMe();
   const navigate = useNavigate();
   const [typed, setTyped] = useState("");
@@ -235,7 +236,7 @@ export function Search() {
                     task.status === "done"
                       ? "Done"
                       : task.dueAt
-                        ? formatDue(task.dueAt, now)
+                        ? formatDueIn(task.dueAt, now, timeZone)
                         : null,
                   ]
                     .filter(Boolean)
@@ -302,7 +303,7 @@ export function Search() {
                 <Avatar name={checkin.memberName} size={32} />
                 <Lines
                   top={<Marked text={checkin.text} tokens={tokens} />}
-                  bottom={`${checkin.memberName}’s check-in · ${formatIstDateTime(checkin.createdAt)}`}
+                  bottom={`${checkin.memberName}’s check-in · ${formatZonedDateTime(checkin.createdAt, timeZone)}`}
                 />
               </Link>
             ))}
