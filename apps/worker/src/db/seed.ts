@@ -19,6 +19,8 @@ import { SEARCH_BACKFILL } from "./search-backfill";
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Days of map history the seed saves (step 3.07). */
+const HISTORY_DAYS = 14;
 
 // Everything here has the same timestamp, and the app sorts by id, so ids must keep creation order.
 const ulid = monotonicFactory();
@@ -100,6 +102,7 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
   };
 
   let sort = 0;
+  const projectIds: string[] = [];
   const addProject = (
     name: string,
     status: "live" | "building" | "planned",
@@ -120,6 +123,7 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
         created_at: now - 60 * DAY,
       }),
     );
+    projectIds.push(id);
     return id;
   };
 
@@ -535,6 +539,29 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     projectId: codingLab,
     supersedes: saturdays,
   });
+
+  // Step 3.07: two weeks of map history, so the slider has days on it before the cron has run. Coding Lab was behind
+  // a week ago and has caught up since, so "Compare with last week" has something to say.
+  for (let back = 1; back <= HISTORY_DAYS; back += 1) {
+    const day = zonedDay(now - back * DAY, DEFAULT_TIME_ZONE);
+    for (const projectId of projectIds) {
+      const behind = projectId === codingLab && back > 7;
+      statements.push(
+        insert("map_snapshots", {
+          team_id: teamId,
+          day,
+          project_id: projectId,
+          open: behind ? 5 : 2,
+          overdue: behind ? 3 : 0,
+          done: behind ? 1 : 3,
+          health: behind ? "amber" : "green",
+          reason: JSON.stringify(
+            behind ? { kind: "overdue", count: 3 } : { kind: "on_track", open: 2 },
+          ),
+        }),
+      );
+    }
+  }
 
   statements.push(...SEARCH_BACKFILL);
 
