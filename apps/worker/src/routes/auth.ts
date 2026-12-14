@@ -13,6 +13,7 @@ import { type Db, getDb } from "../db/client";
 import { auditLog, members, projects, pushSubscriptions, sessions } from "../db/schema";
 import { parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
+import { afterResponse, liveRooms } from "../live/announce";
 
 async function projectNames(db: Db, teamId: string, ids: string[]) {
   if (ids.length === 0) return [];
@@ -66,9 +67,14 @@ export const signOut = new Hono<AppEnv>();
 signOut.post("/", async (c) => {
   const token = readToken(c);
   if (token) {
-    await getDb(c.env)
+    const gone = await getDb(c.env)
       .delete(sessions)
-      .where(eq(sessions.tokenHash, await sha256Hex(token)));
+      .where(eq(sessions.tokenHash, await sha256Hex(token)))
+      .returning({ teamId: sessions.teamId });
+    // Step 3.08: this device's live connection closes too.
+    const rooms = liveRooms(c.env);
+    const teamId = gone[0]?.teamId;
+    if (rooms && teamId) await afterResponse(c, rooms.recheck(teamId));
   }
   clearSessionCookie(c);
   return c.json({ ok: true });

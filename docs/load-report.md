@@ -52,6 +52,20 @@
 
 **Not run in this step: the 10-minute run on staging.** `pnpm load-test` signs in with the local-only dev sign-in, and staging uses Google, which a script can't. Running it against staging needs a test path for sign-in first; until then it runs against `pnpm dev` and the figures below, from 1 Nov, are the last staging run.
 
+## Step 3.08 · Live updates (Dec 2026)
+
+One tab open for an hour with nothing changing, measured by `apps/web/src/lib/live.test.ts`:
+
+| | Worker requests an hour | Socket messages an hour |
+| --- | ---: | ---: |
+| Before: the 30-second change poll | 121 | 0 |
+| After: the live socket and a 5-minute safety poll | 15 | 72 pings |
+
+The room answers pings itself without waking, and Durable Objects bill incoming socket messages at 20 to 1, so the
+pings come to under 4 request units an hour. Each change still costs one change poll and the refetch it leads to,
+as before, but it arrives in about a second. For 15 people with one tab each for 8 hours, the poll alone was about
+14,500 Worker requests a day; with the socket it is about 1,800, plus about 430 Durable Object request units.
+
 ## Staging run, 1 Nov 2026
 
 **Run on staging, 1 Nov 2026, 16:05–16:17 IST (10:35–10:47 UTC).** 15 test members used the app normally for 10 minutes, and an admin added a task every 2 minutes. Tool: `pnpm load-test`.

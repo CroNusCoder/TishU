@@ -28,6 +28,10 @@ const MESSAGES: Record<string, string> = {
   gone: "That's gone. It was opened already or it ran out of time.",
   invalid_code: "That code didn't work. Check it and try again.",
   json_required: "That request needs to be sent as JSON.",
+  // Step 3.08: the live connection. The app falls back to checking every 30 seconds; nobody sees these.
+  upgrade_required: "That address only takes a live connection.",
+  live_unavailable:
+    "Live updates aren't available right now. TishU will check for changes instead.",
   already_revoked: "That person's access is already turned off.",
   already_ended: "That person has already left the team.",
   bad_handover:

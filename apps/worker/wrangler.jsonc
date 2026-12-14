@@ -32,6 +32,10 @@
     },
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-local-files" }],
+  // Step 3.08: one live room per team, holding its open tabs' WebSockets (src/live/team-live.ts). SQLite-backed, which
+  // the Workers free plan includes. Bindings and migrations are repeated under each environment.
+  "durable_objects": { "bindings": [{ "name": "TEAM_LIVE", "class_name": "TeamLive" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamLive"] }],
   // Step 1.08 rate limits, per minute: every API request by IP, unauthenticated routes by IP, signed-in routes by
   // session. Local runs are looser, because every browser test comes from one address and most share one session. The
   // worker tests use the real numbers (vitest.config.ts).
@@ -72,6 +76,8 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
+      "durable_objects": { "bindings": [{ "name": "TEAM_LIVE", "class_name": "TeamLive" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamLive"] }],
       // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.
       "services": [
         { "binding": "PUSH_BATCH", "service": "tishu-staging", "entrypoint": "PushBatches" },
@@ -120,6 +126,8 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      "durable_objects": { "bindings": [{ "name": "TEAM_LIVE", "class_name": "TeamLive" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamLive"] }],
       // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.
       "services": [
         { "binding": "PUSH_BATCH", "service": "tishu-production", "entrypoint": "PushBatches" },

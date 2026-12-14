@@ -16,6 +16,8 @@ import { readOnlyGuard } from "./lib/read-only";
 import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
+import { live } from "./routes/live";
+import { announceChanges } from "./live/announce";
 import { certificates, findPortfolio, portfolio, publicPages } from "./routes/certificates";
 import { handover } from "./routes/handover";
 import { decisionRoutes } from "./routes/decisions";
@@ -132,6 +134,8 @@ app.use("/api/*", (c, next) =>
   isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
 );
 app.use("/api/*", (c, next) => (isPublic(c.req.path) ? next() : limitBySession(c, next)));
+// Step 3.08: after a successful signed-in write, the team's live room tells every open tab to look again.
+app.use("/api/*", announceChanges);
 
 app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
 app.route("/api/clip", quicksend);
@@ -141,6 +145,7 @@ app.route("/api/me", me);
 app.route("/api/logout", logout);
 app.route("/api/devices", devices);
 app.route("/api/changes", changes);
+app.route("/api/live", live);
 app.route("/api/home", home);
 app.route("/api/notifications", notifications);
 app.route("/api/team", team);
@@ -211,6 +216,7 @@ app.onError((error, c) => {
 // Named so the security gate test can list every route (test/routes.test.ts).
 export { app };
 export { PushBatches } from "./push-batches";
+export { TeamLive } from "./live/team-live";
 
 /**
  * Every request reaches the Worker first (wrangler.jsonc). The files hostname gets only signed file links; the app's

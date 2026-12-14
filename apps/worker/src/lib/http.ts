@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 
 export const apiError = (
-  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503,
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 426 | 429 | 503,
   error: string,
 ) =>
   new HTTPException(status, {

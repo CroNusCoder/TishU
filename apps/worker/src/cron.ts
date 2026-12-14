@@ -39,6 +39,7 @@ import { runRepeatingTemplates } from "./templates";
 import { log, newRequestId, withRequestId } from "./lib/log";
 import { compileWeeklyReview } from "./lib/weekly-review";
 import { snapshotMap } from "./lib/map-history";
+import { liveRooms } from "./live/announce";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -465,6 +466,14 @@ async function saveRun(db: Db, name: string, now: number) {
 async function runTeamDay(runtime: Runtime, team: Team, now: number) {
   if (await doneToday(runtime.db, team, "day", now)) return;
   const handled = await endInternships(runtime.db, now, team.id);
+  // Step 3.08: their open tabs lose the live connection too.
+  if (handled > 0 && runtime.live) {
+    await runtime.live
+      .recheck(team.id)
+      .catch((error: Error) =>
+        log.warn("Couldn't reach the live room", { cause: describeError(error) }),
+      );
+  }
   if (handled >= END_INTERNSHIPS_BATCH) return;
   // Step 2.12: whatever people who have left still hold goes to the branch owner above it.
   if ((await handOverLeftovers(runtime, team.id, now)) >= FALLBACK_BATCH) return;
@@ -558,6 +567,7 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     keys: env,
     waitUntil: (work) => ctx.waitUntil(work),
     sendLater: pushBatchSender(env),
+    live: liveRooms(env),
   };
   // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(

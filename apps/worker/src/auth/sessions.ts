@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { ulid } from "ulid";
-import { getDb } from "../db/client";
+import { type Db, getDb } from "../db/client";
 import { members, sessions, teams } from "../db/schema";
 import { sha256Hex } from "../lib/crypto";
 import { apiError } from "../lib/http";
@@ -128,3 +128,34 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   });
   await next();
 });
+
+/** D1 allows 100 bound parameters a statement; the team id and the time take three. */
+const LIVE_CHECK_CHUNK = 90;
+
+/**
+ * Step 3.08: which of these sessions would still get past `requireAuth` now, with their member's end date. The live
+ * room asks after anyone is signed out, revoked, ended or unlinked, and closes the sockets of the rest.
+ */
+export async function liveSessions(db: Db, teamId: string, sessionIds: string[], now: number) {
+  const alive = new Map<string, number | null>();
+  for (let start = 0; start < sessionIds.length; start += LIVE_CHECK_CHUNK) {
+    const chunk = sessionIds.slice(start, start + LIVE_CHECK_CHUNK);
+    const rows = await db
+      .select({ id: sessions.id, endsOn: members.endsOn })
+      .from(sessions)
+      .innerJoin(members, eq(sessions.memberId, members.id))
+      .where(
+        and(
+          inArray(sessions.id, chunk),
+          eq(sessions.teamId, teamId),
+          eq(members.teamId, teamId),
+          eq(members.status, "active"),
+          eq(members.userId, sessions.userId),
+          gt(sessions.expiresAt, now),
+          or(isNull(members.endsOn), gt(members.endsOn, now)),
+        ),
+      );
+    for (const row of rows) alive.set(row.id, row.endsOn);
+  }
+  return alive;
+}

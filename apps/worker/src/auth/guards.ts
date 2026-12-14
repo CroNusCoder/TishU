@@ -1,4 +1,5 @@
 import { getCookie } from "hono/cookie";
+import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { apiError } from "../lib/http";
 import type { AppEnv } from "../types";
@@ -11,7 +12,21 @@ const LOCAL_DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
 export const isFileUpload = (method: string, path: string) =>
   method === "POST" && /^\/api\/tasks\/[^/]+\/files$/.test(path);
 
-const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
+/**
+ * True when the request comes from the app itself. Browsers always send `Origin` on writes and on WebSocket
+ * handshakes. A request without one can only be trusted if it has no cookie to abuse, such as the phone app using a
+ * Bearer token.
+ */
+export function originAllowed(c: Context<AppEnv>) {
+  const origin = c.req.header("origin");
+  if (origin === undefined) return getCookie(c, SESSION_COOKIE) === undefined;
+  return (
+    origin === new URL(c.req.url).origin ||
+    (c.env.ENVIRONMENT === "local" && LOCAL_DEV_ORIGINS.includes(origin))
+  );
+}
+
+export const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
 const BODY_METHODS = ["POST", "PUT", "PATCH"];
 
 /**
@@ -22,15 +37,7 @@ export const writeGuard = createMiddleware<AppEnv>(async (c, next) => {
   const { method } = c.req;
   if (READ_METHODS.includes(method)) return next();
 
-  const origin = c.req.header("origin");
-  if (origin === undefined) {
-    if (getCookie(c, SESSION_COOKIE) !== undefined) throw apiError(403, "bad_origin");
-  } else {
-    const allowed =
-      origin === new URL(c.req.url).origin ||
-      (c.env.ENVIRONMENT === "local" && LOCAL_DEV_ORIGINS.includes(origin));
-    if (!allowed) throw apiError(403, "bad_origin");
-  }
+  if (!originAllowed(c)) throw apiError(403, "bad_origin");
 
   if (BODY_METHODS.includes(method) && !isFileUpload(method, c.req.path)) {
     const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
