@@ -37,10 +37,13 @@ export const teams = sqliteTable(
     /** The last task number handed out. */
     taskSeq: integer("task_seq").notNull().default(0),
     changedAt: integer("changed_at").notNull(),
-    internsCanEditPrompts: integer("interns_can_edit_prompts", { mode: "boolean" })
+    membersCanEditPrompts: integer("members_can_edit_prompts", { mode: "boolean" })
       .notNull()
       .default(true),
-    internsCanAssign: integer("interns_can_assign", { mode: "boolean" }).notNull().default(false),
+    membersCanAssign: integer("members_can_assign", { mode: "boolean" }).notNull().default(false),
+    membersCanWriteGuides: integer("members_can_write_guides", { mode: "boolean" })
+      .notNull()
+      .default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
@@ -118,22 +121,6 @@ export const sessions = sqliteTable(
     index("sessions_member_idx").on(t.memberId),
     index("sessions_user_idx").on(t.userId),
   ],
-);
-
-export const pairingCodes = sqliteTable(
-  "pairing_codes",
-  {
-    id: id(),
-    teamId: teamId(),
-    memberId: text("member_id")
-      .notNull()
-      .references(() => members.id, { onDelete: "cascade" }),
-    codeHash: text("code_hash").notNull(),
-    expiresAt: integer("expires_at").notNull(),
-    usedAt: integer("used_at"),
-    createdAt: createdAt(),
-  },
-  (t) => [index("pairing_codes_code_hash_idx").on(t.codeHash)],
 );
 
 export const joinAttempts = sqliteTable(

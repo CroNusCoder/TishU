@@ -1,4 +1,5 @@
 import {
+  can,
   addIstDays,
   ApiError,
   createTaskResponseSchema,
@@ -21,7 +22,7 @@ import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe, managesTeam } from "@/lib/me";
+import { actorOf, managesTeam, useMe } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -92,7 +93,14 @@ export function TaskForm({
   // "Assign as task" right after an edit or restore: wait for the fresh list, or the task gets the old version.
   const promptLoading = promptId !== undefined && chosenVersion === undefined && prompts.isFetching;
 
-  const projects = me?.projects ?? [];
+  const actor = actorOf(me);
+  // A new task goes where the table lets you make one: a lead's own branches, anywhere you can see for others.
+  const projects = (me?.projects ?? []).filter(
+    (project) =>
+      task !== undefined ||
+      (actor !== null &&
+        can(actor, "create_task", { projectId: project.id, assigneeId: actor.id })),
+  );
   const chosenProject = projects.some((project) => project.id === projectId)
     ? projectId
     : (projects[0]?.id ?? "");
@@ -102,7 +110,8 @@ export function TaskForm({
     queryFn: () => api.get(projectPeopleResponseSchema, `/api/projects/${chosenProject}/people`),
   });
 
-  const canAssign = me?.can.assignOthers ?? false;
+  const canAssign =
+    actor !== null && can(actor, "create_task", { projectId: chosenProject, assigneeId: null });
   const others = (people.data?.people ?? []).filter((p) => p.id !== myId);
   // Someone who can't see the newly chosen project can't keep the task.
   const assigneeVisible =

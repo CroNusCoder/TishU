@@ -10,8 +10,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { ulid } from "ulid";
-import { canAssignOthers } from "../auth/permissions";
-import { requireManager } from "../auth/require";
+import { ensure, requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   members,
@@ -153,7 +152,7 @@ templates.get("/", async (c) => {
   return c.json<ListTemplatesResponse>({ templates: list });
 });
 
-templates.post("/", requireManager, async (c) => {
+templates.post("/", requireCan("team_settings"), async (c) => {
   const { member, team } = c.var.auth;
   const body = await parseJson(c, saveTemplateRequestSchema);
   const db = getDb(c.env);
@@ -174,7 +173,7 @@ templates.post("/", requireManager, async (c) => {
   return c.json({ id }, 201);
 });
 
-templates.put("/:id", requireManager, async (c) => {
+templates.put("/:id", requireCan("team_settings"), async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, saveTemplateRequestSchema);
   const db = getDb(c.env);
@@ -192,7 +191,7 @@ templates.put("/:id", requireManager, async (c) => {
   return c.json({ id: template.id });
 });
 
-templates.post("/:id/archive", requireManager, async (c) => {
+templates.post("/:id/archive", requireCan("team_settings"), async (c) => {
   const { team } = c.var.auth;
   const db = getDb(c.env);
   const now = Date.now();
@@ -212,10 +211,10 @@ templates.post("/:id/use", async (c) => {
   const body = await parseJson(c, useTemplateRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
-  // A template hands tasks to other people, which is the "Create tasks for others" row of the Who can table.
-  if (!canAssignOthers(auth)) throw apiError(403, "forbidden");
   const template = await findTemplate(db, auth.team.id, c.req.param("id"));
   if (!(await auth.allowedProjectIds()).includes(body.projectId)) throw apiError(404, "not_found");
+  // A template hands tasks to other people: creating tasks for others in that project.
+  await ensure(auth, "create_task", { projectId: body.projectId, assigneeId: null });
 
   const result = await createTasksFrom(
     runtimeFor(c),

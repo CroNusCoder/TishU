@@ -1,0 +1,147 @@
+import { z } from "zod";
+import type { Role } from "./members";
+
+/**
+ * Fixed decision 3: one function decides every permission, for the API and for the UI. The rules are the table in
+ * step 1.07 of the build guide, written once below as data. `test/permissions.test.ts` checks every cell.
+ *
+ * "Own branches" are the projects where the person is `owner_member_id`, and everything under them. Which projects
+ * those are is worked out on the server (`loadOwnBranchIds`) and passed in as `ownBranchIds`.
+ */
+
+export const ACTIONS = [
+  "manage_members",
+  "team_settings",
+  "see_project",
+  "manage_projects",
+  "create_task",
+  "assign_task",
+  "edit_task",
+  "review_submission",
+  "write_guides",
+  "comment",
+  "read_audit_log",
+  "edit_prompts",
+] as const;
+export type Action = (typeof ACTIONS)[number];
+
+/** The owner's and admins' switches for the member role. */
+export const teamSettingsSchema = z.object({
+  /** Members may create tasks for other people, not only for themselves. */
+  membersCanAssign: z.boolean(),
+  /** Members may write and link guides. */
+  membersCanWriteGuides: z.boolean(),
+  /** Members may add and edit prompts. */
+  membersCanEditPrompts: z.boolean(),
+});
+export type TeamSettings = z.infer<typeof teamSettingsSchema>;
+
+export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
+  membersCanAssign: false,
+  membersCanWriteGuides: false,
+  membersCanEditPrompts: true,
+};
+
+/** Who is asking: their member id and role, their team's switches, and the projects in their own branches. */
+export interface Actor {
+  id: string;
+  role: Role;
+  settings: TeamSettings;
+  ownBranchIds: readonly string[];
+}
+
+/**
+ * What they are asking about. Each action reads only the fields it needs:
+ * - `projectId`: the project the thing is in. For a new project, its parent; for a task, its project.
+ * - `assigned`: whether the project is one they were given (or is under one). Only `see_project` reads it.
+ * - `targetRole`: the role of the member being managed, or the role being given.
+ * - `assigneeId` and `createdBy`: the task's, or for a new task the person it is for.
+ * - `part`: which part of a task changes. `status` and `checklist` are ticks; `details` is everything else.
+ */
+export interface Resource {
+  projectId?: string | null;
+  assigned?: boolean;
+  targetRole?: Role;
+  assigneeId?: string | null;
+  createdBy?: string | null;
+  part?: "details" | "status" | "checklist";
+}
+
+type Rule = (actor: Actor, resource: Resource) => boolean;
+
+const yes: Rule = () => true;
+const no: Rule = () => false;
+const inOwnBranch: Rule = (actor, { projectId }) =>
+  projectId != null && actor.ownBranchIds.includes(projectId);
+const assignedToThem: Rule = (actor, { assigneeId }) =>
+  assigneeId != null && assigneeId === actor.id;
+const ticks: Rule = (_actor, { part }) => part === "status" || part === "checklist";
+
+/** The step 1.07 table. A row per action, a cell per role. */
+export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
+  // Owners manage anyone; admins manage leads, members and guests.
+  manage_members: {
+    owner: yes,
+    admin: (_a, { targetRole }) => targetRole !== "owner" && targetRole !== "admin",
+    lead: no,
+    member: no,
+    guest: no,
+  },
+  team_settings: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  // Guests see the projects shared with them, read-only: every action below that changes something says no.
+  see_project: {
+    owner: yes,
+    admin: yes,
+    lead: (a, r) => r.assigned === true || inOwnBranch(a, r),
+    member: (_a, { assigned }) => assigned === true,
+    guest: (_a, { assigned }) => assigned === true,
+  },
+  manage_projects: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  create_task: {
+    owner: yes,
+    admin: yes,
+    lead: inOwnBranch,
+    member: (a, r) => assignedToThem(a, r) || a.settings.membersCanAssign,
+    guest: no,
+  },
+  assign_task: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  // Anyone below admin may tick status and checklist on a task given to them; a lead edits anything in their own
+  // branches; a member edits what they created.
+  edit_task: {
+    owner: yes,
+    admin: yes,
+    lead: (a, r) =>
+      inOwnBranch(a, r) || r.createdBy === a.id || (assignedToThem(a, r) && ticks(a, r)),
+    member: (a, r) => r.createdBy === a.id || (assignedToThem(a, r) && ticks(a, r)),
+    guest: no,
+  },
+  review_submission: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  write_guides: {
+    owner: yes,
+    admin: yes,
+    lead: inOwnBranch,
+    member: (a) => a.settings.membersCanWriteGuides,
+    guest: no,
+  },
+  comment: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  read_audit_log: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  edit_prompts: {
+    owner: yes,
+    admin: yes,
+    lead: yes,
+    member: (a) => a.settings.membersCanEditPrompts,
+    guest: no,
+  },
+};
+
+/** Whether `actor` may do `action` to `resource`. */
+export function can(actor: Actor, action: Action, resource: Resource = {}): boolean {
+  return PERMISSIONS[action][actor.role](actor, resource);
+}
+
+/**
+ * Whether they can create a task somewhere, for showing a "New task" button before a project is chosen: owners and
+ * admins anywhere, a lead who has an own branch, a member for themselves.
+ */
+export const canCreateSomeTask = (actor: Actor) =>
+  can(actor, "create_task", { projectId: actor.ownBranchIds[0] ?? null, assigneeId: actor.id });

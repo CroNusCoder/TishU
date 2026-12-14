@@ -1,4 +1,15 @@
-import { ApiError, isManager, type MeResponse, meResponseSchema, queryKeys } from "@tishu/shared";
+import {
+  type Action,
+  type Actor,
+  ApiError,
+  can,
+  canCreateSomeTask,
+  isManager,
+  type MeResponse,
+  meResponseSchema,
+  queryKeys,
+  type Resource,
+} from "@tishu/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -21,3 +32,26 @@ export const useMe = () => useQuery(meQuery).data ?? null;
 /** Owners and admins run the team. The server checks every request; this only shows and hides. */
 export const managesTeam = (me: MeResponse | null | undefined): boolean =>
   me !== null && me !== undefined && isManager(me.member.role);
+
+/** The signed-in member as `can()` sees them. The server answers from the same table on every request. */
+export const actorOf = (me: MeResponse | null | undefined): Actor | null =>
+  me
+    ? {
+        id: me.member.id,
+        role: me.member.role,
+        settings: me.actor.settings,
+        ownBranchIds: me.actor.ownBranchIds,
+      }
+    : null;
+
+/** Whether the permission table lets the signed-in member do this. False while signed out or loading. */
+export function useCan(action: Action, resource: Resource = {}): boolean {
+  const actor = actorOf(useMe());
+  return actor !== null && can(actor, action, resource);
+}
+
+/** Whether the member can create a task anywhere: for themselves, or in a branch they lead. */
+export const canCreateAnyTask = (me: MeResponse | null | undefined): boolean => {
+  const actor = actorOf(me);
+  return actor !== null && canCreateSomeTask(actor);
+};

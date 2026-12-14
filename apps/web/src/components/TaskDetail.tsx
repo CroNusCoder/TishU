@@ -124,7 +124,7 @@ function Checklist({ task }: { task: Task }) {
               />
               {item.label}
             </label>
-            {task.can.work && (
+            {task.can.edit && (
               <button
                 type="button"
                 aria-label={`Remove ${item.label}`}
@@ -137,7 +137,7 @@ function Checklist({ task }: { task: Task }) {
           </div>
         ))}
       </div>
-      {task.can.work &&
+      {task.can.edit &&
         (adding ? (
           <form
             onSubmit={(event: FormEvent) => {
@@ -658,7 +658,7 @@ export function TaskDetail({ id }: { id: string }) {
               ))}
             </section>
           </div>
-          <CommentBox task={task} upload={upload} />
+          {task.can.comment && <CommentBox task={task} upload={upload} />}
         </>
       )}
     </div>

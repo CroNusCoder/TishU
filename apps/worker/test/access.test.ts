@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
+import { loadPeopleWhoCanSee } from "../src/auth/access";
 import { projects, tasks } from "../src/db/schema";
 import { as, db, errorBody, makeTeam } from "./helpers";
 
@@ -90,6 +91,26 @@ describe("within a team", () => {
     const member = await team.addMember("Lead", "lead");
     await team.grant(member, child);
     expect((await as(member, `/api/projects/${branch}`)).status).toBe(404);
+  });
+
+  it("a lead sees their own branches, and the people list for them includes the lead", async () => {
+    const team = await makeTeam();
+    const branch = await team.addProject("Branch");
+    const child = await team.addProject("Child", branch);
+    const lead = await team.addMember("Lead", "lead");
+    const member = await team.addMember("Plain member", "member");
+    await team.own(lead, branch);
+    await team.own(member, team.projectB);
+    expect((await as(lead, `/api/projects/${child}`)).status).toBe(200);
+    expect((await as(lead, `/api/projects/${team.projectA}`)).status).toBe(404);
+    // Being named owner gives a member nothing: only leads have own branches.
+    expect((await as(member, `/api/projects/${team.projectB}`)).status).toBe(404);
+    const people = await loadPeopleWhoCanSee(db(), team.teamId, child);
+    expect(people.map((p) => p.id)).toContain(lead);
+    expect(people.map((p) => p.id)).not.toContain(member);
+    expect(
+      (await loadPeopleWhoCanSee(db(), team.teamId, team.projectA)).map((p) => p.id),
+    ).not.toContain(lead);
   });
 
   it("admins see every project in their team", async () => {

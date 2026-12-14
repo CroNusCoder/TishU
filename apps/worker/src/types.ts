@@ -18,12 +18,15 @@ export type AuthContext = {
     id: string;
     name: string;
     timezone: string;
-    internsCanEditPrompts: boolean;
-    internsCanAssign: boolean;
+    membersCanEditPrompts: boolean;
+    membersCanAssign: boolean;
+    membersCanWriteGuides: boolean;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */
   allowedProjectIds: () => Promise<string[]>;
+  /** A lead's own branches, for `can()`. Empty for every other role. Queried on first use. */
+  ownBranchIds: () => Promise<string[]>;
 };
 
 export type AppEnv = {

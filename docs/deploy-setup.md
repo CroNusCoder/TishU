@@ -91,12 +91,12 @@ Set each one per environment with `pnpm exec wrangler secret put <NAME> --env st
 
 | Name                   | Needed from | Value                                                                          |
 | ---------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `CODE_PEPPER`          | now         | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `VAPID_PRIVATE_KEY`    | now         | The private half of the VAPID key pair (see the push step)                     |
 | `GOOGLE_CLIENT_ID`     | 1.06        | The OAuth client's ID, from Google Cloud (below)                               |
 | `GOOGLE_CLIENT_SECRET` | 1.06        | The same client's secret                                                       |
 
-`CODE_PEPPER` now protects only phone pairing codes. Later steps add their own secrets; each step's "You do first"
+There are no pairing codes any more (step 1.07), so `CODE_PEPPER` is no longer used. If you set it earlier you can
+delete it with `pnpm exec wrangler secret delete CODE_PEPPER --env <staging|production>`. Later steps add their own secrets; each step's "You do first"
 says which.
 
 ### Google sign-in (step 1.06)

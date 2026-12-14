@@ -1,4 +1,5 @@
 import {
+  can,
   formatIstTime,
   istDateTime,
   istDay,
@@ -17,7 +18,7 @@ import { BackIcon, PlusIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe, managesTeam } from "@/lib/me";
+import { actorOf, managesTeam, useMe } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,9 @@ function UseTemplate({ template }: { template: Template }) {
   const chosen = projectId || projects[0]?.id || "";
   const [today] = useState(() => istDay(Date.now()));
   const [startDay, setStartDay] = useState(today);
-  const canUse = me?.can.assignOthers ?? false;
+  const actor = actorOf(me);
+  const canUse =
+    actor !== null && can(actor, "create_task", { projectId: chosen, assigneeId: null });
 
   const use = useMutation({
     mutationFn: () =>

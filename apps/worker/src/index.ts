@@ -12,7 +12,7 @@ import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
 import { checkins } from "./routes/checkins";
-import { devices, pair } from "./routes/devices";
+import { devices } from "./routes/devices";
 import { files, taskFiles } from "./routes/files";
 import { home } from "./routes/home";
 import { members } from "./routes/members";
@@ -27,7 +27,7 @@ import { templates } from "./routes/templates";
 import type { AppEnv } from "./types";
 
 // Sign-in itself (/api/auth/*) can't need a session. Everything else under /api does, apart from these.
-const PUBLIC_PATHS = ["/api/pair", "/api/health"];
+const PUBLIC_PATHS = ["/api/health"];
 
 // Room for the largest Quick Send clip. File uploads have their own limit, in routes/files.ts.
 const MAX_BODY_BYTES = 256 * 1024;
@@ -96,7 +96,6 @@ app.route("/api/auth/google", google);
 app.route("/api/auth/signout", signOut);
 app.route("/api/me", me);
 app.route("/api/logout", logout);
-app.route("/api/pair", pair);
 app.route("/api/devices", devices);
 app.route("/api/changes", changes);
 app.route("/api/home", home);

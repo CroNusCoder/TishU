@@ -15,7 +15,7 @@ Examples use `--env production`. Use `--env staging` to practise.
 | Data was deleted or damaged in the last 7 days | [Restore with Time Travel](#restore-with-time-travel) |
 | The damage is older than 7 days, or the database is gone | [Restore from an export](#restore-from-an-export) |
 | A device or session may have been stolen | [Sign everyone out](#sign-everyone-out) |
-| A secret may have leaked | [Rotate the VAPID keys](#rotate-the-vapid-keys) or [Rotate CODE_PEPPER](#rotate-code_pepper) |
+| A secret may have leaked | [Rotate the VAPID keys](#rotate-the-vapid-keys) |
 | The app shows error 1027 | [Error 1027](#error-1027-daily-limit-reached) |
 
 ## What the backups cover
@@ -25,9 +25,9 @@ Examples use `--env production`. Use `--env staging` to practise.
 | Database (D1) | Time Travel for 7 days on the free plan, plus a weekly export kept in the private `tishu-backups` bucket | Anything since the last export, once it's older than Time Travel's 7 days |
 | Attachments (R2) | **Nothing.** Neither backup includes the files | A deleted file is gone. A restored database can list a file that no longer exists |
 | Quick Send (KV) | Nothing, on purpose: clips are short-lived and encrypted | |
-| Worker secrets | Nothing: Cloudflare can't show them again | Keep `CODE_PEPPER` somewhere safe when you create it |
+| Worker secrets | Nothing: Cloudflare can't show them again | Keep the Google client secret and VAPID private key somewhere safe when you create them |
 
-An export holds names, emails, comments and hashed session tokens, so treat a downloaded copy as private and delete it when you're done. It holds no `CODE_PEPPER` or VAPID private key.
+An export holds names, emails, comments and hashed session tokens, so treat a downloaded copy as private and delete it when you're done. It holds no Google client secret or VAPID private key.
 
 The weekly export runs on Sundays at 02:00 IST (`.github/workflows/backup.yml`). GitHub emails you if it fails. To run one now: Actions → Backup → Run workflow.
 
@@ -84,7 +84,7 @@ Ends every session on every device, including yours. Their push subscriptions go
 pnpm exec wrangler d1 execute DB --env production --remote --command "DELETE FROM sessions"
 ```
 
-Everyone, you included, signs in again with **Continue with Google**. Nobody needs a new invite: their member rows stay linked to their Google accounts. Paired phones need pairing again.
+Everyone, you included, signs in again with **Continue with Google**. Nobody needs a new invite: their member rows stay linked to their Google accounts.
 
 To end **one** person's access, you don't need this: revoke them on the Members screen.
 
@@ -111,22 +111,6 @@ If the private key leaks, someone could send pushes to anyone subscribed. One pa
 5. Tell everyone to tap Allow again. Until they do, their inbox still works but no pushes arrive.
 
 Between steps 2 and 3 pushes fail, because the two keys don't match. Nothing else breaks.
-
-## Rotate CODE_PEPPER
-
-The pepper protects phone pairing codes that haven't been used yet. Changing it **doesn't** sign anyone out. It only makes unused pairing codes stop working.
-
-1. Generate a value, and save it somewhere safe. Each environment has its own:
-   ```powershell
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-   ```
-2. Set it, pasting the value when asked:
-   ```powershell
-   pnpm exec wrangler secret put CODE_PEPPER --env production
-   ```
-3. Anyone who was pairing a phone makes a new pairing code from the Team screen.
-
-If you think someone also got into the database, [sign everyone out](#sign-everyone-out) as well.
 
 ## Error 1027: daily limit reached
 

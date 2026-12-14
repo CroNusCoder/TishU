@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, PromptFileIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { useMe } from "@/lib/me";
+import { canCreateAnyTask, useMe } from "@/lib/me";
 
 export function Avatar({
   name,
@@ -55,7 +55,7 @@ export function PromptChip({ title, id }: { title: string; id?: string | null | 
 /** Floats above the tabs on a phone. Laptops get a normal button in the page header. */
 export function NewTaskFab() {
   // Guests can look but not create, so they get no button.
-  if (!useMe()?.can.createTasks) return null;
+  if (!canCreateAnyTask(useMe())) return null;
   return (
     <Link
       to="/tasks/new"
@@ -68,7 +68,7 @@ export function NewTaskFab() {
 }
 
 export function NewTaskButton() {
-  if (!useMe()?.can.createTasks) return null;
+  if (!canCreateAnyTask(useMe())) return null;
   return (
     <Link
       to="/tasks/new"

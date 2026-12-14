@@ -1,5 +1,6 @@
 import {
   addChecklistItemRequestSchema,
+  can,
   createCommentRequestSchema,
   createTaskRequestSchema,
   findMentionIds,
@@ -14,7 +15,7 @@ import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { canAssignOthers, canCreateTasks, canEditTask, canWorkOnTask } from "../auth/permissions";
+import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   attachments,
@@ -65,10 +66,15 @@ async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
   return task;
 }
 
+/** What `can("edit_task")` reads about a task, and which part of it changes. */
+const taskResource = (
+  task: { projectId: string; createdBy: string; assigneeId: string | null },
+  part: "details" | "status" | "checklist",
+) => ({ projectId: task.projectId, createdBy: task.createdBy, assigneeId: task.assigneeId, part });
+
 /** Someone else can only be given a task in a project they can see, or they'd have a task they can't open. */
 async function checkAssignee(db: Db, auth: AuthContext, assigneeId: string, projectId: string) {
   if (assigneeId === auth.member.id) return;
-  if (!canAssignOthers(auth)) throw apiError(403, "forbidden");
   const people = await loadPeopleWhoCanSee(db, auth.team.id, projectId);
   if (!people.some((person) => person.id === assigneeId)) throw apiError(400, "bad_request");
 }
@@ -160,9 +166,9 @@ tasks.post("/", async (c) => {
 
   if (!(await auth.allowedProjectIds()).includes(body.projectId)) throw apiError(404, "not_found");
 
-  if (!canCreateTasks(auth)) throw apiError(403, "forbidden");
   // A member's own task needs no setting, so leaving out the assignee means "me".
   const assigneeId = body.assigneeId ?? (auth.member.role === "member" ? auth.member.id : null);
+  await ensure(auth, "create_task", { projectId: body.projectId, assigneeId });
   if (assigneeId !== null) await checkAssignee(db, auth, assigneeId, body.projectId);
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
 
@@ -221,6 +227,7 @@ tasks.get("/:id", async (c) => {
   const db = getDb(c.env);
   const task = await findVisibleTask(db, auth, c.req.param("id"));
   const teamId = auth.team.id;
+  const actor = await actorFor(auth);
 
   // Not in the batch below: batched results are keyed by column name, and this query has several called "id" and "title".
   const [summary] = await selectTaskSummaries(db, {
@@ -301,7 +308,15 @@ tasks.get("/:id", async (c) => {
     people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
     remindBefore: task.remindBefore,
     remindAtDeadline: task.remindAtDeadline,
-    can: { edit: canEditTask(auth, task), work: canWorkOnTask(auth, task) },
+    can: {
+      edit: can(actor, "edit_task", taskResource(task, "details")),
+      work: can(actor, "edit_task", taskResource(task, "status")),
+      assign:
+        can(actor, "assign_task", { projectId: task.projectId }) ||
+        (task.createdBy === actor.id &&
+          can(actor, "create_task", { projectId: task.projectId, assigneeId: null })),
+      comment: can(actor, "comment"),
+    },
   });
 });
 
@@ -313,8 +328,25 @@ tasks.patch("/:id", async (c) => {
   const task = await findVisibleTask(db, auth, c.req.param("id"));
 
   const { status, ...fields } = body;
-  if (status !== undefined && !canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
-  if (Object.keys(fields).length > 0 && !canEditTask(auth, task)) throw apiError(403, "forbidden");
+  if (status !== undefined) await ensure(auth, "edit_task", taskResource(task, "status"));
+  if (Object.keys(fields).length > 0)
+    await ensure(auth, "edit_task", taskResource(task, "details"));
+  if (fields.assigneeId !== undefined && fields.assigneeId !== task.assigneeId) {
+    const projectId = fields.projectId ?? task.projectId;
+    // Whoever made a task may hand it to anyone they could have made it for.
+    const actor = await actorFor(auth);
+    const asCreator =
+      task.createdBy === actor.id &&
+      can(actor, "create_task", { projectId, assigneeId: fields.assigneeId });
+    if (!asCreator) await ensure(auth, "assign_task", { projectId });
+  }
+  // Moving it needs the same right where it lands.
+  if (fields.projectId !== undefined && fields.projectId !== task.projectId) {
+    await ensure(auth, "edit_task", {
+      ...taskResource(task, "details"),
+      projectId: fields.projectId,
+    });
+  }
 
   if (fields.projectId && !(await auth.allowedProjectIds()).includes(fields.projectId)) {
     throw apiError(404, "not_found");
@@ -411,7 +443,7 @@ tasks.post("/:id/archive", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
-  if (!canEditTask(auth, task)) throw apiError(403, "forbidden");
+  await ensure(auth, "edit_task", taskResource(task, "details"));
   const childRemovals = await removeTaskChildren(db, auth.team.id, task.id);
 
   await db.batch([
@@ -433,7 +465,8 @@ tasks.post("/:id/checklist", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
-  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  // Adding an item changes what the task is; only ticking is open to the person doing it.
+  await ensure(auth, "edit_task", taskResource(task, "details"));
 
   const [last] = await db
     .select({ sort: sql<number>`COALESCE(MAX(${checklistItems.sort}), -1)` })
@@ -476,7 +509,8 @@ tasks.patch("/:id/checklist/:itemId", async (c) => {
   const body = await parseJson(c, updateChecklistItemRequestSchema);
   const db = getDb(c.env);
   const task = await findVisibleTask(db, auth, c.req.param("id"));
-  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  const part = body.label === undefined ? "checklist" : "details";
+  await ensure(auth, "edit_task", taskResource(task, part));
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
 
   await db.batch([
@@ -493,7 +527,7 @@ tasks.delete("/:id/checklist/:itemId", async (c) => {
   const auth = c.var.auth;
   const db = getDb(c.env);
   const task = await findVisibleTask(db, auth, c.req.param("id"));
-  if (!canWorkOnTask(auth, task)) throw apiError(403, "forbidden");
+  await ensure(auth, "edit_task", taskResource(task, "details"));
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
 
   await db.batch([
@@ -511,6 +545,7 @@ tasks.post("/:id/comments", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
+  await ensure(auth, "comment");
 
   const people = await loadPeopleWhoCanSee(db, auth.team.id, task.projectId);
   const mentioned = findMentionIds(body.body, people);

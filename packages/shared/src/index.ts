@@ -7,6 +7,7 @@ export * from "./files";
 export * from "./members";
 export * from "./mentions";
 export * from "./notifications";
+export * from "./permissions";
 export * from "./projects";
 export * from "./prompts";
 export * from "./push";

@@ -17,7 +17,6 @@ export default defineConfig({
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           // Fixed so tests don't depend on .dev.vars, which CI doesn't have.
-          CODE_PEPPER: "test-pepper",
           // The real Google path, with its token endpoint mocked in auth-google.test.ts.
           GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
           GOOGLE_CLIENT_SECRET: "test-secret",

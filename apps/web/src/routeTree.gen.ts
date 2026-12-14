@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
-import { Route as PairRouteImport } from './routes/pair'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
@@ -39,11 +38,6 @@ import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PairRoute = PairRouteImport.update({
-  id: '/pair',
-  path: '/pair',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SigninRoute = SigninRouteImport.update({
@@ -174,7 +168,6 @@ const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/pair': typeof PairRoute
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
@@ -201,7 +194,6 @@ export interface FileRoutesByFullPath {
   '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesByTo {
-  '/pair': typeof PairRoute
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
@@ -231,7 +223,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
-  '/pair': typeof PairRoute
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/_app/admin': typeof AppAdminRoute
@@ -262,7 +253,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/pair'
     | '/signin'
     | '/welcome'
     | '/admin'
@@ -289,7 +279,6 @@ export interface FileRouteTypes {
     | '/templates/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/pair'
     | '/signin'
     | '/welcome'
     | '/admin'
@@ -318,7 +307,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
-    | '/pair'
     | '/signin'
     | '/welcome'
     | '/_app/admin'
@@ -348,7 +336,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
-  PairRoute: typeof PairRoute
   SigninRoute: typeof SigninRoute
   WelcomeRoute: typeof WelcomeRoute
 }
@@ -360,13 +347,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pair': {
-      id: '/pair'
-      path: '/pair'
-      fullPath: '/pair'
-      preLoaderRoute: typeof PairRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signin': {
@@ -603,7 +583,6 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
-  PairRoute: PairRoute,
   SigninRoute: SigninRoute,
   WelcomeRoute: WelcomeRoute,
 }

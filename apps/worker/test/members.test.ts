@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   auditLog,
   members,
-  pairingCodes,
   projectAccess,
   pushSubscriptions,
   sessions,
@@ -44,16 +43,6 @@ async function signedInEverywhere(teamId: string, memberId: string) {
       platform: "web",
       createdAt: now,
     });
-  await db()
-    .insert(pairingCodes)
-    .values({
-      id: `pc-${session.row.id}`,
-      teamId,
-      memberId,
-      codeHash: `hash-${session.row.id}`,
-      expiresAt: now + 60_000,
-      createdAt: now,
-    });
   return session;
 }
 
@@ -62,9 +51,6 @@ async function expectSignedOut(memberId: string) {
   expect(
     await db().select().from(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
   ).toEqual([]);
-  expect(await db().select().from(pairingCodes).where(eq(pairingCodes.memberId, memberId))).toEqual(
-    [],
-  );
 }
 
 describe("add member", () => {

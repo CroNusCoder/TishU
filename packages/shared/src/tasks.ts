@@ -125,7 +125,13 @@ export const taskDetailSchema = taskSummarySchema.extend({
   files: z.array(attachmentSchema),
   /** Who can see this task's project, so who can be assigned or mentioned. */
   people: z.array(personSchema),
-  can: z.object({ edit: z.boolean(), work: z.boolean() }),
+  /** From `can()`: change what it is, tick status and checklist, change who does it, comment. */
+  can: z.object({
+    edit: z.boolean(),
+    work: z.boolean(),
+    assign: z.boolean(),
+    comment: z.boolean(),
+  }),
 });
 export type TaskDetail = z.infer<typeof taskDetailSchema>;
 

@@ -6,7 +6,7 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { requireManager } from "../auth/require";
+import { requireCan, settingsOf } from "../auth/permissions";
 import { lastCronRun } from "../cron";
 import { getDb } from "../db/client";
 import { auditLog, members, teams, pushSubscriptions } from "../db/schema";
@@ -29,10 +29,7 @@ team.get("/", async (c) => {
 
   return c.json<TeamResponse>({
     name: current.name,
-    settings: {
-      internsCanEditPrompts: current.internsCanEditPrompts,
-      internsCanAssign: current.internsCanAssign,
-    },
+    settings: settingsOf(current),
     youId: member.id,
     members: rows.map((m) => ({
       id: m.id,
@@ -48,7 +45,7 @@ team.get("/", async (c) => {
 // How long the 5-minute cron can go quiet before an admin should hear about it.
 const CRON_STALE_MS = 15 * 60 * 1000;
 
-team.get("/health", requireManager, async (c) => {
+team.get("/health", requireCan("team_settings"), async (c) => {
   const lastCronAt = await lastCronRun(getDb(c.env));
   return c.json<TeamHealthResponse>({
     lastCronAt,
@@ -56,7 +53,7 @@ team.get("/health", requireManager, async (c) => {
   });
 });
 
-team.patch("/settings", requireManager, async (c) => {
+team.patch("/settings", requireCan("team_settings"), async (c) => {
   const { member, team: current } = c.var.auth;
   const body = await parseJson(c, updateSettingsRequestSchema);
   const db = getDb(c.env);

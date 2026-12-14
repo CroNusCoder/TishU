@@ -37,8 +37,9 @@ export function buildSeed(now: number) {
       task_prefix: taskPrefixFromSlug(slug),
       timezone: DEFAULT_TIME_ZONE,
       changed_at: now,
-      interns_can_edit_prompts: 1,
-      interns_can_assign: 0,
+      members_can_edit_prompts: 1,
+      members_can_assign: 0,
+      members_can_write_guides: 0,
       created_at: now,
     }),
   );

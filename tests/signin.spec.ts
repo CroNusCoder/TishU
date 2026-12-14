@@ -77,7 +77,7 @@ test("a first sign-in shows the welcome screen, then sign out works", async ({
 
   // A second sign-in on the same account goes straight in.
   await page.goto("/team");
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out this device" }).click();
   await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   await chooseGoogleAccount(page, email);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Due soon");

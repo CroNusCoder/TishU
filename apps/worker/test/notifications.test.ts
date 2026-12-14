@@ -77,7 +77,7 @@ describe("task assigned: the assignee, right away", () => {
 describe("comments and @mentions", () => {
   it("a comment reaches the assignee and creator, not the author or anyone else", async () => {
     const team = await makeTeam();
-    await team.grant(team.memberId, team.projectA);
+    await team.own(team.memberId, team.projectA);
     const other = await team.addMember("Other", "admin");
     const id = await addTask(team, team.memberId, { assigneeId: team.internId });
     const before = (await items(team.internId)).length;

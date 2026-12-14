@@ -1,4 +1,5 @@
 import {
+  onlyOneOwner,
   ApiError,
   canManageRole,
   formatIstDateTime as formatRunTime,
@@ -560,6 +561,16 @@ export function Members() {
             {health.data.lastCronAt
               ? `The last run was ${formatRunTime(health.data.lastCronAt)}.`
               : "They haven't run yet."}
+          </div>
+        )}
+        {list.data && onlyOneOwner(list.data.members) && (
+          <div
+            role="status"
+            data-testid="one-owner"
+            className="rounded-lg bg-warn-soft px-3.5 py-2.5 text-sm font-semibold text-warn"
+          >
+            This team has only one owner. If that account is lost, nobody can manage owners or
+            admins. Make a second person you trust an owner.
           </div>
         )}
         {actionError && (

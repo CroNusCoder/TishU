@@ -183,10 +183,7 @@ signedIn.forEach((make, index) => {
   });
 });
 
-for (const screen of [
-  { name: "signin", path: "/signin", ready: "Join your team" },
-  { name: "pair", path: "/pair", ready: "Add this device" },
-]) {
+for (const screen of [{ name: "signin", path: "/signin", ready: "Join your team" }]) {
   test(`${screen.name}, signed out: the same`, async ({ browser }) => {
     test.setTimeout(60_000);
     const context = await browser.newContext({

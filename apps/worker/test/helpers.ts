@@ -42,6 +42,9 @@ export async function makeTeam(teamName = "Team") {
   };
   const grant = (memberId: string, projectId: string) =>
     db().insert(projectAccess).values({ teamId, memberId, projectId });
+  /** Makes the member the project's owner, so a lead has it as an own branch (step 1.07). */
+  const own = (memberId: string, projectId: string) =>
+    db().update(projects).set({ ownerMemberId: memberId }).where(eq(projects.id, projectId));
 
   const adminId = await addMember("Admin", "owner");
   const memberId = await addMember("Member", "lead");
@@ -60,6 +63,7 @@ export async function makeTeam(teamName = "Team") {
     addMember,
     addProject,
     grant,
+    own,
   };
 }
 
