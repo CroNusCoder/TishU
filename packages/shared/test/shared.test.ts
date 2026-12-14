@@ -2,36 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   ApiError,
   addMemberRequestSchema,
+  canManageRole,
   createApiClient,
   endOfIstDay,
   formatIstDateTime,
   formatIstDay,
-  formatMemberCode,
   formatTeamCode,
   healthResponseSchema,
+  inviteMessage,
   isIsoDay,
   istDay,
-  normalizeMemberCode,
+  ROLES,
 } from "../src/index";
-
-describe("member code format", () => {
-  it("shows XXXX-XXXX", () => {
-    expect(formatMemberCode("MGH729XK")).toBe("MGH7-29XK");
-  });
-
-  it("accepts any case, spaces and a dash", () => {
-    expect(normalizeMemberCode("mgh7-29xk")).toBe("MGH729XK");
-    expect(normalizeMemberCode(" MGH7 29XK ")).toBe("MGH729XK");
-  });
-
-  it("rejects the wrong length and look-alike characters", () => {
-    expect(normalizeMemberCode("MGH7-29X")).toBeNull();
-    expect(normalizeMemberCode("MGH7-29XKK")).toBeNull();
-    expect(normalizeMemberCode("OGH7-29XK")).toBeNull();
-    expect(normalizeMemberCode("1GH7-29XK")).toBeNull();
-    expect(normalizeMemberCode("LGH7-29XK")).toBeNull();
-  });
-});
 
 describe("team code format", () => {
   it("is the name in capitals plus the digits", () => {
@@ -67,25 +49,46 @@ describe("IST dates", () => {
 });
 
 describe("addMemberRequestSchema", () => {
-  const valid = { name: "Meghana", role: "intern" };
+  const valid = { name: "Meghana", role: "member", email: " Meghana@Example.com " };
 
-  it("defaults to no projects and a 48 hour code", () => {
+  it("needs an email, lowercases it and defaults to no projects", () => {
     expect(addMemberRequestSchema.parse(valid)).toMatchObject({
+      email: "meghana@example.com",
       projectIds: [],
-      codeExpiresInHours: 48,
     });
   });
 
   it.each([
     ["an empty name", { ...valid, name: "   " }],
     ["a long name", { ...valid, name: "x".repeat(81) }],
-    ["an unknown role", { ...valid, role: "owner" }],
+    ["an unknown role", { ...valid, role: "intern" }],
     ["a bad end date", { ...valid, endsOn: "soon" }],
     ["a bad email", { ...valid, email: "nope" }],
-    ["an unlisted expiry", { ...valid, codeExpiresInHours: 12 }],
+    ["no email", { name: "Meghana", role: "member" }],
+    ["a code expiry, which no longer exists", { ...valid, codeExpiresInHours: 48 }],
     ["a strange project id", { ...valid, projectIds: ["a b"] }],
   ])("rejects %s", (_label, body) => {
     expect(addMemberRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("who manages whom", () => {
+  it("owners manage everyone, admins manage everyone but owners and admins", () => {
+    for (const role of ROLES) expect(canManageRole("owner", role)).toBe(true);
+    expect(canManageRole("admin", "owner")).toBe(false);
+    expect(canManageRole("admin", "admin")).toBe(false);
+    for (const role of ["lead", "member", "guest"] as const) {
+      expect(canManageRole("admin", role)).toBe(true);
+      expect(canManageRole(role, "guest")).toBe(false);
+    }
+  });
+
+  it("the invite message names the team, the address and the email to use", () => {
+    const text = inviteMessage("Kovaan", "https://app.example.com", "meghana@example.com");
+    expect(text).toContain("Kovaan");
+    expect(text).toContain("https://app.example.com");
+    expect(text).toContain("meghana@example.com");
+    expect(text).not.toMatch(/code/i);
   });
 });
 

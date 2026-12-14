@@ -15,7 +15,7 @@ test("the admin dashboard warns until the cron has run, on the real scheduled ha
   await expect
     .poll(async () => {
       await page.reload();
-      await page.getByRole("heading", { name: "Members" }).waitFor();
+      await page.getByRole("heading", { name: "Members", exact: true, level: 1 }).waitFor();
       return warning.count();
     })
     .toBe(0);

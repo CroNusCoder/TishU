@@ -19,24 +19,6 @@ export function randomCode(
   return code;
 }
 
-export const MEMBER_CODE_LENGTH = 8;
-
-/** `MGH729XK` becomes `MGH7-29XK`. */
-export function formatMemberCode(code: string) {
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
-}
-
-/** Accepts what people type: any case, with or without the dash. Returns `null` if it can't be a code. */
-export function normalizeMemberCode(input: string) {
-  const code = input.toUpperCase().replace(/[\s-]/g, "");
-  if (code.length !== MEMBER_CODE_LENGTH) return null;
-  return [...code].every((c) => CODE_ALPHABET.includes(c)) ? code : null;
-}
-
-export function normalizeTeamCode(input: string) {
-  return input.trim().toUpperCase();
-}
-
 /** `Kovaan` and `4821` become `KOVAAN-4821`. */
 export function formatTeamCode(teamName: string, digits: string) {
   const name = teamName

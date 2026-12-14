@@ -1,4 +1,4 @@
-import { ApiError, joinResponseSchema, queryKeys } from "@tishu/shared";
+import { ApiError, signInResponseSchema, queryKeys } from "@tishu/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -23,7 +23,7 @@ function PairScreen() {
   const [code, setCode] = useState(/^\d{6}$/.test(fromLink) ? fromLink : "");
 
   const pair = useMutation({
-    mutationFn: () => api.post(joinResponseSchema, "/api/pair", { code }),
+    mutationFn: () => api.post(signInResponseSchema, "/api/pair", { code }),
     onSuccess: async () => {
       // A pairing's answer has less than /api/me's, so fetch the full record.
       queryClient.removeQueries({ queryKey: queryKeys.me });

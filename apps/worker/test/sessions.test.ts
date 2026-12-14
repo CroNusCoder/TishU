@@ -104,7 +104,7 @@ describe("sliding expiry", () => {
   it("never extends past the member's end date", async () => {
     const team = await makeTeam();
     const endsOn = Date.now() + 5 * 24 * HOUR;
-    const id = await team.addMember("A", "intern", "active", endsOn);
+    const id = await team.addMember("A", "member", "active", endsOn);
     const { token, row } = await signIn(id);
     await backdate(row.id, 2, Date.now() + HOUR);
     await call("/api/me", { headers: bearer(token) });
@@ -143,13 +143,13 @@ describe("auth middleware", () => {
 
   it.each([
     ["GET", "/api/health", 200],
-    ["POST", "/api/join", 401],
+    ["POST", "/api/auth/dev", 400],
     ["GET", `/api/clip/${"a".repeat(64)}`, 404],
   ] as const)("leaves %s %s public", async (method, path, status) => {
     const res = await call(path, {
       method,
       ...(method === "POST" && {
-        body: { teamCode: "NOPE", memberCode: "NOPE" },
+        body: { email: "not an email" },
         headers: { "cf-connecting-ip": "198.51.100.9" },
       }),
     });
@@ -184,11 +184,11 @@ describe("POST /api/logout", () => {
 });
 
 describe("GET /api/me", () => {
-  it("never includes the team code or any hash", async () => {
+  it("never includes a team code or any hash", async () => {
     const team = await makeTeam();
     const res = await as(team.internId, "/api/me");
     const text = await res.text();
-    expect(text).not.toContain(team.teamCode);
+    expect(text).not.toMatch(/teamCode|team_code/);
     expect(text).not.toMatch(/hash/i);
   });
 });

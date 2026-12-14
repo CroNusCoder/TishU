@@ -27,7 +27,7 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -514,7 +514,7 @@ function FilesBlock({
       <h2 className={sectionTitle}>Files</h2>
       <div className="flex flex-col gap-2">
         {task.files.map((file) => {
-          const canDelete = me?.member.role === "admin" || file.uploadedBy === me?.member.id;
+          const canDelete = managesTeam(me) || file.uploadedBy === me?.member.id;
           return (
             <div
               key={file.id}

@@ -1,113 +1,116 @@
-import { joinResponseSchema, normalizeMemberCode } from "@tishu/shared";
+import { signInResponseSchema } from "@tishu/shared";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { hashMemberCode } from "../src/auth/member-codes";
-import { adminCodeStatements, buildBootstrap, parseBootstrapArgs } from "../src/db/bootstrap";
-import { members, teams } from "../src/db/schema";
-import { call, db } from "./helpers";
+import { buildBootstrap, ownerEmailStatements, parseBootstrapArgs } from "../src/db/bootstrap";
+import { members, sessions, teams } from "../src/db/schema";
+import { call, db, signIn } from "./helpers";
 
 const run = (statements: string[]) =>
   env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 
+const devSignIn = (email: string) =>
+  call("/api/auth/dev", { body: { email }, headers: { origin: "https://tishu.test" } });
+
 describe("buildBootstrap", () => {
   // Storage is shared within this file, and team slugs are unique, so each team that is saved needs its own name.
-  const build = (teamName = "Kovaan") =>
-    buildBootstrap({
-      teamName,
-      adminName: "Owner",
-      pepper: env.CODE_PEPPER,
-      now: Date.now(),
-    });
+  const build = (teamName: string, ownerEmail: string) =>
+    buildBootstrap({ teamName, ownerName: "Owner", ownerEmail, now: Date.now() });
 
-  it("makes a team code like KOVAAN-4821 and a one-time admin code", async () => {
-    const { teamCode, memberCode } = await build();
-    expect(teamCode).toMatch(/^KOVAAN-\d{4}$/);
-    expect(normalizeMemberCode(memberCode)).not.toBeNull();
+  it("makes no code or secret of any kind", () => {
+    const sql = build("Kovaan", "owner@example.com").join("\n");
+    expect(sql).not.toMatch(/member_codes|code_hash/);
+    expect(sql).toContain("'owner@example.com'");
   });
 
-  it("stores only the hash of the admin code", async () => {
-    const { statements, memberCode } = await build();
-    const sql = statements.join("\n");
-    const normalized = normalizeMemberCode(memberCode) ?? "";
-    expect(sql).not.toContain(memberCode);
-    expect(sql).not.toContain(normalized);
-    expect(sql).toContain(await hashMemberCode(env.CODE_PEPPER, normalized));
-  });
+  it("invites the owner by their Google address, normalised", async () => {
+    await run(build("Kovaan", "  Founder@Example.com "));
+    const [owner] = await db()
+      .select()
+      .from(members)
+      .where(eq(members.email, "founder@example.com"));
+    expect(owner).toMatchObject({ name: "Owner", role: "owner", status: "invited", userId: null });
 
-  it("creates an admin who can really join and is then active", async () => {
-    const { statements, teamCode, memberCode } = await build();
-    await run(statements);
-    const res = await call("/api/join", {
-      body: { teamCode, memberCode },
-      headers: { "cf-connecting-ip": "198.51.100.1" },
-    });
+    const res = await devSignIn("founder@example.com");
     expect(res.status).toBe(200);
-    const body = joinResponseSchema.parse(await res.json());
-    expect(body.member).toMatchObject({ name: "Owner", role: "admin" });
+    const body = signInResponseSchema.parse(await res.json());
+    expect(body.member).toMatchObject({ name: "Owner", role: "owner" });
     expect(body.team.name).toBe("Kovaan");
-    const again = await call("/api/join", {
-      body: { teamCode, memberCode },
-      headers: { "cf-connecting-ip": "198.51.100.2" },
-    });
-    expect(again.status).toBe(401);
   });
 
   it("gives the team a slug and task prefix from its name", async () => {
-    const { statements } = await build("Acme Robotics");
-    await run(statements);
+    await run(build("Acme Robotics", "acme@example.com"));
     const team = await env.DB.prepare(
       "SELECT slug, task_prefix, timezone FROM teams WHERE name = 'Acme Robotics'",
     ).first();
     expect(team).toEqual({ slug: "acme-robotics", task_prefix: "ACM", timezone: "Asia/Kolkata" });
   });
 
-  it("the --reissue statements stop older codes and make a working new one", async () => {
-    const { statements, teamCode, memberCode } = await build("Reissue Labs");
-    await run(statements);
-    const [team] = await db().select().from(teams).where(eq(teams.teamCode, teamCode));
-    const admins = await db().select().from(members);
-    const admin = admins.find((m) => m.teamId === team?.id && m.role === "admin");
-    if (!admin) throw new Error("No admin");
+  it("--set-owner-email moves the owner to a new address and signs them out", async () => {
+    await run(build("Lost Labs", "lost@example.com"));
+    const [owner] = await db().select().from(members).where(eq(members.email, "lost@example.com"));
+    if (!owner) throw new Error("No owner");
+    await signIn(owner.id);
 
-    const fresh = await adminCodeStatements(
-      { teamId: admin.teamId, adminId: admin.id },
-      env.CODE_PEPPER,
-      Date.now(),
+    await run(
+      ownerEmailStatements(
+        { teamId: owner.teamId, ownerId: owner.id },
+        "New@Example.com",
+        Date.now(),
+      ),
     );
-    await run(fresh.statements);
 
-    const join = (code: string, ip: string) =>
-      call("/api/join", {
-        body: { teamCode, memberCode: code },
-        headers: { "cf-connecting-ip": ip },
-      });
-    expect((await join(memberCode, "198.51.100.3")).status).toBe(401);
-    expect((await join(fresh.memberCode, "198.51.100.4")).status).toBe(200);
+    const [after] = await db().select().from(members).where(eq(members.id, owner.id));
+    expect(after).toMatchObject({ email: "new@example.com", status: "invited", userId: null });
+    expect(await db().select().from(sessions).where(eq(sessions.memberId, owner.id))).toEqual([]);
+    expect((await devSignIn("lost@example.com")).status).toBe(401);
+    expect((await devSignIn("new@example.com")).status).toBe(200);
+    const [team] = await db().select().from(teams).where(eq(teams.id, owner.teamId));
+    expect(team?.name).toBe("Lost Labs");
   });
 });
 
 describe("parseBootstrapArgs", () => {
+  const email = ["--email", "owner@example.com"];
+
   it("needs staging or production", () => {
-    expect(parseBootstrapArgs(["--env", "staging"]).env).toBe("staging");
-    expect(parseBootstrapArgs(["--", "--env", "production"]).env).toBe("production");
-    for (const args of [[], ["--env"], ["--env", "local"], ["--env", "--reissue"]]) {
+    expect(parseBootstrapArgs(["--env", "staging", ...email]).env).toBe("staging");
+    expect(parseBootstrapArgs(["--", "--env", "production", ...email]).env).toBe("production");
+    for (const args of [
+      email,
+      ["--env", ...email],
+      ["--env", "local", ...email],
+      ["--env", "--set-owner-email"],
+    ]) {
       expect(() => parseBootstrapArgs(args)).toThrow();
     }
   });
 
+  it("needs the owner's email, and it has to look like one", () => {
+    expect(() => parseBootstrapArgs(["--env", "staging"])).toThrow(/--email/);
+    expect(() => parseBootstrapArgs(["--env", "staging", "--email", "not-an-email"])).toThrow(
+      /--email/,
+    );
+  });
+
   it("refuses anything it doesn't know", () => {
-    expect(() => parseBootstrapArgs(["--env", "staging", "--force"])).toThrow(/Unknown/);
+    expect(() => parseBootstrapArgs(["--env", "staging", ...email, "--force"])).toThrow(/Unknown/);
+    expect(() => parseBootstrapArgs(["--env", "staging", ...email, "--reissue"])).toThrow(
+      /Unknown/,
+    );
     expect(() => parseBootstrapArgs(["staging"])).toThrow(/Unknown/);
   });
 
-  it("defaults the names, and only reissues when asked", () => {
-    expect(parseBootstrapArgs(["--env", "staging"])).toEqual({
+  it("defaults the names, and only changes the owner's address when asked", () => {
+    expect(parseBootstrapArgs(["--env", "staging", "--email", " Owner@Example.com"])).toEqual({
       env: "staging",
       teamName: "Kovaan",
-      adminName: "Owner",
-      reissue: false,
+      ownerName: "Owner",
+      ownerEmail: "owner@example.com",
+      setOwnerEmail: false,
     });
-    expect(parseBootstrapArgs(["--env", "staging", "--reissue"]).reissue).toBe(true);
+    expect(
+      parseBootstrapArgs(["--env", "staging", ...email, "--set-owner-email"]).setOwnerEmail,
+    ).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import {
   istDay,
   quietHoursEnd,
 } from "@tishu/shared";
-import { and, asc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
@@ -15,7 +15,6 @@ import {
   auditLog,
   checkins,
   cronRuns,
-  memberCodes,
   members,
   pairingCodes,
   pushSubscriptions,
@@ -37,7 +36,6 @@ const PEOPLE_PER_RUN = 15;
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const END_INTERNSHIPS_BATCH = 25;
-const CODE_WARNING_MS = 6 * HOUR_MS;
 const LAST_RUN = "cron";
 const LAST_DAILY = "daily";
 
@@ -67,7 +65,7 @@ export async function endInternships(db: Db, now: number) {
       and(
         sql`${members.endsOn} IS NOT NULL`,
         lte(members.endsOn, now),
-        ne(members.status, "revoked"),
+        inArray(members.status, ["invited", "active"]),
       ),
     )
     .limit(END_INTERNSHIPS_BATCH);
@@ -75,13 +73,10 @@ export async function endInternships(db: Db, now: number) {
 
   const ids = ended.map((m) => m.id);
   await db.batch([
-    db.update(members).set({ status: "revoked" }).where(inArray(members.id, ids)),
+    db.update(members).set({ status: "ended" }).where(inArray(members.id, ids)),
     db.delete(pairingCodes).where(inArray(pairingCodes.memberId, ids)),
     db.delete(pushSubscriptions).where(inArray(pushSubscriptions.memberId, ids)),
     db.delete(sessions).where(inArray(sessions.memberId, ids)),
-    db
-      .delete(memberCodes)
-      .where(and(inArray(memberCodes.memberId, ids), isNull(memberCodes.usedAt))),
     db
       .update(teams)
       .set({ changedAt: now })
@@ -227,47 +222,6 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
   }
 }
 
-/** Warns admins 6 hours before an unused member code expires, once per code. */
-async function warnUnusedCodes(runtime: Runtime, now: number, budget: Budget) {
-  const { db } = runtime;
-  if (budget.left <= 0) return;
-  const codes = await db
-    .select({
-      id: memberCodes.id,
-      teamId: memberCodes.teamId,
-      name: members.name,
-      expiresAt: memberCodes.expiresAt,
-    })
-    .from(memberCodes)
-    .innerJoin(members, eq(members.id, memberCodes.memberId))
-    .where(
-      and(
-        isNull(memberCodes.usedAt),
-        isNull(memberCodes.warnedAt),
-        gt(memberCodes.expiresAt, now),
-        lte(memberCodes.expiresAt, now + CODE_WARNING_MS),
-        ne(members.status, "revoked"),
-      ),
-    )
-    .limit(budget.left);
-
-  for (const code of codes) {
-    await db.update(memberCodes).set({ warnedAt: now }).where(eq(memberCodes.id, code.id));
-    const sent = await notifyAdmins(
-      runtime,
-      { teamId: code.teamId, actorId: null },
-      {
-        kind: "code_unused",
-        title: code.name,
-        body: `hasn't joined yet. Their code expires at ${formatIstTime(code.expiresAt)}.`,
-        link: "/admin",
-      },
-      now,
-    );
-    budget.left -= sent.length;
-  }
-}
-
 /** Each person's own day, at 9 AM IST. Nobody gets a summary of nothing. A person it reached is skipped on later runs. */
 async function sendSummaries(runtime: Runtime, now: number, budget: Budget, since: number) {
   const { db } = runtime;
@@ -382,7 +336,6 @@ export async function runCron(runtime: Runtime, now: number) {
   const budget: Budget = { left: PEOPLE_PER_RUN };
 
   await sendDueReminders(runtime, now, budget);
-  await warnUnusedCodes(runtime, now, budget);
   const summary = windowStart(now, SUMMARY_UTC);
   if (summary !== null) await sendSummaries(runtime, now, budget, summary);
   const nudge = windowStart(now, NUDGE_UTC);

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
@@ -14,9 +15,15 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
 
   const created = await request.post("/api/members", {
     headers: ORIGIN,
-    data: { name: `Watcher ${Date.now()}`, role: "intern", projectIds: [projectId] },
+    data: {
+      email: e2eEmail(),
+      name: `Watcher ${Date.now()}`,
+      role: "member",
+      projectIds: [projectId],
+    },
   });
-  const { code, member } = (await created.json()) as { code: string; member: { id: string } };
+  const { member } = (await created.json()) as { member: { id: string; email: string } };
+  const { email } = member;
 
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
@@ -24,11 +31,7 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
-  await page.goto("/join");
-  await page.getByLabel("Team code").fill("KOVAAN-4821");
-  await page.getByLabel("Your member code").fill(code);
-  await page.getByRole("button", { name: "Join team" }).click();
-  await page.getByRole("link", { name: "See my tasks" }).click();
+  await signIn(page, email);
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
 
   let homeLoads = 0;

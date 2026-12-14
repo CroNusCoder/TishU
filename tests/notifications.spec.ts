@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
@@ -11,9 +12,15 @@ test("assigning a task reaches the assignee's bell and inbox, and tapping it ope
   const projectId = projects.find((p) => p.name === "Coding Lab")?.id;
   const created = await request.post("/api/members", {
     headers: ORIGIN,
-    data: { name: `Inbox ${Date.now()}`, role: "intern", projectIds: [projectId] },
+    data: {
+      email: e2eEmail(),
+      name: `Inbox ${Date.now()}`,
+      role: "member",
+      projectIds: [projectId],
+    },
   });
-  const { code, member } = (await created.json()) as { code: string; member: { id: string } };
+  const { member } = (await created.json()) as { member: { id: string; email: string } };
+  const { email } = member;
 
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
@@ -21,11 +28,7 @@ test("assigning a task reaches the assignee's bell and inbox, and tapping it ope
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
-  await page.goto("/join");
-  await page.getByLabel("Team code").fill("KOVAAN-4821");
-  await page.getByLabel("Your member code").fill(code);
-  await page.getByRole("button", { name: "Join team" }).click();
-  await page.getByRole("link", { name: "See my tasks" }).click();
+  await signIn(page, email);
   await expect(page.getByRole("link", { name: "Notifications" })).toBeVisible();
 
   const title = `Bell task ${Date.now()}`;

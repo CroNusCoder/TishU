@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
@@ -13,9 +14,9 @@ test("an intern posts, blocked: the admin is told, and it shows on Home, the fee
   const name = `Checkin ${Date.now()}`;
   const created = await request.post("/api/members", {
     headers: ORIGIN,
-    data: { name, role: "intern", projectIds: [coding] },
+    data: { email: e2eEmail(), name, role: "member", projectIds: [coding] },
   });
-  const { code } = (await created.json()) as { code: string };
+  const { email } = ((await created.json()) as { member: { email: string } }).member;
 
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
@@ -23,11 +24,7 @@ test("an intern posts, blocked: the admin is told, and it shows on Home, the fee
     viewport: { width: 390, height: 844 },
   });
   const intern = await context.newPage();
-  await intern.goto("/join");
-  await intern.getByLabel("Team code").fill("KOVAAN-4821");
-  await intern.getByLabel("Your member code").fill(code);
-  await intern.getByRole("button", { name: "Join team" }).click();
-  await intern.getByRole("link", { name: "See my tasks" }).click();
+  await signIn(intern, email);
 
   // The card on Home, then the form.
   const card = intern.getByRole("link", { name: /Daily check-in/ });

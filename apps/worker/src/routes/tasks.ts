@@ -14,7 +14,7 @@ import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { canAssignOthers, canEditTask, canWorkOnTask } from "../auth/permissions";
+import { canAssignOthers, canCreateTasks, canEditTask, canWorkOnTask } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   attachments,
@@ -160,8 +160,9 @@ tasks.post("/", async (c) => {
 
   if (!(await auth.allowedProjectIds()).includes(body.projectId)) throw apiError(404, "not_found");
 
-  // An intern's own task needs no setting, so leaving out the assignee means "me".
-  const assigneeId = body.assigneeId ?? (auth.member.role === "intern" ? auth.member.id : null);
+  if (!canCreateTasks(auth)) throw apiError(403, "forbidden");
+  // A member's own task needs no setting, so leaving out the assignee means "me".
+  const assigneeId = body.assigneeId ?? (auth.member.role === "member" ? auth.member.id : null);
   if (assigneeId !== null) await checkAssignee(db, auth, assigneeId, body.projectId);
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
 

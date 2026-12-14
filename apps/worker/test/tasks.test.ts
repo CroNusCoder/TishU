@@ -581,14 +581,30 @@ describe("GET /api/me", () => {
     const team = await makeTeam();
     const can = async (who: string) =>
       ((await (await as(who, "/api/me")).json()) as { can: Record<string, boolean> }).can;
-    expect(await can(team.adminId)).toEqual({ assignOthers: true, editPrompts: true });
-    expect(await can(team.memberId)).toEqual({ assignOthers: true, editPrompts: true });
-    expect(await can(team.internId)).toEqual({ assignOthers: false, editPrompts: true });
+    expect(await can(team.adminId)).toEqual({
+      assignOthers: true,
+      editPrompts: true,
+      createTasks: true,
+    });
+    expect(await can(team.memberId)).toEqual({
+      assignOthers: true,
+      editPrompts: true,
+      createTasks: true,
+    });
+    expect(await can(team.internId)).toEqual({
+      assignOthers: false,
+      editPrompts: true,
+      createTasks: true,
+    });
     await db()
       .update(teams)
       .set({ internsCanAssign: true, internsCanEditPrompts: false })
       .where(eq(teams.id, team.teamId));
-    expect(await can(team.internId)).toEqual({ assignOthers: true, editPrompts: false });
+    expect(await can(team.internId)).toEqual({
+      assignOthers: true,
+      editPrompts: false,
+      createTasks: true,
+    });
   });
 });
 

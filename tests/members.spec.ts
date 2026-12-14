@@ -1,51 +1,64 @@
 import { expect, test } from "@playwright/test";
+import { e2eEmail } from "./helpers";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 
-test("an admin adds a member, sees both codes once, regenerates and revokes", async ({ page }) => {
+test("an owner adds someone by Google email, copies the invite, edits, revokes and restores", async ({
+  page,
+}) => {
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Members");
   await expect(page.getByRole("cell", { name: /Asha Rao/ })).toBeVisible();
 
   const name = `Meghana ${Date.now()}`;
+  const email = e2eEmail();
   await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Google email").fill(email.toUpperCase());
+  await page.getByLabel("Role").selectOption("member");
   await page.getByRole("button", { name: "AI & Data Science Lab" }).click();
-  await page.getByLabel("Internship ends").fill("2099-01-31");
-  await page.getByRole("button", { name: "Generate codes" }).click();
+  await page.getByLabel("Access ends (optional)").fill("2099-01-31");
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
 
-  const code = await page.getByTestId("member-code").textContent();
-  expect(code).toMatch(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
-  await expect(page.getByTestId("team-code")).toHaveText("KOVAAN-4821");
   const message = page.getByTestId("invite-message");
-  await expect(message).toContainText("Team code: KOVAAN-4821");
-  await expect(message).toContainText(`Your code: ${code}`);
-  await expect(message).toContainText("It works once and expires in 48 hours.");
+  await expect(message).toContainText("Kovaan team");
+  await expect(message).toContainText(`sign in with Google as ${email}`);
+  await expect(message).not.toContainText(/code/i);
 
   const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row).toContainText(email);
   await expect(row).toContainText("AI & Data Science Lab");
   await expect(row).toContainText("Ends 31 Jan 2099");
-  await expect(row).toContainText("Code not used · 48 h left");
-  await page.screenshot({ path: "tmp/admin-1440-codes.png" });
+  await expect(row).toContainText("Invited · not signed in yet");
+  await page.screenshot({ path: "tmp/admin-1440-invite.png" });
 
-  // The code is only in the panel, not the table.
-  await expect(row).not.toContainText(code ?? "");
-
-  await row.getByRole("button", { name: "New code" }).click();
-  await expect(page.getByTestId("member-code")).not.toHaveText(code ?? "");
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Role").selectOption("lead");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("Lead");
 
   await row.getByRole("button", { name: "Revoke" }).click();
-  await expect(row).toContainText("Revoked");
+  await expect(row).toContainText("Access off");
+  await row.getByRole("button", { name: "Restore" }).click();
+  await expect(row).toContainText("Invited · not signed in yet");
 });
 
-test("the admin sidebar shows the team code, and your own row has no buttons", async ({ page }) => {
+test("the same email twice is refused in plain words", async ({ page }) => {
   await page.goto("/admin");
-  await expect(page.getByRole("complementary")).toContainText("KOVAAN-4821");
+  await page.getByLabel("Full name").fill("Asha again");
+  await page.getByLabel("Google email").fill("asha.rao@example.com");
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Someone in this team already uses that email.");
+});
+
+test("the sidebar has no team code, and your own row only offers Edit", async ({ page }) => {
+  await page.goto("/admin");
   await expect(page.getByRole("complementary")).toContainText("Kovaan team");
+  await expect(page.getByRole("complementary")).not.toContainText("KOVAAN-4821");
   await expect(
     page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Members" }),
   ).toHaveAttribute("aria-current", "page");
-  const you = page.getByRole("row", { name: /You/ });
+  const you = page.getByRole("row", { name: /\(you\)/ });
   await expect(you).toContainText("Everything");
-  await expect(you.getByRole("button")).toHaveCount(0);
+  await expect(you.getByRole("button")).toHaveText(["Edit"]);
 });

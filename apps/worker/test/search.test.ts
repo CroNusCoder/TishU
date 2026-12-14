@@ -378,7 +378,7 @@ describe("rate limit", () => {
 
 describe("the backfill", () => {
   it("indexes rows that went straight into the tables, as the local seed's do", async () => {
-    const { statements } = await buildSeed(Date.now(), env.CODE_PEPPER);
+    const statements = buildSeed(Date.now());
     for (const statement of statements) await env.DB.prepare(statement).run();
     const [owner] = await db().select().from(members).where(eq(members.name, "Owner"));
     if (!owner) throw new Error("No owner");
@@ -388,8 +388,8 @@ describe("the backfill", () => {
     expect((await search(owner.id, "multiple-choice")).prompts[0]?.title).toBe("MCQ generator");
 
     // Seeding twice doesn't double anything.
-    const again = await buildSeed(Date.now(), env.CODE_PEPPER);
-    for (const statement of again.statements) await env.DB.prepare(statement).run();
+    const again = buildSeed(Date.now());
+    for (const statement of again) await env.DB.prepare(statement).run();
     const rows = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM search_index WHERE search_index MATCH 'text : arrays'",
     ).first<{ n: number }>();

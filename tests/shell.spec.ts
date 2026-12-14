@@ -90,9 +90,9 @@ test("the sidebar starts at exactly 768px", async ({ page }) => {
   await expect(checkins).toBeVisible();
 });
 
-test("/join and /admin have routes; /join has no navigation", async ({ page }) => {
-  await page.goto("/join");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join your team");
+test("/signin and /admin have routes; /signin has no navigation", async ({ page }) => {
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Members");

@@ -1,19 +1,19 @@
 import {
   ApiError,
-  CODE_EXPIRY_HOURS,
-  DEFAULT_CODE_EXPIRY_HOURS,
-  formatIstDateTime,
-  formatIstDay,
+  canManageRole,
   formatIstDateTime as formatRunTime,
+  formatIstDay,
+  inviteMessage,
   listMembersResponseSchema,
-  teamHealthResponseSchema,
-  memberCodeResponseSchema,
-  type MemberCodeResponse,
   memberOptionsResponseSchema,
+  memberResponseSchema,
   type MemberSummary,
-  okResponseSchema,
   queryKeys,
   type Role,
+  ROLE_LABELS,
+  ROLES,
+  teamHealthResponseSchema,
+  zonedDay,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -22,78 +22,99 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ROLE_LABELS: Record<Role, string> = { intern: "Intern", member: "Member", admin: "Admin" };
-const ROLE_ORDER: Role[] = ["intern", "member", "admin"];
-const HOUR = 60 * 60 * 1000;
-const EXPIRY_LABELS: Record<(typeof CODE_EXPIRY_HOURS)[number], string> = {
-  24: "24 hours",
-  48: "48 hours",
-  168: "7 days",
+const ROLE_HINTS: Record<Role, string> = {
+  owner: "Runs the team, including owners and admins",
+  admin: "Runs the team and every project",
+  lead: "Plans and assigns work in their projects",
+  member: "Works on tasks in their projects",
+  guest: "Can look, but not create or assign",
 };
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const textInput =
   "min-h-11 min-w-0 rounded-lg border border-border bg-card px-3 text-md text-foreground";
 const smallButton =
   "min-h-11 cursor-pointer rounded-md border border-border bg-card px-2.5 text-sm font-semibold";
+const primaryButton =
+  "min-h-12 cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50";
+const secondaryButton =
+  "min-h-12 cursor-pointer rounded-md border border-border bg-card text-md font-semibold text-foreground";
 
-function statusOf(member: MemberSummary, now: number): { label: string; waiting: boolean } {
-  if (member.status === "revoked") return { label: "Revoked", waiting: true };
-  if (member.status === "active") {
-    const devices = `${member.deviceCount} ${member.deviceCount === 1 ? "device" : "devices"}`;
-    return { label: `Joined · ${devices}`, waiting: false };
+const ERROR_TEXT: Record<string, string> = {
+  email_taken: "Someone in this team already uses that email.",
+  last_owner: "The team needs at least one owner.",
+  not_yourself: "You can't change your own role or email. Ask another owner.",
+  forbidden: "Only an owner can do that for owners and admins.",
+  bad_request: "Check the details. The end date can't be in the past.",
+};
+const errorText = (error: unknown, fallback: string) =>
+  (error instanceof ApiError && ERROR_TEXT[error.code]) || fallback;
+
+function statusOf(member: MemberSummary): { label: string; waiting: boolean } {
+  switch (member.status) {
+    case "revoked":
+      return { label: "Access off", waiting: true };
+    case "ended":
+      return { label: "Ended", waiting: true };
+    case "invited":
+      return { label: "Invited · not signed in yet", waiting: true };
+    case "active": {
+      const devices = `${member.deviceCount} ${member.deviceCount === 1 ? "device" : "devices"}`;
+      return { label: `Signed in · ${devices}`, waiting: false };
+    }
   }
-  if (member.codeExpiresAt === null || member.codeExpiresAt <= now) {
-    return { label: "Code expired", waiting: true };
-  }
-  const hours = Math.ceil((member.codeExpiresAt - now) / HOUR);
-  return { label: `Code not used · ${hours} h left`, waiting: true };
 }
 
 function summaryLine(members: MemberSummary[]) {
-  const waiting = members.filter((m) => m.status === "invited").length;
-  const total = `${members.length} ${members.length === 1 ? "member" : "members"}`;
-  return waiting === 0 ? `${total} · all joined` : `${total} · ${waiting} waiting to join`;
+  const current = members.filter((m) => m.status === "invited" || m.status === "active");
+  const waiting = current.filter((m) => m.status === "invited").length;
+  const total = `${current.length} ${current.length === 1 ? "member" : "members"}`;
+  return waiting === 0 ? `${total} · all signed in` : `${total} · ${waiting} not signed in yet`;
 }
+
+const projectsText = (member: MemberSummary) =>
+  member.role === "owner" || member.role === "admin"
+    ? "Everything"
+    : member.projects.map((p) => p.name).join(", ") || "None yet";
 
 function MemberRow({
   member,
   isYou,
-  now,
-  onRegenerate,
+  canManage,
+  onEdit,
+  onReset,
   onRevoke,
+  onRestore,
 }: {
   member: MemberSummary;
   isYou: boolean;
-  now: number;
-  onRegenerate: () => void;
+  canManage: boolean;
+  onEdit: () => void;
+  onReset: () => void;
   onRevoke: () => void;
+  onRestore: () => void;
 }) {
-  const status = statusOf(member, now);
-  const sub = isYou
-    ? member.name
-    : member.endsOn
-      ? `Ends ${formatIstDay(member.endsOn)}`
-      : ROLE_LABELS[member.role];
-  const projects =
-    member.role === "admin"
-      ? "Everything"
-      : member.projects.map((p) => p.name).join(", ") || "None yet";
+  const status = statusOf(member);
+  const sub = [member.email, member.endsOn ? `Ends ${formatIstDay(member.endsOn)}` : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <tr className="border-t border-muted">
+    <tr className="border-t border-muted" data-testid="member-row">
       <td className="px-4 py-3.5">
         <span className="flex items-center gap-2.5">
           <span className="inline-flex size-[34px] flex-none items-center justify-center rounded-full bg-accent text-sm font-bold text-link">
             {member.name.charAt(0).toUpperCase()}
           </span>
-          <span className="flex flex-col">
-            <span className="font-semibold">{isYou ? "You" : member.name}</span>
-            <span className="text-xs text-muted-foreground">{sub}</span>
+          <span className="flex min-w-0 flex-col">
+            <span className="font-semibold">{isYou ? `${member.name} (you)` : member.name}</span>
+            <span className="truncate text-xs text-muted-foreground">{sub}</span>
           </span>
         </span>
       </td>
       <td className="px-2 py-3.5">{ROLE_LABELS[member.role]}</td>
-      <td className="max-w-[220px] px-2 py-3.5 text-secondary-foreground">{projects}</td>
+      <td className="max-w-[220px] px-2 py-3.5 text-secondary-foreground">
+        {projectsText(member)}
+      </td>
       <td className="px-2 py-3.5">
         <span
           className={cn(
@@ -105,16 +126,31 @@ function MemberRow({
         </span>
       </td>
       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-        {!isYou && (
+        {(isYou || canManage) && (
+          <button type="button" onClick={onEdit} className={cn(smallButton, "text-foreground")}>
+            Edit
+          </button>
+        )}
+        {!isYou && canManage && (
           <>
-            <button
-              type="button"
-              onClick={onRegenerate}
-              className={cn(smallButton, "text-foreground")}
-            >
-              {member.status === "active" ? "Regenerate" : "New code"}
-            </button>
-            {member.status !== "revoked" && (
+            {member.linked && member.status !== "revoked" && (
+              <button
+                type="button"
+                onClick={onReset}
+                className={cn(smallButton, "ml-1.5 text-foreground")}
+              >
+                Reset sign-in
+              </button>
+            )}
+            {member.status === "revoked" ? (
+              <button
+                type="button"
+                onClick={onRestore}
+                className={cn(smallButton, "ml-1.5 text-foreground")}
+              >
+                Restore
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={onRevoke}
@@ -130,31 +166,114 @@ function MemberRow({
   );
 }
 
+function ProjectPicker({
+  projects,
+  picked,
+  onChange,
+}: {
+  projects: { id: string; name: string }[];
+  picked: string[];
+  onChange: (picked: string[]) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={fieldLabel}>Can see these projects</span>
+      <div className="flex flex-wrap gap-1.5">
+        {projects.map((project) => {
+          const on = picked.includes(project.id);
+          return (
+            <button
+              key={project.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                onChange(on ? picked.filter((p) => p !== project.id) : [...picked, project.id])
+              }
+              className={cn(
+                "min-h-11 cursor-pointer rounded-sm border px-3 text-sm font-semibold",
+                on
+                  ? "border-primary bg-accent text-link"
+                  : "border-border bg-card text-secondary-foreground",
+              )}
+            >
+              {project.name}
+            </button>
+          );
+        })}
+      </div>
+      {projects.length === 0 && (
+        <Link
+          to="/admin/projects"
+          className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"
+        >
+          Create a project first
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function RolePicker({
+  value,
+  allowed,
+  disabled,
+  onChange,
+}: {
+  value: Role;
+  allowed: readonly Role[];
+  disabled?: boolean;
+  onChange: (role: Role) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className={fieldLabel}>Role</span>
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => {
+          const role = ROLES.find((r) => r === e.target.value);
+          if (role) onChange(role);
+        }}
+        className={cn(textInput, "disabled:opacity-60")}
+      >
+        {allowed.map((role) => (
+          <option key={role} value={role}>
+            {ROLE_LABELS[role]}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs text-muted-foreground">{ROLE_HINTS[value]}</span>
+    </label>
+  );
+}
+
+const seesEverything = (role: Role) => role === "owner" || role === "admin";
+
 function AddMemberForm({
   projects,
+  allowedRoles,
   onCreated,
 }: {
   projects: { id: string; name: string }[];
-  onCreated: (result: MemberCodeResponse, hours: number) => void;
+  allowedRoles: readonly Role[];
+  onCreated: (member: MemberSummary) => void;
 }) {
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("intern");
+  const [role, setRole] = useState<Role>("member");
   const [picked, setPicked] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [endsOn, setEndsOn] = useState("");
-  const [hours, setHours] = useState<(typeof CODE_EXPIRY_HOURS)[number]>(DEFAULT_CODE_EXPIRY_HOURS);
 
   const add = useMutation({
     mutationFn: () =>
-      api.post(memberCodeResponseSchema, "/api/members", {
+      api.post(memberResponseSchema, "/api/members", {
         name,
+        email,
         role,
-        projectIds: role === "admin" ? [] : picked,
-        email: email.trim() || null,
+        projectIds: seesEverything(role) ? [] : picked,
         endsOn: endsOn || null,
-        codeExpiresInHours: hours,
       }),
-    onSuccess: (result) => onCreated(result, hours),
+    onSuccess: (result) => onCreated(result.member),
   });
 
   return (
@@ -176,171 +295,169 @@ function AddMemberForm({
           className={textInput}
         />
       </label>
-      <div className="flex flex-col gap-1.5">
-        <span className={fieldLabel}>Role</span>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-background p-1">
-          {ROLE_ORDER.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={role === option}
-              onClick={() => setRole(option)}
-              className={cn(
-                "min-h-11 cursor-pointer rounded-md text-base font-semibold",
-                role === option ? "bg-card text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {ROLE_LABELS[option]}
-            </button>
-          ))}
-        </div>
-      </div>
-      {role !== "admin" && (
-        <div className="flex flex-col gap-1.5">
-          <span className={fieldLabel}>Can see these projects</span>
-          <div className="flex flex-wrap gap-1.5">
-            {projects.map((project) => {
-              const on = picked.includes(project.id);
-              return (
-                <button
-                  key={project.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() =>
-                    setPicked(on ? picked.filter((p) => p !== project.id) : [...picked, project.id])
-                  }
-                  className={cn(
-                    "min-h-11 cursor-pointer rounded-sm border px-3 text-sm font-semibold",
-                    on
-                      ? "border-primary bg-accent text-link"
-                      : "border-border bg-card text-secondary-foreground",
-                  )}
-                >
-                  {project.name}
-                </button>
-              );
-            })}
-          </div>
-          {projects.length === 0 && (
-            <Link
-              to="/admin/projects"
-              className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"
-            >
-              Create a project first
-            </Link>
-          )}
-        </div>
+      <label className="flex flex-col gap-1.5">
+        <span className={fieldLabel}>Google email</span>
+        <input
+          required
+          type="email"
+          maxLength={254}
+          autoComplete="off"
+          placeholder="name@gmail.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={textInput}
+        />
+        <span className="text-xs text-muted-foreground">
+          They sign in with Google using this address. Nobody else can.
+        </span>
+      </label>
+      <RolePicker value={role} allowed={allowedRoles} onChange={setRole} />
+      {!seesEverything(role) && (
+        <ProjectPicker projects={projects} picked={picked} onChange={setPicked} />
       )}
-      <div className="grid grid-cols-2 gap-2.5">
-        <label className="flex flex-col gap-1.5">
-          <span className={fieldLabel}>Email (optional)</span>
-          <input
-            type="email"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={textInput}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className={fieldLabel}>Internship ends</span>
-          <input
-            type="date"
-            value={endsOn}
-            onChange={(e) => setEndsOn(e.target.value)}
-            className={textInput}
-          />
-        </label>
-      </div>
-      <label className="flex items-center justify-between gap-3 text-base text-secondary-foreground">
-        Member code expires if unused in
-        <select
-          value={hours}
-          onChange={(e) => {
-            const option = CODE_EXPIRY_HOURS.find((h) => String(h) === e.target.value);
-            if (option) setHours(option);
-          }}
-          className="min-h-11 rounded-md border border-border bg-card px-2 text-base text-foreground"
-        >
-          {CODE_EXPIRY_HOURS.map((option) => (
-            <option key={option} value={option}>
-              {EXPIRY_LABELS[option]}
-            </option>
-          ))}
-        </select>
+      <label className="flex flex-col gap-1.5">
+        <span className={fieldLabel}>Access ends (optional)</span>
+        <input
+          type="date"
+          value={endsOn}
+          onChange={(e) => setEndsOn(e.target.value)}
+          className={textInput}
+        />
       </label>
       {add.isError && (
         <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t add them. Check the details and try again.
+          {errorText(add.error, "Couldn't add them. Check the details and try again.")}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={add.isPending}
-        className="min-h-12 cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50"
-      >
-        Generate codes
+      <button type="submit" disabled={add.isPending} className={primaryButton}>
+        Add member
       </button>
     </form>
   );
 }
 
-function CodesView({
-  result,
-  hours,
+function EditMemberForm({
+  member,
+  isYou,
+  timeZone,
+  projects,
+  allowedRoles,
+  onDone,
+}: {
+  member: MemberSummary;
+  isYou: boolean;
+  timeZone: string;
+  projects: { id: string; name: string }[];
+  allowedRoles: readonly Role[];
+  onDone: () => void;
+}) {
+  const startEndsOn = member.endsOn === null ? "" : zonedDay(member.endsOn, timeZone);
+  const [name, setName] = useState(member.name);
+  const [email, setEmail] = useState(member.email ?? "");
+  const [role, setRole] = useState<Role>(member.role);
+  const [picked, setPicked] = useState(member.projects.map((p) => p.id));
+  const [endsOn, setEndsOn] = useState(startEndsOn);
+  const roles = allowedRoles.includes(member.role) ? allowedRoles : [member.role];
+  const emailChanged = email.trim().toLowerCase() !== (member.email ?? "");
+
+  const save = useMutation({
+    mutationFn: () =>
+      api.patch(memberResponseSchema, `/api/members/${member.id}`, {
+        name,
+        ...(emailChanged && { email }),
+        ...(role !== member.role && { role }),
+        ...(!seesEverything(role) && { projectIds: picked }),
+        ...(endsOn !== startEndsOn && { endsOn: endsOn || null }),
+      }),
+    onSuccess: onDone,
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <h2 className="text-lg font-bold">Edit {member.name}</h2>
+      <label className="flex flex-col gap-1.5">
+        <span className={fieldLabel}>Full name</span>
+        <input
+          required
+          maxLength={80}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={textInput}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className={fieldLabel}>Google email</span>
+        <input
+          required
+          type="email"
+          maxLength={254}
+          disabled={isYou}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={cn(textInput, "disabled:opacity-60")}
+        />
+        {emailChanged && (
+          <span className="rounded-md bg-warn-soft px-2.5 py-2 text-sm font-semibold text-warn">
+            Saving signs them out everywhere. They sign in again with the new address.
+          </span>
+        )}
+      </label>
+      <RolePicker value={role} allowed={roles} disabled={isYou} onChange={setRole} />
+      {!seesEverything(role) && (
+        <ProjectPicker projects={projects} picked={picked} onChange={setPicked} />
+      )}
+      <label className="flex flex-col gap-1.5">
+        <span className={fieldLabel}>Access ends</span>
+        <input
+          type="date"
+          value={endsOn}
+          onChange={(e) => setEndsOn(e.target.value)}
+          className={textInput}
+        />
+      </label>
+      {save.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(save.error, "Couldn't save. Check the details and try again.")}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="submit" disabled={save.isPending} className={primaryButton}>
+          Save
+        </button>
+        <button type="button" onClick={onDone} className={secondaryButton}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function InviteView({
+  member,
   teamName,
   onDone,
 }: {
-  result: MemberCodeResponse;
-  hours: number;
+  member: MemberSummary;
   teamName: string;
   onDone: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const firstName = result.member.name.split(/\s+/)[0] ?? result.member.name;
-  const projects =
-    result.member.role === "admin"
-      ? "Everything"
-      : result.member.projects.map((p) => p.name).join(", ") || "No projects yet";
-  const duration = hours === 168 ? "7 days" : `${hours} hours`;
-  const message = [
-    `Hi ${firstName}, welcome to the ${teamName} team!`,
-    `Open ${location.host}/join and enter:`,
-    `Team code: ${result.teamCode}`,
-    `Your code: ${result.code}`,
-    `It works once and expires in ${duration}.`,
-  ].join("\n");
+  const firstName = member.name.split(/\s+/)[0] ?? member.name;
+  const message = inviteMessage(teamName, location.origin, member.email ?? "");
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold">Codes for {firstName}</h2>
+        <h2 className="text-lg font-bold">{firstName} is on the list</h2>
         <div className="text-sm text-muted-foreground">
-          {ROLE_LABELS[result.member.role]} · {projects}
+          {ROLE_LABELS[member.role]} · {projectsText(member)}
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex flex-col gap-1 rounded-md border border-border p-3">
-          <span className="text-xs font-semibold text-muted-foreground">Team code</span>
-          <span
-            data-testid="team-code"
-            className="font-mono text-[17px] font-bold tracking-[0.04em] break-all"
-          >
-            {result.teamCode}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 rounded-md border-2 border-primary bg-accent p-[11px]">
-          <span className="text-xs font-semibold text-link">Member code · one-time</span>
-          <span
-            data-testid="member-code"
-            className="font-mono text-[17px] font-bold tracking-[0.04em]"
-          >
-            {result.code}
-          </span>
-        </div>
-      </div>
-      <div className="rounded-md bg-warn-soft px-2.5 py-2 text-sm font-semibold text-warn">
-        Expires {formatIstDateTime(result.expiresAt)} if not used
       </div>
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Message to send</span>
@@ -357,15 +474,11 @@ function CodesView({
           onClick={() => {
             void navigator.clipboard.writeText(message).then(() => setCopied(true));
           }}
-          className="min-h-[46px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground"
+          className={primaryButton}
         >
           {copied ? "Copied" : "Copy message"}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="min-h-[46px] cursor-pointer rounded-md border border-border bg-card text-md font-semibold text-foreground"
-        >
+        <button type="button" onClick={onDone} className={secondaryButton}>
           Add another
         </button>
       </div>
@@ -374,15 +487,22 @@ function CodesView({
 }
 
 const HOW_IT_WORKS = [
-  ["1. Add their details", "Name, role and which projects they can see."],
-  ["2. Send both codes", "Team code + their own one-time member code."],
-  ["3. They join once", "Their phone stays signed in. The code stops working."],
+  ["1. Add their details", "Name, Google email, role and which projects they can see."],
+  ["2. Send the message", "It says where to go and which Google account to use."],
+  ["3. They sign in with Google", "Only the address you added gets in. No codes to share."],
 ] as const;
+
+type Panel =
+  | { kind: "add"; key: number }
+  | { kind: "invite"; member: MemberSummary }
+  | {
+      kind: "edit";
+      member: MemberSummary;
+    };
 
 export function Members() {
   const queryClient = useQueryClient();
-  const [formKey, setFormKey] = useState(0);
-  const [codes, setCodes] = useState<{ result: MemberCodeResponse; hours: number } | null>(null);
+  const [panel, setPanel] = useState<Panel>({ kind: "add", key: 0 });
   const [actionError, setActionError] = useState<string | null>(null);
 
   const list = useQuery({
@@ -398,31 +518,19 @@ export function Members() {
     queryFn: () => api.get(teamHealthResponseSchema, "/api/team/health"),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.members });
+  const newForm = () => setPanel((p) => ({ kind: "add", key: p.kind === "add" ? p.key + 1 : 0 }));
 
-  const regenerate = useMutation({
-    mutationFn: (id: string) =>
-      api.post(memberCodeResponseSchema, `/api/members/${id}/code`, {
-        codeExpiresInHours: DEFAULT_CODE_EXPIRY_HOURS,
-      }),
-    onSuccess: (result) => {
-      setActionError(null);
-      setCodes({ result, hours: DEFAULT_CODE_EXPIRY_HOURS });
-      return refresh();
-    },
-    onError: () => setActionError("Couldn't make a new code. Try again."),
-  });
-  const revoke = useMutation({
-    mutationFn: (id: string) => api.post(okResponseSchema, `/api/members/${id}/revoke`),
+  const yourRole = list.data?.yourRole ?? "admin";
+  const allowedRoles = ROLES.filter((role) => canManageRole(yourRole, role));
+
+  const action = useMutation({
+    mutationFn: ({ id, kind }: { id: string; kind: "revoke" | "restore" | "reset-sign-in" }) =>
+      api.post(memberResponseSchema, `/api/members/${id}/${kind}`),
     onSuccess: () => {
       setActionError(null);
       return refresh();
     },
-    onError: (error) =>
-      setActionError(
-        error instanceof ApiError && error.code === "last_admin"
-          ? "A team needs at least one admin."
-          : "Couldn't revoke them. Try again.",
-      ),
+    onError: (error) => setActionError(errorText(error, "That didn't work. Try again.")),
   });
 
   return (
@@ -437,10 +545,7 @@ export function Members() {
           </div>
           <button
             type="button"
-            onClick={() => {
-              setCodes(null);
-              setFormKey((k) => k + 1);
-            }}
+            onClick={newForm}
             className="min-h-11 cursor-pointer rounded-lg bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground"
           >
             + Add member
@@ -485,13 +590,23 @@ export function Members() {
                   key={member.id}
                   member={member}
                   isYou={member.id === list.data.youId}
-                  now={list.dataUpdatedAt}
-                  onRegenerate={() => regenerate.mutate(member.id)}
-                  onRevoke={() => {
-                    if (window.confirm(`Revoke ${member.name}? All their devices sign out.`)) {
-                      revoke.mutate(member.id);
+                  canManage={canManageRole(list.data.yourRole, member.role)}
+                  onEdit={() => setPanel({ kind: "edit", member })}
+                  onReset={() => {
+                    if (
+                      window.confirm(
+                        `Reset ${member.name}'s sign-in? They're signed out everywhere and sign in with Google again.`,
+                      )
+                    ) {
+                      action.mutate({ id: member.id, kind: "reset-sign-in" });
                     }
                   }}
+                  onRevoke={() => {
+                    if (window.confirm(`Revoke ${member.name}? All their devices sign out.`)) {
+                      action.mutate({ id: member.id, kind: "revoke" });
+                    }
+                  }}
+                  onRestore={() => action.mutate({ id: member.id, kind: "restore" })}
                 />
               ))}
             </tbody>
@@ -511,25 +626,37 @@ export function Members() {
       </section>
 
       <section
-        aria-label="Add member"
+        aria-label={panel.kind === "edit" ? "Edit member" : "Add member"}
         className="flex max-w-full flex-[1_1_340px] flex-col gap-4 self-start rounded-xl border border-border bg-card p-[22px]"
       >
-        {codes ? (
-          <CodesView
-            result={codes.result}
-            hours={codes.hours}
+        {panel.kind === "invite" && (
+          <InviteView
+            member={panel.member}
             teamName={options.data?.teamName ?? ""}
+            onDone={newForm}
+          />
+        )}
+        {panel.kind === "edit" && (
+          <EditMemberForm
+            key={panel.member.id}
+            member={panel.member}
+            isYou={panel.member.id === list.data?.youId}
+            timeZone={options.data?.timeZone ?? "Asia/Kolkata"}
+            projects={options.data?.projects ?? []}
+            allowedRoles={allowedRoles}
             onDone={() => {
-              setCodes(null);
-              setFormKey((k) => k + 1);
+              newForm();
+              void refresh();
             }}
           />
-        ) : (
+        )}
+        {panel.kind === "add" && (
           <AddMemberForm
-            key={formKey}
+            key={panel.key}
             projects={options.data?.projects ?? []}
-            onCreated={(result, hours) => {
-              setCodes({ result, hours });
+            allowedRoles={allowedRoles}
+            onCreated={(member) => {
+              setPanel({ kind: "invite", member });
               void refresh();
             }}
           />

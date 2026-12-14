@@ -10,8 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
-import { Route as JoinRouteImport } from './routes/join'
 import { Route as PairRouteImport } from './routes/pair'
+import { Route as SigninRouteImport } from './routes/signin'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
@@ -40,14 +40,14 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JoinRoute = JoinRouteImport.update({
-  id: '/join',
-  path: '/join',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PairRoute = PairRouteImport.update({
   id: '/pair',
   path: '/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -168,8 +168,8 @@ const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/join': typeof JoinRoute
   '/pair': typeof PairRoute
+  '/signin': typeof SigninRoute
   '/admin': typeof AppAdminRoute
   '/checkin': typeof AppCheckinRoute
   '/library': typeof AppLibraryRoute
@@ -194,8 +194,8 @@ export interface FileRoutesByFullPath {
   '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesByTo {
-  '/join': typeof JoinRoute
   '/pair': typeof PairRoute
+  '/signin': typeof SigninRoute
   '/admin': typeof AppAdminRoute
   '/checkin': typeof AppCheckinRoute
   '/library': typeof AppLibraryRoute
@@ -223,8 +223,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
-  '/join': typeof JoinRoute
   '/pair': typeof PairRoute
+  '/signin': typeof SigninRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/checkin': typeof AppCheckinRoute
   '/_app/library': typeof AppLibraryRoute
@@ -253,8 +253,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/join'
     | '/pair'
+    | '/signin'
     | '/admin'
     | '/checkin'
     | '/library'
@@ -279,8 +279,8 @@ export interface FileRouteTypes {
     | '/templates/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/join'
     | '/pair'
+    | '/signin'
     | '/admin'
     | '/checkin'
     | '/library'
@@ -307,8 +307,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
-    | '/join'
     | '/pair'
+    | '/signin'
     | '/_app/admin'
     | '/_app/checkin'
     | '/_app/library'
@@ -336,8 +336,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
-  JoinRoute: typeof JoinRoute
   PairRoute: typeof PairRoute
+  SigninRoute: typeof SigninRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -349,18 +349,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/join': {
-      id: '/join'
-      path: '/join'
-      fullPath: '/join'
-      preLoaderRoute: typeof JoinRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/pair': {
       id: '/pair'
       path: '/pair'
       fullPath: '/pair'
       preLoaderRoute: typeof PairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -583,8 +583,8 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
-  JoinRoute: JoinRoute,
   PairRoute: PairRoute,
+  SigninRoute: SigninRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

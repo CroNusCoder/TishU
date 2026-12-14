@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { roleSchema } from "./members";
+import { emailSchema, roleSchema } from "./members";
 
-export const joinRequestSchema = z.object({
-  teamCode: z.string().min(1).max(64),
-  memberCode: z.string().min(1).max(32),
-  deviceName: z.string().trim().min(1).max(80).nullable().optional(),
-});
-export type JoinRequest = z.input<typeof joinRequestSchema>;
+/** Local development only, until Google sign-in (step 1.06): sign in as the member invited with this address. */
+export const devSignInRequestSchema = z.object({ email: emailSchema });
+export type DevSignInRequest = z.input<typeof devSignInRequestSchema>;
 
 const signedInSchema = z.object({
   member: z.object({
@@ -19,8 +16,8 @@ const signedInSchema = z.object({
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
-export const joinResponseSchema = signedInSchema;
-export type JoinResponse = z.infer<typeof joinResponseSchema>;
+export const signInResponseSchema = signedInSchema;
+export type SignInResponse = z.infer<typeof signInResponseSchema>;
 
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const quietHoursSchema = z.object({ start: timeSchema, end: timeSchema });
@@ -41,7 +38,7 @@ export type UpdatePreferencesRequest = z.input<typeof updatePreferencesRequestSc
 
 export const meResponseSchema = signedInSchema.extend({
   /** What the "Who can" table allows them, so screens can hide what would be refused. */
-  can: z.object({ assignOthers: z.boolean(), editPrompts: z.boolean() }),
+  can: z.object({ createTasks: z.boolean(), assignOthers: z.boolean(), editPrompts: z.boolean() }),
   preferences: preferencesSchema,
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

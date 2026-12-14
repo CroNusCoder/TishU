@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lastCronRun, runCron, scheduled } from "../src/cron";
 import {
   checkins,
-  memberCodes,
   members,
   notifications,
   pushSubscriptions,
@@ -483,8 +482,8 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
 
   it("not before 7 PM, and nobody who's been revoked or hasn't joined", async () => {
     const team = await makeTeam();
-    const invited = await team.addMember("Invited", "intern", "invited");
-    const revoked = await team.addMember("Revoked", "intern", "revoked");
+    const invited = await team.addMember("Invited", "member", "invited");
+    const revoked = await team.addMember("Revoked", "member", "revoked");
     await runCron(runtime(), at("18:55"));
     expect(await inbox(team.internId, "nudge")).toEqual([]);
     await runCron(runtime(), NUDGE);
@@ -493,58 +492,27 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
   });
 });
 
-describe("the unused-code warning", () => {
-  const NOW = at("12:00");
-
-  it("warns admins 6 hours before expiry, once", async () => {
-    const team = await makeTeam();
-    const newcomer = await team.addMember("Newcomer", "intern", "invited");
-    await team.codeFor(newcomer, 48, NOW - 42 * HOUR);
-
-    await runCron(runtime(), NOW - 5 * MINUTE);
-    expect(await inbox(team.adminId, "code_unused")).toEqual([]);
-
-    await runCron(runtime(), NOW);
-    await runCron(runtime(), NOW + 5 * MINUTE);
-    const notes = await inbox(team.adminId, "code_unused");
-    expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ title: "Newcomer", link: "/admin" });
-    expect(await inbox(team.internId, "code_unused")).toEqual([]);
-  });
-
-  it("not for a code that's been used or has already expired", async () => {
-    const team = await makeTeam();
-    const used = await team.addMember("Used", "intern", "active");
-    await team.codeFor(used, 48, NOW - 42 * HOUR);
-    await db().update(memberCodes).set({ usedAt: NOW }).where(eq(memberCodes.memberId, used));
-    const expired = await team.addMember("Expired", "intern", "invited");
-    await team.codeFor(expired, 1, NOW - 2 * HOUR);
-    await runCron(runtime(), NOW);
-    expect(await inbox(team.adminId, "code_unused")).toEqual([]);
-  });
-});
-
 describe("once a day", () => {
   it("signs out anyone past their end date, and the team sees it", async () => {
     const team = await makeTeam();
-    const leaver = await team.addMember("Leaver", "intern", "active", at("08:00"));
+    const leaver = await team.addMember("Leaver", "member", "active", at("08:00"));
     await signIn(leaver);
     await runCron(runtime(), at("12:00"));
     const [row] = await db().select().from(members).where(eq(members.id, leaver));
-    expect(row?.status).toBe("revoked");
+    expect(row?.status).toBe("ended");
     expect(await db().select().from(sessions).where(eq(sessions.memberId, leaver))).toEqual([]);
   });
 
   it("only looks once per IST day", async () => {
     const team = await makeTeam();
     await runCron(runtime(), at("12:00"));
-    const late = await team.addMember("Late", "intern", "active", at("12:30"));
+    const late = await team.addMember("Late", "member", "active", at("12:30"));
     await runCron(runtime(), at("13:00"));
     let [row] = await db().select().from(members).where(eq(members.id, late));
     expect(row?.status).toBe("active");
     await runCron(runtime(), at("00:05", "2026-06-11"));
     [row] = await db().select().from(members).where(eq(members.id, late));
-    expect(row?.status).toBe("revoked");
+    expect(row?.status).toBe("ended");
   });
 });
 
@@ -586,8 +554,8 @@ describe("the run itself", () => {
 
   it("the health check is for admins", async () => {
     const team = await makeTeam();
-    expect((await as(team.internId, "/api/team/health")).status).toBe(403);
-    expect((await as(team.memberId, "/api/team/health")).status).toBe(403);
+    expect((await as(team.internId, "/api/team/health")).status).toBe(404);
+    expect((await as(team.memberId, "/api/team/health")).status).toBe(404);
   });
 });
 

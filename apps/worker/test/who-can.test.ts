@@ -239,28 +239,37 @@ describe("Mark own tasks done, comment, check in: everyone", () => {
   });
 });
 
-describe("Add, revoke or regenerate members; manage projects: admin only", () => {
-  const adminOnly: [string, string, unknown][] = [
+describe("Add, edit, revoke or reset members; team settings: owner and admin only", () => {
+  const managersOnly: [string, string, unknown][] = [
     ["GET", "/api/members", undefined],
-    ["POST", "/api/members", { name: "X", role: "intern" }],
-    ["POST", "/api/members/TARGET/code", {}],
+    ["GET", "/api/members/options", undefined],
+    ["POST", "/api/members", { name: "X", email: "x@example.com", role: "member" }],
+    ["PATCH", "/api/members/TARGET", { name: "Renamed" }],
+    ["POST", "/api/members/TARGET/reset-sign-in", {}],
     ["POST", "/api/members/TARGET/revoke", {}],
+    ["POST", "/api/members/TARGET/restore", {}],
     ["PATCH", "/api/team/settings", { internsCanAssign: true }],
   ];
 
-  it.each(["memberId", "internId"] as const)("%s gets 403 on every one", async (role) => {
-    const team = await makeTeam();
-    for (const [method, path, body] of adminOnly) {
-      const res = await as(team[role], path.replace("TARGET", team.adminId), { method, body });
-      expect(res.status, `${method} ${path}`).toBe(403);
-    }
-  });
+  it.each(["memberId", "internId", "guestId"] as const)(
+    "%s gets the same 404 as a route that isn't there",
+    async (who) => {
+      const team = await makeTeam();
+      const guestId = await team.addMember("Guest", "guest");
+      const actor = who === "guestId" ? guestId : team[who];
+      for (const [method, path, body] of managersOnly) {
+        const res = await as(actor, path.replace("TARGET", team.adminId), { method, body });
+        expect(res.status, `${method} ${path}`).toBe(404);
+      }
+    },
+  );
 
-  it("an admin can do every one", async () => {
+  it.each(["owner", "admin"] as const)("an %s can do every one", async (role) => {
     const team = await makeTeam();
-    const target = await team.addMember("Target", "intern");
-    for (const [method, path, body] of adminOnly) {
-      const res = await as(team.adminId, path.replace("TARGET", target), { method, body });
+    const actor = role === "owner" ? team.adminId : await team.addMember("Admin two", "admin");
+    const target = await team.addMember("Target", "member");
+    for (const [method, path, body] of managersOnly) {
+      const res = await as(actor, path.replace("TARGET", target), { method, body });
       expect(res.status, `${method} ${path}`).toBeLessThan(300);
     }
   });

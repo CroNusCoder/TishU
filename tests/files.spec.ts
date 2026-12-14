@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
+import { e2eEmail, signIn } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -97,9 +98,14 @@ test("someone else can open a file, and only the uploader or an admin can delete
   const projectId = projects.find((p) => p.name === "Coding Lab")?.id;
   const created = await request.post("/api/members", {
     headers: ORIGIN,
-    data: { name: `Viewer ${Date.now()}`, role: "intern", projectIds: [projectId] },
+    data: {
+      email: e2eEmail(),
+      name: `Viewer ${Date.now()}`,
+      role: "member",
+      projectIds: [projectId],
+    },
   });
-  const { code } = (await created.json()) as { code: string };
+  const { email } = ((await created.json()) as { member: { email: string } }).member;
   const id = await newTask(request);
   const up = await request.post(`/api/tasks/${id}/files`, {
     headers: {
@@ -117,11 +123,7 @@ test("someone else can open a file, and only the uploader or an admin can delete
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
-  await page.goto("/join");
-  await page.getByLabel("Team code").fill("KOVAAN-4821");
-  await page.getByLabel("Your member code").fill(code);
-  await page.getByRole("button", { name: "Join team" }).click();
-  await page.getByRole("link", { name: "See my tasks" }).click();
+  await signIn(page, email);
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
 
   await page.goto(`/tasks/${id}`);

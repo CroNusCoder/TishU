@@ -3,10 +3,10 @@ import {
   type TeamResponse,
   updateSettingsRequestSchema,
 } from "@tishu/shared";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { requireAdmin } from "../auth/require";
+import { requireManager } from "../auth/require";
 import { lastCronRun } from "../cron";
 import { getDb } from "../db/client";
 import { auditLog, members, teams, pushSubscriptions } from "../db/schema";
@@ -20,9 +20,8 @@ team.get("/", async (c) => {
   const rows = await getDb(c.env)
     .select({ id: members.id, name: members.name, role: members.role, status: members.status })
     .from(members)
-    .where(and(eq(members.teamId, current.id), ne(members.status, "revoked")))
+    .where(and(eq(members.teamId, current.id), inArray(members.status, ["invited", "active"])))
     .orderBy(asc(members.createdAt), asc(members.id));
-  const ownerId = rows.find((m) => m.role === "admin")?.id;
   const subscribed = await getDb(c.env)
     .selectDistinct({ memberId: pushSubscriptions.memberId })
     .from(pushSubscriptions)
@@ -30,7 +29,6 @@ team.get("/", async (c) => {
 
   return c.json<TeamResponse>({
     name: current.name,
-    teamCode: member.role === "admin" ? current.teamCode : null,
     settings: {
       internsCanEditPrompts: current.internsCanEditPrompts,
       internsCanAssign: current.internsCanAssign,
@@ -40,7 +38,7 @@ team.get("/", async (c) => {
       id: m.id,
       name: m.name,
       role: m.role,
-      isOwner: m.id === ownerId,
+      isOwner: m.role === "owner",
       joined: m.status === "active",
       notificationsOn: subscribed.some((s) => s.memberId === m.id),
     })),
@@ -50,7 +48,7 @@ team.get("/", async (c) => {
 // How long the 5-minute cron can go quiet before an admin should hear about it.
 const CRON_STALE_MS = 15 * 60 * 1000;
 
-team.get("/health", requireAdmin, async (c) => {
+team.get("/health", requireManager, async (c) => {
   const lastCronAt = await lastCronRun(getDb(c.env));
   return c.json<TeamHealthResponse>({
     lastCronAt,
@@ -58,7 +56,7 @@ team.get("/health", requireAdmin, async (c) => {
   });
 });
 
-team.patch("/settings", requireAdmin, async (c) => {
+team.patch("/settings", requireManager, async (c) => {
   const { member, team: current } = c.var.auth;
   const body = await parseJson(c, updateSettingsRequestSchema);
   const db = getDb(c.env);

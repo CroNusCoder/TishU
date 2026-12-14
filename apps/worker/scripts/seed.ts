@@ -1,18 +1,11 @@
-// `pnpm db:seed`: loads sample data into the LOCAL D1 only, and prints a one-time code to join as the local admin.
+// `pnpm db:seed`: loads sample data into the LOCAL D1 only.
 import { execSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { buildSeed } from "../src/db/seed";
-
-const pepper = /^CODE_PEPPER=(.+)$/m.exec(readFileSync(".dev.vars", "utf8"))?.[1];
-if (!pepper) throw new Error("No CODE_PEPPER in .dev.vars");
-
-const { statements, adminCode, teamCode } = await buildSeed(Date.now(), pepper);
+import { mkdirSync, writeFileSync } from "node:fs";
+import { buildSeed, SEED_OWNER_EMAIL } from "../src/db/seed";
 
 mkdirSync(".wrangler", { recursive: true });
 const file = ".wrangler/seed.sql";
-writeFileSync(file, statements.join("\n"));
+writeFileSync(file, buildSeed(Date.now()).join("\n"));
 execSync(`pnpm exec wrangler d1 execute DB --local --file=${file}`, { stdio: "inherit" });
 
-// Playwright reads this to sign in. It's a local sample database, and .wrangler is gitignored.
-writeFileSync(".wrangler/seed-admin-code.txt", adminCode);
-console.log(`\nJoin locally at /join\n  Team code:   ${teamCode}\n  Admin code:  ${adminCode}\n`);
+console.log(`\nSigned out? Open /signin locally and sign in as ${SEED_OWNER_EMAIL}.\n`);

@@ -41,16 +41,16 @@ const list = async (who: string) =>
 describe("who can do what", () => {
   const steps = [{ dayOffset: 0, title: "One" }];
 
-  it("only admins can create, change or archive", async () => {
+  it("only owners and admins can create, change or archive; others get 404", async () => {
     const team = await makeTeam();
     const id = await save(team.adminId, { title: "T", steps });
     for (const who of [team.memberId, team.internId]) {
-      expect((await as(who, "/api/templates", { body: { title: "T", steps } })).status).toBe(403);
+      expect((await as(who, "/api/templates", { body: { title: "T", steps } })).status).toBe(404);
       expect(
         (await as(who, `/api/templates/${id}`, { method: "PUT", body: { title: "T", steps } }))
           .status,
-      ).toBe(403);
-      expect((await as(who, `/api/templates/${id}/archive`, { body: {} })).status).toBe(403);
+      ).toBe(404);
+      expect((await as(who, `/api/templates/${id}/archive`, { body: {} })).status).toBe(404);
     }
   });
 
@@ -428,7 +428,7 @@ describe("listing", () => {
 
 describe("the local seed", () => {
   it("has the three templates in the design", async () => {
-    const { statements } = await buildSeed(Date.now(), env.CODE_PEPPER);
+    const statements = buildSeed(Date.now());
     for (const statement of statements) await env.DB.prepare(statement).run();
     const rows = await db().select().from(templates);
     expect(rows.map((row) => row.title).sort()).toEqual([

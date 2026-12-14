@@ -184,7 +184,7 @@ signedIn.forEach((make, index) => {
 });
 
 for (const screen of [
-  { name: "join", path: "/join", ready: "Join your team" },
+  { name: "signin", path: "/signin", ready: "Sign in" },
   { name: "pair", path: "/pair", ready: "Add this device" },
 ]) {
   test(`${screen.name}, signed out: the same`, async ({ browser }) => {

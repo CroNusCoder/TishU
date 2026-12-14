@@ -21,7 +21,7 @@ import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +89,8 @@ export function TaskForm({
       ? chosenVersion
       : (prompts.data?.prompts.find((p) => p.id === promptId)?.currentVersionId ?? null);
   const chosenPrompt = prompts.data?.prompts.find((p) => p.currentVersionId === promptVersionId);
+  // "Assign as task" right after an edit or restore: wait for the fresh list, or the task gets the old version.
+  const promptLoading = promptId !== undefined && chosenVersion === undefined && prompts.isFetching;
 
   const projects = me?.projects ?? [];
   const chosenProject = projects.some((project) => project.id === projectId)
@@ -162,7 +164,7 @@ export function TaskForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (title.trim() && chosenProject) save.mutate();
+    if (title.trim() && chosenProject && !promptLoading) save.mutate();
   };
 
   return (
@@ -225,13 +227,13 @@ export function TaskForm({
               </option>
             ))}
           </select>
-          {projects.length === 0 && me?.member.role !== "admin" && (
+          {projects.length === 0 && !managesTeam(me) && (
             <span className="text-sm text-muted-foreground">
               You aren&apos;t on any projects yet. Ask an admin to add you.
             </span>
           )}
         </label>
-        {projects.length === 0 && me?.member.role === "admin" && (
+        {projects.length === 0 && managesTeam(me) && (
           <Link
             to="/admin/projects"
             className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"
@@ -458,7 +460,7 @@ export function TaskForm({
       <div className="border-t border-border bg-background px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))]">
         <button
           type="submit"
-          disabled={save.isPending || !title.trim() || !chosenProject}
+          disabled={save.isPending || promptLoading || !title.trim() || !chosenProject}
           className="h-[52px] w-full cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           {task ? "Save changes" : "Assign task"}

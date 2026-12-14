@@ -17,7 +17,7 @@ import { BackIcon, PlusIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -160,7 +160,7 @@ export function Templates() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const templates = list.data?.templates ?? [];
   const picked = templates.find((t) => t.id === pickedId) ?? templates[0];
-  const isAdmin = me?.member.role === "admin";
+  const isAdmin = managesTeam(me);
 
   const archive = useMutation({
     mutationFn: (id: string) => api.post(okResponseSchema, `/api/templates/${id}/archive`),

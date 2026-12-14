@@ -1,20 +1,22 @@
 import {
   addMemberRequestSchema,
-  endOfIstDay,
+  canManageRole,
+  editMemberRequestSchema,
   idSchema,
-  type MemberCodeResponse,
+  isManager,
+  type ListMembersResponse,
+  type MemberResponse,
   type MemberSummary,
-  regenerateCodeRequestSchema,
+  type Role,
+  zonedDaySpan,
 } from "@tishu/shared";
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { createMemberCode } from "../auth/member-codes";
-import { requireAdmin } from "../auth/require";
+import { requireManager } from "../auth/require";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
-  memberCodes,
   members as membersTable,
   pairingCodes,
   projectAccess,
@@ -24,20 +26,19 @@ import {
   teams,
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
-import type { AppEnv } from "../types";
+import type { AppEnv, AuthContext } from "../types";
+
+type MemberRow = typeof membersTable.$inferSelect;
+type Actor = AuthContext["member"];
 
 async function listSummaries(db: Db, teamId: string, now: number, onlyId?: string) {
   const inTeam = onlyId
     ? and(eq(membersTable.teamId, teamId), eq(membersTable.id, onlyId))
     : eq(membersTable.teamId, teamId);
-  const [rows, access, devices, codes] = await Promise.all([
+  const [rows, access, devices] = await Promise.all([
     db.select().from(membersTable).where(inTeam).orderBy(asc(membersTable.createdAt)),
     db
-      .select({
-        memberId: projectAccess.memberId,
-        id: projects.id,
-        name: projects.name,
-      })
+      .select({ memberId: projectAccess.memberId, id: projects.id, name: projects.name })
       .from(projectAccess)
       .innerJoin(projects, eq(projectAccess.projectId, projects.id))
       .where(and(eq(projectAccess.teamId, teamId), isNull(projects.archivedAt)))
@@ -47,11 +48,6 @@ async function listSummaries(db: Db, teamId: string, now: number, onlyId?: strin
       .from(sessions)
       .where(and(eq(sessions.teamId, teamId), gt(sessions.expiresAt, now)))
       .groupBy(sessions.memberId),
-    db
-      .select({ memberId: memberCodes.memberId, expiresAt: memberCodes.expiresAt })
-      .from(memberCodes)
-      .where(and(eq(memberCodes.teamId, teamId), isNull(memberCodes.usedAt)))
-      .orderBy(desc(memberCodes.expiresAt)),
   ]);
 
   return rows.map((m): MemberSummary => ({
@@ -61,9 +57,9 @@ async function listSummaries(db: Db, teamId: string, now: number, onlyId?: strin
     role: m.role,
     status: m.status,
     endsOn: m.endsOn,
+    linked: m.userId !== null,
     projects: access.filter((a) => a.memberId === m.id).map((a) => ({ id: a.id, name: a.name })),
     deviceCount: devices.find((d) => d.memberId === m.id)?.n ?? 0,
-    codeExpiresAt: codes.find((c) => c.memberId === m.id)?.expiresAt ?? null,
   }));
 }
 
@@ -73,7 +69,7 @@ async function getSummary(db: Db, teamId: string, memberId: string, now: number)
   return summary;
 }
 
-/** The target member, only if they belong to the signed-in admin's team. Anyone else's id is a plain 404. */
+/** The target member, only if they belong to the signed-in manager's team. Anyone else's id is a plain 404. */
 async function findTeamMember(db: Db, teamId: string, rawId: string) {
   const id = idSchema.safeParse(rawId);
   if (!id.success) throw apiError(404, "not_found");
@@ -85,14 +81,96 @@ async function findTeamMember(db: Db, teamId: string, rawId: string) {
   return member;
 }
 
+/** Only an owner manages owners and admins, and nobody revokes or resets themselves. */
+function checkCanManage(actor: Actor, target: MemberRow) {
+  if (target.id === actor.id) throw apiError(409, "not_yourself");
+  if (!canManageRole(actor.role, target.role)) throw apiError(403, "forbidden");
+}
+
+/** Taking an owner away (by role change or revoke) must leave the team another owner who is invited or active. */
+async function checkNotLastOwner(db: Db, teamId: string, target: MemberRow) {
+  if (target.role !== "owner") return;
+  const [others] = await db
+    .select({ n: count() })
+    .from(membersTable)
+    .where(
+      and(
+        eq(membersTable.teamId, teamId),
+        eq(membersTable.role, "owner"),
+        inArray(membersTable.status, ["invited", "active"]),
+        ne(membersTable.id, target.id),
+      ),
+    );
+  if (!others?.n) throw apiError(409, "last_owner");
+}
+
+/** Project ids that exist in this team and aren't archived. Managers see every project, so they keep none. */
+async function checkedProjectIds(db: Db, teamId: string, role: Role, ids: string[]) {
+  if (isManager(role)) return [];
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return unique;
+  const found = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(eq(projects.teamId, teamId), inArray(projects.id, unique), isNull(projects.archivedAt)),
+    );
+  if (found.length !== unique.length) throw apiError(400, "bad_request");
+  return unique;
+}
+
+async function checkEmailFree(db: Db, teamId: string, email: string, exceptId?: string) {
+  const [taken] = await db
+    .select({ id: membersTable.id })
+    .from(membersTable)
+    .where(
+      and(
+        eq(membersTable.teamId, teamId),
+        eq(membersTable.email, email),
+        ...(exceptId ? [ne(membersTable.id, exceptId)] : []),
+      ),
+    );
+  if (taken) throw apiError(409, "email_taken");
+}
+
+/** The end of the chosen day in the team's timezone. `undefined` means unchanged; `null` means no end date. */
+function endsOnFrom(endsOn: string | null | undefined, timeZone: string, now: number) {
+  if (endsOn === undefined || endsOn === null) return endsOn;
+  const end = zonedDaySpan(endsOn, timeZone).end;
+  if (end < now) throw apiError(400, "bad_request");
+  return end;
+}
+
+/** Everything that keeps someone signed in or reachable: sessions, devices waiting to pair, push. */
+const signOutEverywhere = (db: Db, memberId: string) =>
+  [
+    db.delete(pairingCodes).where(eq(pairingCodes.memberId, memberId)),
+    db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
+    db.delete(sessions).where(eq(sessions.memberId, memberId)),
+  ] as const;
+
+const audit = (
+  db: Db,
+  ids: { teamId: string; actorId: string; target: string },
+  action: string,
+  at: number,
+) => db.insert(auditLog).values({ id: ulid(at), ...ids, action, at });
+
+const touchTeam = (db: Db, teamId: string, now: number) =>
+  db.update(teams).set({ changedAt: now }).where(eq(teams.id, teamId));
+
 export const members = new Hono<AppEnv>();
 
-members.use("*", requireAdmin);
+members.use("*", requireManager);
 
 members.get("/", async (c) => {
   const { member, team } = c.var.auth;
   const summaries = await listSummaries(getDb(c.env), team.id, Date.now());
-  return c.json({ youId: member.id, members: summaries });
+  return c.json<ListMembersResponse>({
+    youId: member.id,
+    yourRole: member.role,
+    members: summaries,
+  });
 });
 
 members.get("/options", async (c) => {
@@ -105,7 +183,8 @@ members.get("/options", async (c) => {
   const parents = new Set(rows.map((p) => p.parentId));
   return c.json({
     teamName: team.name,
-    teamCode: team.teamCode,
+    // End dates are whole days in the team's time zone; the form shows and sends them that way.
+    timeZone: team.timezone,
     // Branches like "KovaanOS" and "Labs" group the rest; access is given on the projects under them.
     projects: rows.filter((p) => !parents.has(p.id)).map(({ id, name }) => ({ id, name })),
   });
@@ -117,115 +196,102 @@ members.post("/", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
 
-  const endsOn = body.endsOn ? endOfIstDay(body.endsOn) : null;
-  if (endsOn !== null && endsOn < now) throw apiError(400, "bad_request");
-
-  // Admins see everything, so project access only applies to other roles.
-  const projectIds = body.role === "admin" ? [] : [...new Set(body.projectIds)];
-  if (projectIds.length > 0) {
-    const found = await db
-      .select({ id: projects.id })
-      .from(projects)
-      .where(
-        and(
-          eq(projects.teamId, team.id),
-          inArray(projects.id, projectIds),
-          isNull(projects.archivedAt),
-        ),
-      );
-    if (found.length !== projectIds.length) throw apiError(400, "bad_request");
-  }
+  if (!canManageRole(actor.role, body.role)) throw apiError(403, "forbidden");
+  const endsOn = endsOnFrom(body.endsOn, team.timezone, now) ?? null;
+  const projectIds = await checkedProjectIds(db, team.id, body.role, body.projectIds);
+  await checkEmailFree(db, team.id, body.email);
 
   const memberId = ulid(now);
-  const code = await createMemberCode(
-    c.env.CODE_PEPPER,
-    { teamId: team.id, memberId },
-    now,
-    body.codeExpiresInHours,
-  );
-
   await db.batch([
     db.insert(membersTable).values({
       id: memberId,
       teamId: team.id,
       name: body.name,
-      email: body.email ?? null,
+      email: body.email,
       role: body.role,
       endsOn,
       createdAt: now,
     }),
-    db.insert(memberCodes).values(code.row),
     ...projectIds.map((projectId) =>
       db.insert(projectAccess).values({ teamId: team.id, memberId, projectId }),
     ),
-    db.insert(auditLog).values({
-      id: ulid(now),
-      teamId: team.id,
-      actorId: actor.id,
-      action: "member.added",
-      target: memberId,
-      at: now,
-    }),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+    audit(db, { teamId: team.id, actorId: actor.id, target: memberId }, "member.added", now),
+    touchTeam(db, team.id, now),
   ]);
 
-  return c.json<MemberCodeResponse>(
-    {
-      member: await getSummary(db, team.id, memberId, now),
-      code: code.code,
-      teamCode: team.teamCode,
-      expiresAt: code.expiresAt,
-    },
-    201,
-  );
+  return c.json<MemberResponse>({ member: await getSummary(db, team.id, memberId, now) }, 201);
 });
 
-members.post("/:id/code", async (c) => {
+members.patch("/:id", async (c) => {
   const { member: actor, team } = c.var.auth;
-  const body = await parseJson(c, regenerateCodeRequestSchema);
+  const body = await parseJson(c, editMemberRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
   const target = await findTeamMember(db, team.id, c.req.param("id"));
 
-  const code = await createMemberCode(
-    c.env.CODE_PEPPER,
-    { teamId: team.id, memberId: target.id },
-    now,
-    body.codeExpiresInHours,
-  );
+  const newRole = body.role !== undefined && body.role !== target.role ? body.role : undefined;
+  const newEmail = body.email !== undefined && body.email !== target.email ? body.email : undefined;
+  const endsOn = endsOnFrom(body.endsOn, team.timezone, now);
 
+  // Name, projects and end date are everyday edits, also of yourself. Role and email decide who gets in as what.
+  if (target.id === actor.id) {
+    if (newRole !== undefined || newEmail !== undefined) throw apiError(409, "not_yourself");
+  } else if (!canManageRole(actor.role, target.role)) {
+    throw apiError(403, "forbidden");
+  }
+  if (newRole !== undefined) {
+    if (!canManageRole(actor.role, newRole)) throw apiError(403, "forbidden");
+    await checkNotLastOwner(db, team.id, target);
+  }
+  if (newEmail !== undefined) await checkEmailFree(db, team.id, newEmail, target.id);
+
+  const role = newRole ?? target.role;
+  const projectIds =
+    body.projectIds !== undefined || newRole !== undefined
+      ? await checkedProjectIds(db, team.id, role, body.projectIds ?? [])
+      : undefined;
+  // An ended person given a later end date, or none, can come back: they sign in again.
+  const comesBack = target.status === "ended" && endsOn !== undefined;
+
+  const ids = { teamId: team.id, actorId: actor.id, target: target.id };
+  const changes = {
+    ...(body.name !== undefined && { name: body.name }),
+    ...(newRole !== undefined && { role: newRole }),
+    ...(endsOn !== undefined && { endsOn }),
+    // A new address is a new person as far as sign-in goes: unlink the old Google account and start again.
+    ...(newEmail !== undefined && { email: newEmail, userId: null }),
+    ...(((newEmail !== undefined && target.status === "active") || comesBack) && {
+      status: "invited" as const,
+    }),
+  };
   await db.batch([
-    // Only the newest code works.
-    db
-      .delete(memberCodes)
-      .where(and(eq(memberCodes.memberId, target.id), isNull(memberCodes.usedAt))),
-    db.insert(memberCodes).values(code.row),
-    // A revoked member becomes invited again, so the new code can bring them back.
-    ...(target.status === "revoked"
-      ? [
+    touchTeam(db, team.id, now),
+    // An edit that repeats what's stored (the same email in other capitals, say) changes no columns.
+    ...(Object.keys(changes).length === 0
+      ? []
+      : [
           db
             .update(membersTable)
-            .set({ status: "invited" as const })
-            .where(eq(membersTable.id, target.id)),
-        ]
+            .set(changes)
+            .where(and(eq(membersTable.id, target.id), eq(membersTable.teamId, team.id))),
+        ]),
+    ...(projectIds === undefined
+      ? []
+      : [
+          db.delete(projectAccess).where(eq(projectAccess.memberId, target.id)),
+          ...projectIds.map((projectId) =>
+            db.insert(projectAccess).values({ teamId: team.id, memberId: target.id, projectId }),
+          ),
+        ]),
+    ...(newEmail !== undefined ? signOutEverywhere(db, target.id) : []),
+    ...(newRole !== undefined ? [audit(db, ids, "member.role_changed", now)] : []),
+    ...(newEmail !== undefined ? [audit(db, ids, "member.email_changed", now)] : []),
+    ...(body.name !== undefined || body.projectIds !== undefined || endsOn !== undefined
+      ? [audit(db, ids, "member.edited", now)]
       : []),
-    db.insert(auditLog).values({
-      id: ulid(now),
-      teamId: team.id,
-      actorId: actor.id,
-      action: "code.regenerated",
-      target: target.id,
-      at: now,
-    }),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
   ]);
 
-  return c.json<MemberCodeResponse>({
-    member: await getSummary(db, team.id, target.id, now),
-    code: code.code,
-    teamCode: team.teamCode,
-    expiresAt: code.expiresAt,
-  });
+  return c.json<MemberResponse>({ member: await getSummary(db, team.id, target.id, now) });
 });
 
 members.post("/:id/revoke", async (c) => {
@@ -233,43 +299,71 @@ members.post("/:id/revoke", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const target = await findTeamMember(db, team.id, c.req.param("id"));
-
-  if (target.role === "admin") {
-    const [otherAdmins] = await db
-      .select({ n: count() })
-      .from(membersTable)
-      .where(
-        and(
-          eq(membersTable.teamId, team.id),
-          eq(membersTable.role, "admin"),
-          ne(membersTable.status, "revoked"),
-          ne(membersTable.id, target.id),
-        ),
-      );
-    if (!otherAdmins?.n) throw apiError(409, "last_admin");
-  }
+  checkCanManage(actor, target);
+  if (target.status === "revoked") throw apiError(409, "already_revoked");
+  await checkNotLastOwner(db, team.id, target);
 
   await db.batch([
     db
       .update(membersTable)
-      .set({ status: "revoked" as const })
+      .set({ status: "revoked" as const, statusBeforeRevoke: target.status })
       .where(eq(membersTable.id, target.id)),
-    db.delete(pairingCodes).where(eq(pairingCodes.memberId, target.id)),
-    db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, target.id)),
-    db.delete(sessions).where(eq(sessions.memberId, target.id)),
-    db
-      .delete(memberCodes)
-      .where(and(eq(memberCodes.memberId, target.id), isNull(memberCodes.usedAt))),
-    db.insert(auditLog).values({
-      id: ulid(now),
-      teamId: team.id,
-      actorId: actor.id,
-      action: "member.revoked",
-      target: target.id,
-      at: now,
-    }),
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+    ...signOutEverywhere(db, target.id),
+    audit(db, { teamId: team.id, actorId: actor.id, target: target.id }, "member.revoked", now),
+    touchTeam(db, team.id, now),
   ]);
 
-  return c.json({ ok: true });
+  return c.json<MemberResponse>({ member: await getSummary(db, team.id, target.id, now) });
+});
+
+members.post("/:id/restore", async (c) => {
+  const { member: actor, team } = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+  const target = await findTeamMember(db, team.id, c.req.param("id"));
+  checkCanManage(actor, target);
+  if (target.status !== "revoked") throw apiError(409, "not_revoked");
+
+  // Back to where they were (step 1.05). Revoking deleted their sessions, so they sign in again either way; an
+  // active member keeps their linked Google account. Past their end date they come back as ended.
+  const pastEnd = target.endsOn !== null && target.endsOn <= now;
+  const status = pastEnd ? "ended" : (target.statusBeforeRevoke ?? "invited");
+  await db.batch([
+    db
+      .update(membersTable)
+      .set({ status, statusBeforeRevoke: null })
+      .where(eq(membersTable.id, target.id)),
+    audit(db, { teamId: team.id, actorId: actor.id, target: target.id }, "member.restored", now),
+    touchTeam(db, team.id, now),
+  ]);
+
+  return c.json<MemberResponse>({ member: await getSummary(db, team.id, target.id, now) });
+});
+
+members.post("/:id/reset-sign-in", async (c) => {
+  const { member: actor, team } = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+  const target = await findTeamMember(db, team.id, c.req.param("id"));
+  checkCanManage(actor, target);
+  if (target.status === "revoked") throw apiError(409, "already_revoked");
+
+  // For a lost device or the wrong Google account: signs them out everywhere and unlinks the account, so their next
+  // sign-in with the invited address links afresh.
+  await db.batch([
+    db
+      .update(membersTable)
+      .set({ userId: null, ...(target.status === "active" && { status: "invited" as const }) })
+      .where(eq(membersTable.id, target.id)),
+    ...signOutEverywhere(db, target.id),
+    audit(
+      db,
+      { teamId: team.id, actorId: actor.id, target: target.id },
+      "member.sign_in_reset",
+      now,
+    ),
+    touchTeam(db, team.id, now),
+  ]);
+
+  return c.json<MemberResponse>({ member: await getSummary(db, team.id, target.id, now) });
 });

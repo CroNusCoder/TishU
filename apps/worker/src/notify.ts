@@ -1,5 +1,5 @@
 import type { NotificationKind } from "@tishu/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ulid } from "ulid";
 import { inIds } from "./auth/access";
 import { type Db, getDb } from "./db/client";
@@ -122,7 +122,11 @@ export async function notifyAdmins(
       .select({ id: members.id })
       .from(members)
       .where(
-        and(eq(members.teamId, teamId), eq(members.role, "admin"), eq(members.status, "active")),
+        and(
+          eq(members.teamId, teamId),
+          inArray(members.role, ["owner", "admin"]),
+          eq(members.status, "active"),
+        ),
       );
     return await notify(
       runtime,

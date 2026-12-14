@@ -77,7 +77,7 @@ describe("within a team", () => {
     const branch = await team.addProject("Branch");
     const child = await team.addProject("Child", branch);
     const grandchild = await team.addProject("Grandchild", child);
-    const member = await team.addMember("Lead", "member");
+    const member = await team.addMember("Lead", "lead");
     await team.grant(member, branch);
     expect((await as(member, `/api/projects/${grandchild}`)).status).toBe(200);
     expect((await as(member, `/api/projects/${team.projectA}`)).status).toBe(404);
@@ -87,7 +87,7 @@ describe("within a team", () => {
     const team = await makeTeam();
     const branch = await team.addProject("Branch");
     const child = await team.addProject("Child", branch);
-    const member = await team.addMember("Lead", "member");
+    const member = await team.addMember("Lead", "lead");
     await team.grant(member, child);
     expect((await as(member, `/api/projects/${branch}`)).status).toBe(404);
   });

@@ -30,7 +30,7 @@ import {
   STATUS_PILL,
   summarise,
 } from "@/lib/map";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { DUE_CHIP, DUE_TEXT, dueText, dueTone, STATUS_LABELS as TASK_STATUS } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -473,7 +473,7 @@ export function ProjectMap() {
     <div className="text-sm text-muted-foreground">Dashed boxes are projects you aren’t on.</div>
   );
 
-  const canReorder = me?.member.role === "admin";
+  const canReorder = managesTeam(me);
   const reorder = useMutation({
     mutationFn: (order: string[]) =>
       Promise.all(

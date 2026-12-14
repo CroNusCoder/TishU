@@ -92,7 +92,7 @@ async function busyTeam() {
     leaves.push(await team.addProject(name, parent));
   }
   const people = [team.internId];
-  for (let i = 0; i < 12; i += 1) people.push(await team.addMember(`Intern ${i}`, "intern"));
+  for (let i = 0; i < 12; i += 1) people.push(await team.addMember(`Intern ${i}`, "member"));
   for (const person of people) {
     await db()
       .insert(projectAccess)

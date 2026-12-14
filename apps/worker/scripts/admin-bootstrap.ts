@@ -1,19 +1,15 @@
-// Only the owner runs this: `pnpm admin:bootstrap --env <staging|production>`.
+// Only the owner runs this: `pnpm admin:bootstrap --env <staging|production> --email <owner's Google address>`.
 //
-// Creates the team and first admin in that environment and prints the team code and a one-time admin code.
-// With --reissue, gives the existing first admin a new code: the way back in if every admin device is lost.
-//
-// CODE_PEPPER must be in the environment, with the same value as that Worker's secret. Cloudflare can't show a secret
-// again, so keep the value somewhere safe when you create it.
+// Creates the team and its owner in that environment. The owner then signs in with Google as that address.
+// With --set-owner-email, points the existing team's first owner at a new address instead: the way back in if the
+// owner can't use their Google account any more.
 import { execSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adminCodeStatements, buildBootstrap, parseBootstrapArgs } from "../src/db/bootstrap";
+import { buildBootstrap, ownerEmailStatements, parseBootstrapArgs } from "../src/db/bootstrap";
 
 const args = parseBootstrapArgs(process.argv.slice(2));
-const pepper = process.env.CODE_PEPPER;
-if (!pepper) throw new Error("Set CODE_PEPPER to the value of this environment's Worker secret.");
 
 // args.env is checked to be exactly staging or production. SQL here only ever uses single quotes.
 const wrangler = (rest: string) =>
@@ -38,38 +34,31 @@ function run(statements: string[]) {
 }
 
 const now = Date.now();
-const [existing] = query<{ id: string; team_code: string }>(
-  "SELECT id, team_code FROM teams ORDER BY id LIMIT 1",
-);
+const [existing] = query<{ id: string }>("SELECT id FROM teams ORDER BY id LIMIT 1");
 
-if (existing && !args.reissue) {
-  throw new Error(`${args.env} already has a team. To issue a new admin code, add --reissue.`);
+if (existing && !args.setOwnerEmail) {
+  throw new Error(
+    `${args.env} already has a team. To change the owner's address, add --set-owner-email.`,
+  );
 }
 
 if (existing) {
-  const [admin] = query<{ id: string }>(
-    `SELECT id FROM members WHERE team_id = '${existing.id}' AND role = 'admin' ORDER BY id LIMIT 1`,
+  const [owner] = query<{ id: string }>(
+    `SELECT id FROM members WHERE team_id = '${existing.id}' AND role = 'owner' ORDER BY id LIMIT 1`,
   );
-  if (!admin) throw new Error("That team has no admin.");
-  const { statements, memberCode } = await adminCodeStatements(
-    { teamId: existing.id, adminId: admin.id },
-    pepper,
-    now,
-  );
-  run([
-    `UPDATE members SET status = 'invited' WHERE id = '${admin.id}' AND status = 'revoked';`,
-    ...statements,
-  ]);
-  console.log(
-    `Team code:   ${existing.team_code}\nAdmin code:  ${memberCode}  (one use, 48 hours)`,
-  );
+  if (!owner) throw new Error("That team has no owner.");
+  run(ownerEmailStatements({ teamId: existing.id, ownerId: owner.id }, args.ownerEmail, now));
+  console.log(`The owner signs in with Google as ${args.ownerEmail}.`);
 } else {
-  const { statements, teamCode, memberCode } = await buildBootstrap({
-    teamName: args.teamName,
-    adminName: args.adminName,
-    pepper,
-    now,
-  });
-  run(statements);
-  console.log(`Team code:   ${teamCode}\nAdmin code:  ${memberCode}  (one use, 48 hours)`);
+  run(
+    buildBootstrap({
+      teamName: args.teamName,
+      ownerName: args.ownerName,
+      ownerEmail: args.ownerEmail,
+      now,
+    }),
+  );
+  console.log(
+    `Team "${args.teamName}" created. The owner signs in with Google as ${args.ownerEmail}.`,
+  );
 }

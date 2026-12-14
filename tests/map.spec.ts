@@ -1,4 +1,5 @@
 import { type APIRequestContext, type Browser, expect, test } from "@playwright/test";
+import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
@@ -13,20 +14,16 @@ async function joinAsCodingIntern(
   const coding = projects.find((p) => p.name === "Coding Lab")?.id;
   const created = await request.post("/api/members", {
     headers: ORIGIN,
-    data: { name: `Map ${Date.now()}`, role: "intern", projectIds: [coding] },
+    data: { email: e2eEmail(), name: `Map ${Date.now()}`, role: "member", projectIds: [coding] },
   });
-  const { code } = (await created.json()) as { code: string };
+  const { email } = ((await created.json()) as { member: { email: string } }).member;
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
     baseURL: "http://localhost:5173",
     viewport,
   });
   const page = await context.newPage();
-  await page.goto("/join");
-  await page.getByLabel("Team code").fill("KOVAAN-4821");
-  await page.getByLabel("Your member code").fill(code);
-  await page.getByRole("button", { name: "Join team" }).click();
-  await page.getByRole("link", { name: "See my tasks" }).click();
+  await signIn(page, email);
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
   return { context, page };
 }

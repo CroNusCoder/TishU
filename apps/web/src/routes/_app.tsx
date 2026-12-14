@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_app")({
     }
     if (PUBLIC_PATHS.includes(location.pathname)) return;
     const me = await context.queryClient.ensureQueryData(meQuery);
-    if (!me) throw redirect({ to: "/join", replace: true });
+    if (!me) throw redirect({ to: "/signin", replace: true });
   },
   component: AppShell,
 });

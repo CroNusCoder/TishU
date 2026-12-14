@@ -15,7 +15,7 @@ export type AuthContext = {
   team: {
     id: string;
     name: string;
-    teamCode: string;
+    timezone: string;
     internsCanEditPrompts: boolean;
     internsCanAssign: boolean;
     changedAt: number;

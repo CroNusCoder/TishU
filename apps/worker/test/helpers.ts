@@ -2,19 +2,21 @@ import { expect } from "vitest";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { monotonicFactory } from "ulid";
-import { createMemberCode } from "../src/auth/member-codes";
 import { newSession } from "../src/auth/sessions";
 import { getDb } from "../src/db/client";
-import { memberCodes, members, projectAccess, projects, sessions, teams } from "../src/db/schema";
+import { members, projectAccess, projects, sessions, teams } from "../src/db/schema";
 
 export const db = () => getDb(env);
 
 /** Everything in makeTeam shares a createdAt, so lists fall back to the id. Two plain ULIDs from the same millisecond sort at random. */
 const ulid = monotonicFactory();
 
-type Role = "admin" | "member" | "intern";
+type Role = "owner" | "admin" | "lead" | "member" | "guest";
 
-/** A team with an admin, a member, an intern and two projects. Storage is shared within a file, so names are unique. */
+/**
+ * A team with an owner (`adminId`), a lead (`memberId`), a member (`internId`) and two projects. The ids keep their
+ * pre-1.05 names: step 1.05 turned admins into owners, members into leads and interns into members.
+ * Storage is shared within a file, so names are unique. */
 export async function makeTeam(teamName = "Team") {
   const now = Date.now();
   const teamId = ulid();
@@ -26,11 +28,14 @@ export async function makeTeam(teamName = "Team") {
   const addMember = async (
     name: string,
     role: Role,
-    status: "invited" | "active" | "revoked" = "active",
+    status: "invited" | "active" | "revoked" | "ended" = "active",
     endsOn: number | null = null,
+    email: string | null = null,
   ) => {
     const id = ulid();
-    await db().insert(members).values({ id, teamId, name, role, status, endsOn, createdAt: now });
+    await db()
+      .insert(members)
+      .values({ id, teamId, name, email, role, status, endsOn, createdAt: now });
     return id;
   };
   const addProject = async (name: string, parentId: string | null = null) => {
@@ -41,23 +46,15 @@ export async function makeTeam(teamName = "Team") {
   const grant = (memberId: string, projectId: string) =>
     db().insert(projectAccess).values({ teamId, memberId, projectId });
 
-  /** A valid code for this member, as if an admin had just made it. */
-  const codeFor = async (memberId: string, hours = 48, at = now) => {
-    const code = await createMemberCode(env.CODE_PEPPER, { teamId, memberId }, at, hours);
-    await db().insert(memberCodes).values(code.row);
-    return code.code;
-  };
-
-  const adminId = await addMember("Admin", "admin");
-  const memberId = await addMember("Member", "member");
-  const internId = await addMember("Intern", "intern");
+  const adminId = await addMember("Admin", "owner");
+  const memberId = await addMember("Member", "lead");
+  const internId = await addMember("Intern", "member");
   const projectA = await addProject("Project A");
   const projectB = await addProject("Project B");
   await grant(internId, projectA);
 
   return {
     teamId,
-    teamCode,
     adminId,
     memberId,
     internId,
@@ -66,7 +63,6 @@ export async function makeTeam(teamName = "Team") {
     addMember,
     addProject,
     grant,
-    codeFor,
   };
 }
 

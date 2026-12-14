@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
 import migration0005 from "../migrations/0005_teams_users_task_numbers.sql?raw";
+import migration0006 from "../migrations/0006_roles_and_invites.sql?raw";
 import { buildSeed } from "../src/db/seed";
 
 const names = async (type: "table" | "index") => {
@@ -14,7 +15,7 @@ const names = async (type: "table" | "index") => {
 };
 
 const seed = async () => {
-  const { statements } = await buildSeed(Date.now(), env.CODE_PEPPER);
+  const statements = buildSeed(Date.now());
   await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
 };
 
@@ -34,7 +35,6 @@ describe("schema", () => {
       "teams",
       "users",
       "members",
-      "member_codes",
       "sessions",
       "pairing_codes",
       "join_attempts",
@@ -71,7 +71,7 @@ describe("schema", () => {
       teams_slug_idx: ["slug"],
       notifications_member_read_idx: ["member_id", "read_at"],
       sessions_token_hash_idx: ["token_hash"],
-      member_codes_code_hash_idx: ["code_hash"],
+      members_team_email_idx: ["team_id", "email"],
       reminders_fire_sent_idx: ["fire_at", "sent_at"],
     };
     expect(await names("index")).toEqual(expect.arrayContaining(Object.keys(expected)));
@@ -260,6 +260,77 @@ describe("migration 0005 on teams that already exist", () => {
   });
 });
 
+describe("migration 0006 on members that already exist", () => {
+  // Everything after the new column exists: the role and email updates, then the unique index.
+  const upgrade = migration0006
+    .split("--> statement-breakpoint")
+    .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+    .filter((s) => s.startsWith("UPDATE") || s.includes("`members_team_email_idx`"));
+
+  const team = (id: string) =>
+    env.DB.prepare(
+      "INSERT INTO teams (id, name, slug, team_code, changed_at, created_at) VALUES (?, ?, ?, ?, 0, 0)",
+    ).bind(id, `Team ${id}`, `team-${id.toLowerCase()}`, `CODE-${id}`);
+  const member = (
+    id: string,
+    teamId: string,
+    role: string,
+    status: string,
+    email: string | null,
+    createdAt: number,
+  ) =>
+    env.DB.prepare(
+      "INSERT INTO members (id, team_id, name, email, role, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ).bind(id, teamId, id, email, role, status, createdAt);
+
+  it("maps the old roles, picks one owner per team, and cleans up emails", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM teams"),
+      env.DB.prepare("DROP INDEX members_team_email_idx"),
+      team("T1"),
+      team("T2"),
+      // T1: a revoked admin who came first, then two admins. The earliest one not revoked becomes owner.
+      member("A0", "T1", "admin", "revoked", null, 1),
+      member("A1", "T1", "admin", "active", " Boss@Example.COM ", 2),
+      member("A2", "T1", "admin", "active", "second@example.com", 3),
+      member("M1", "T1", "member", "active", "lead@example.com", 4),
+      member("I1", "T1", "intern", "invited", "LEAD@example.com", 5),
+      member("I2", "T1", "intern", "revoked", "", 6),
+      // T2: the same address as in T1 is fine; another team.
+      member("B1", "T2", "admin", "invited", "boss@example.com", 1),
+    ]);
+    expect(upgrade).toHaveLength(8);
+    await env.DB.batch(upgrade.map((s) => env.DB.prepare(s)));
+
+    const { results } = await env.DB.prepare(
+      "SELECT id, role, status, status_before_revoke AS before, email FROM members ORDER BY team_id, created_at",
+    ).all();
+    expect(results).toEqual([
+      { id: "A0", role: "admin", status: "revoked", before: "invited", email: null },
+      { id: "A1", role: "owner", status: "active", before: null, email: "boss@example.com" },
+      { id: "A2", role: "admin", status: "active", before: null, email: "second@example.com" },
+      { id: "M1", role: "lead", status: "active", before: null, email: "lead@example.com" },
+      // The same address as an older row: the older one keeps it.
+      { id: "I1", role: "member", status: "invited", before: null, email: null },
+      { id: "I2", role: "member", status: "revoked", before: "invited", email: null },
+      { id: "B1", role: "owner", status: "invited", before: null, email: "boss@example.com" },
+    ]);
+  });
+
+  it("then refuses a second member with the same address in a team", async () => {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM teams"),
+      team("T3"),
+      member("X1", "T3", "lead", "active", "x@example.com", 1),
+    ]);
+    await expect(member("X2", "T3", "member", "invited", "x@example.com", 2).run()).rejects.toThrow(
+      /UNIQUE/,
+    );
+    await member("X3", "T3", "member", "invited", null, 3).run();
+    await member("X4", "T3", "member", "invited", null, 4).run();
+  });
+});
+
 describe("seed", () => {
   beforeEach(async () => {
     await seed();
@@ -280,15 +351,14 @@ describe("seed", () => {
     ]);
   });
 
-  it("creates the owner, a lead, 3 interns and 5 tasks, and can run twice", async () => {
+  it("creates the owner, a lead, 3 members and 5 tasks, and can run twice", async () => {
     await seed();
     const count = async (sql: string) =>
       (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? -1;
     expect(await count("SELECT count(*) n FROM teams")).toBe(1);
-    // Until step 1.05 brings the five roles, the owner is an admin and the lead a member.
-    expect(await count("SELECT count(*) n FROM members WHERE role = 'admin'")).toBe(1);
-    expect(await count("SELECT count(*) n FROM members WHERE role = 'member'")).toBe(1);
-    expect(await count("SELECT count(*) n FROM members WHERE role = 'intern'")).toBe(3);
+    expect(await count("SELECT count(*) n FROM members WHERE role = 'owner'")).toBe(1);
+    expect(await count("SELECT count(*) n FROM members WHERE role = 'lead'")).toBe(1);
+    expect(await count("SELECT count(*) n FROM members WHERE role = 'member'")).toBe(3);
     expect(await count("SELECT count(*) n FROM tasks")).toBe(5);
   });
 
