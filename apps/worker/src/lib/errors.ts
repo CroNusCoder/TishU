@@ -52,6 +52,10 @@ const MESSAGES: Record<string, string> = {
   too_many_uploads: "Too many uploads at once. Wait a moment and try again.",
   unauthorized: "Sign in to continue.",
   unavailable: "Sign-in isn't set up here yet.",
+  // Claude connector consent (step 3.01).
+  oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
+  oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",
+  oauth_request: "That connection request isn't complete. Start connecting again from Claude.",
 };
 
 export function errorMessage(code: string) {

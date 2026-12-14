@@ -1,3 +1,4 @@
+import { sweepConnector } from "./connector/oauth";
 import { isReadOnly } from "./lib/read-only";
 import {
   HANDED_IN_STATUSES,
@@ -474,6 +475,8 @@ async function runDaily(db: Db, now: number) {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   if (last && day(last.at) === day(now)) return;
   await clearOldAttempts(db, now);
+  // Step 3.01: expired codes and tokens, and registered apps nobody approved.
+  await sweepConnector(db, now);
   await saveRun(db, LAST_DAILY, now);
 }
 

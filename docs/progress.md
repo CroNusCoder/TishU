@@ -52,7 +52,7 @@ File: `docs/phases/phase-2-stickiness.md`
 ## Phase 3 — Connector, rhythm and the deep map
 File: `docs/phases/phase-3-connector-rhythm-map.md`
 
-- [ ] 3.01 · The Claude connector for owners and admins
+- [x] 3.01 · The Claude connector for owners and admins
 - [ ] 3.02 · Weekly review
 - [ ] 3.03 · Goals
 - [ ] 3.04 · Decision log

@@ -17,6 +17,7 @@ import { guideProse, guideQuery, invalidateGuides } from "@/lib/guides";
 import { useTeamTimeZone } from "@/lib/me";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { ViaClaude } from "./Via";
 
 /** One guide: its text, where it lives, its versions. No design: it follows PromptDetail's layout. */
 export function GuideDetail({ id }: { id: string }) {
@@ -133,6 +134,8 @@ export function GuideDetail({ id }: { id: string }) {
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <div className="text-base font-semibold">
                           {version.version === 1 ? "Written" : "Edited"} by {version.updatedByName}
+                          {version.via && " "}
+                          <ViaClaude via={version.via} className="font-normal" />
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {formatZonedDateTime(version.at, timeZone)}

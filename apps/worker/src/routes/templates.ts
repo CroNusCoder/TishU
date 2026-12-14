@@ -307,7 +307,7 @@ templates.post("/:id/use", async (c) => {
       timeZone: auth.team.timezone,
       personId: body.personId ?? null,
       createdBy: auth.member.id,
-      actor: { id: auth.member.id, name: auth.member.name },
+      actor: { id: auth.member.id, name: auth.member.name, via: auth.via },
     },
     now,
   );

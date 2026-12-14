@@ -7,6 +7,7 @@ import { getDb } from "../db/client";
 import { members, sessions, teams } from "../db/schema";
 import { sha256Hex } from "../lib/crypto";
 import { apiError } from "../lib/http";
+import { authForCaller } from "../connector/caller";
 import type { AppEnv } from "../types";
 import { loadAllowedProjectIds, loadOwnBranchIds } from "./access";
 
@@ -22,7 +23,7 @@ export const sessionExpiry = (now: number, endsOn: number | null) =>
   endsOn === null ? now + SESSION_MS : Math.min(now + SESSION_MS, endsOn);
 
 /** 256 random bits, base64url. */
-function randomToken() {
+export function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -75,6 +76,14 @@ export function readToken(c: Context) {
 }
 
 export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
+  // Step 3.01: a tool call through the Claude connector. Only the /mcp handler sets this, after checking the access
+  // token, for the request it makes itself; nothing from outside can.
+  const caller = c.env.CONNECTOR_CALLER;
+  if (caller) {
+    c.set("auth", authForCaller(getDb(c.env), caller));
+    return next();
+  }
+
   const token = readToken(c);
   if (!token) throw apiError(401, "unauthorized");
 
@@ -115,6 +124,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     team: row.team,
     allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, row.member, row.team.id)),
     ownBranchIds: () => (ownBranches ??= loadOwnBranchIds(db, row.member, row.team.id)),
+    via: null,
   });
   await next();
 });

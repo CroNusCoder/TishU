@@ -472,6 +472,11 @@ const CASES: Case[] = [
     "the map above their projects",
   ),
   ...all("submit_work", { owner: T, admin: T, lead: T, member: T, guest: F }, "hand in for review"),
+  ...all(
+    "use_connector",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "the Claude connector",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

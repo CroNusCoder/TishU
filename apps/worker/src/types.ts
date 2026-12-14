@@ -1,4 +1,5 @@
 import type { Role } from "@tishu/shared";
+import type { ConnectorCaller } from "./connector/caller";
 
 export type AuthContext = {
   sessionId: string;
@@ -29,9 +30,15 @@ export type AuthContext = {
   allowedProjectIds: () => Promise<string[]>;
   /** A lead's own branches, for `can()`. Empty for every other role. Queried on first use. */
   ownBranchIds: () => Promise<string[]>;
+  /** Step 3.01: "claude" when the request is a tool call through the Claude connector, null otherwise. */
+  via: "claude" | null;
 };
 
+/** The audit_log source for a change made in this request. */
+export const auditSource = (auth: AuthContext) => (auth.via ? "connector" : "web");
+
 export type AppEnv = {
-  Bindings: Env;
+  /** CONNECTOR_CALLER is set only on the in-process requests the Claude connector makes (connector/caller.ts). */
+  Bindings: Env & { CONNECTOR_CALLER?: ConnectorCaller };
   Variables: { auth: AuthContext; requestId: string };
 };

@@ -216,6 +216,8 @@ export const promptVersions = sqliteTable(
     authorId: text("author_id")
       .notNull()
       .references(() => members.id),
+    /** Step 3.01: 'claude' when written through the Claude connector, shown as "via Claude". */
+    via: text("via", { enum: ["claude"] }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("prompt_versions_prompt_version_idx").on(t.promptId, t.version)],
@@ -273,6 +275,8 @@ export const guideVersions = sqliteTable(
     updatedBy: text("updated_by")
       .notNull()
       .references(() => members.id),
+    /** Step 3.01: 'claude' when written through the Claude connector, shown as "via Claude". */
+    via: text("via", { enum: ["claude"] }),
     at: integer("at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.guideId, t.version] })],
@@ -311,6 +315,8 @@ export const tasks = sqliteTable(
     /** Set when the work is first approved (step 1.13): true if that was on the first round. */
     acceptedFirstTime: integer("accepted_first_time", { mode: "boolean" }),
     archivedAt: integer("archived_at"),
+    /** Step 3.01: 'claude' when written through the Claude connector, shown as "via Claude". */
+    via: text("via", { enum: ["claude"] }),
     createdAt: createdAt(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -351,6 +357,8 @@ export const comments = sqliteTable(
       .notNull()
       .references(() => members.id),
     body: text("body").notNull(),
+    /** Step 3.01: 'claude' when written through the Claude connector, shown as "via Claude". */
+    via: text("via", { enum: ["claude"] }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -722,4 +730,86 @@ export const waitlist = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("waitlist_email_idx").on(t.email)],
+);
+
+// Step 3.01: the Claude connector. TishU is the OAuth authorisation server for its MCP endpoint. Every secret here
+// (codes, tokens) is stored as a SHA-256 hash only.
+
+/** An app that asked to connect: registered by DCR, or described by a Client ID Metadata Document at its URL. */
+export const oauthClients = sqliteTable("oauth_clients", {
+  /** A ULID for DCR clients; the metadata document's https URL for CIMD clients. */
+  id: text("id").primaryKey(),
+  kind: text("kind", { enum: ["dcr", "cimd"] }).notNull(),
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris", { mode: "json" }).$type<string[]>().notNull(),
+  /** CIMD: when the document was last fetched. It is fetched again after a day. */
+  fetchedAt: integer("fetched_at"),
+  createdAt: createdAt(),
+});
+
+/** An authorisation code: single use, 5 minutes, bound to the PKCE challenge and the redirect URI. */
+export const oauthCodes = sqliteTable(
+  "oauth_codes",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    redirectUri: text("redirect_uri").notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    scopes: text("scopes", { mode: "json" }).$type<string[]>().notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("oauth_codes_hash_idx").on(t.codeHash)],
+);
+
+/** One approval: one member of one team, for one app. Team → Connected apps lists and revokes these. */
+export const connectorGrants = sqliteTable(
+  "connector_grants",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: "cascade" }),
+    clientName: text("client_name").notNull(),
+    scopes: text("scopes", { mode: "json" }).$type<string[]>().notNull(),
+    lastUsedAt: integer("last_used_at"),
+    revokedAt: integer("revoked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("connector_grants_team_idx").on(t.teamId, t.revokedAt),
+    index("connector_grants_member_idx").on(t.memberId),
+  ],
+);
+
+/** Access tokens (1 hour) and refresh tokens (30 days, rotated: each is used once). */
+export const connectorTokens = sqliteTable(
+  "connector_tokens",
+  {
+    id: id(),
+    grantId: text("grant_id")
+      .notNull()
+      .references(() => connectorGrants.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["access", "refresh"] }).notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    /** Refresh tokens: when it was swapped for a new pair. Seen a second time, the grant is revoked. */
+    usedAt: integer("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("connector_tokens_hash_idx").on(t.tokenHash),
+    index("connector_tokens_grant_idx").on(t.grantId),
+  ],
 );

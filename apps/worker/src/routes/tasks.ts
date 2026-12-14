@@ -63,7 +63,7 @@ import {
   removeTaskChildren,
   taskSearchText,
 } from "../search";
-import type { AppEnv, AuthContext } from "../types";
+import { auditSource, type AppEnv, type AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
 import { log } from "../lib/log";
 
@@ -129,6 +129,7 @@ const audit = (
     id: ulid(at),
     teamId: auth.team.id,
     actorId: auth.member.id,
+    source: auditSource(auth),
     action,
     targetKind: "task",
     targetId: taskId,
@@ -279,6 +280,7 @@ tasks.post("/", async (c) => {
       promptVersionId: body.promptVersionId ?? null,
       remindBefore,
       remindAtDeadline,
+      via: auth.via,
       createdAt: now,
       updatedAt: now,
     }),
@@ -344,6 +346,7 @@ tasks.get("/:id", async (c) => {
           authorName: members.name,
           body: comments.body,
           createdAt: comments.createdAt,
+          via: comments.via,
         })
         .from(comments)
         .innerJoin(members, eq(members.id, comments.authorId))
@@ -397,6 +400,7 @@ tasks.get("/:id", async (c) => {
     reviewerId: task.reviewerId,
     reviewerName: reviewer?.name ?? null,
     createdByName: creator?.name ?? "",
+    via: task.via,
     projectPath: await loadProjectPath(db, auth, task.projectId),
     promptVersionId: task.promptVersionId,
     promptVersion: prompt?.version ?? null,
@@ -935,6 +939,7 @@ tasks.post("/:id/comments", async (c) => {
       taskId: task.id,
       authorId: auth.member.id,
       body: body.body,
+      via: auth.via,
       createdAt: now,
     }),
     ...mentioned.map((memberId) =>

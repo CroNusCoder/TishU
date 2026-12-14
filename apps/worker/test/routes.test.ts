@@ -14,7 +14,8 @@ import { call, makeTeam, randomIp, signIn } from "./helpers";
  * (session). Bodies and queries go through Zod (`parseJson`, `parseQuery`); every query is limited to the session's team.
  */
 type Access = "public" | "session";
-const ROUTES: Record<string, { access: Access; rule: string }> = {
+/** `oauth`: signed out but called by apps, so the connector's own per-address limit (OAUTH_LIMIT) applies instead. */
+const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> = {
   "GET /api/health": { access: "public", rule: "nothing to protect: answers ok" },
   "ALL /api/clip/:id": { access: "public", rule: "405 for other methods" },
   "PUT /api/clip/:id": {
@@ -212,10 +213,73 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
     access: "public",
     rule: "only when its owner turned it on; no revoked or hidden items; no emails",
   },
+  // Step 3.01: the Claude connector. The OAuth endpoints are called by Claude's servers, not the browser: no cookie, no
+  // Origin check, form bodies, their own per-address limit (OAUTH_LIMIT). test/connector.test.ts covers each rule.
+  "ALL /api/oauth/*": {
+    access: "public",
+    rule: "OAUTH_LIMIT per address; CORS for apps",
+    limit: "oauth",
+  },
+  "OPTIONS /api/oauth/*": { access: "public", rule: "CORS preflight only", limit: "oauth" },
+  "POST /api/oauth/register": {
+    access: "public",
+    rule: "dynamic registration: https or loopback redirects only; public clients only",
+    limit: "oauth",
+  },
+  "POST /api/oauth/token": {
+    access: "public",
+    rule: "single-use 5-minute code, exact redirect, PKCE S256; refresh rotates, reuse revokes the grant",
+    limit: "oauth",
+  },
+  "POST /api/oauth/revoke": {
+    access: "public",
+    rule: "revokes only the grant the token belongs to",
+    limit: "oauth",
+  },
+  "GET /api/connector/consent": {
+    access: "session",
+    rule: 'checks the app and its redirect; shows whether can("use_connector")',
+  },
+  "POST /api/connector/consent": {
+    access: "session",
+    rule: 'can("use_connector"); the code is for this member and team only',
+  },
+  "GET /.well-known/oauth-protected-resource": {
+    access: "public",
+    rule: "fixed metadata; nothing secret",
+    limit: "oauth",
+  },
+  "GET /.well-known/oauth-protected-resource/mcp": {
+    access: "public",
+    rule: "fixed metadata; nothing secret",
+    limit: "oauth",
+  },
+  "GET /.well-known/oauth-authorization-server": {
+    access: "public",
+    rule: "fixed metadata; nothing secret",
+    limit: "oauth",
+  },
+  // /mcp checks its own bearer token (src/connector/mcp.ts): Origin, OAUTH_LIMIT, token, CONNECTOR_LIMIT per grant,
+  // then each tool's scope and the same can() checks as the web app, because tools call the API in-process.
+  "POST /mcp": {
+    access: "public",
+    rule: "connector token; scope per tool; the API's own checks",
+    limit: "oauth",
+  },
+  "OPTIONS /mcp": { access: "public", rule: "CORS preflight only", limit: "oauth" },
+  "GET /mcp": { access: "public", rule: "405", limit: "oauth" },
+  "DELETE /mcp": { access: "public", rule: "405", limit: "oauth" },
+  "PUT /mcp": { access: "public", rule: "405", limit: "oauth" },
+  "PATCH /mcp": { access: "public", rule: "405", limit: "oauth" },
+  "GET /api/connector/apps": { access: "session", rule: 'can("use_connector") or 404' },
+  "POST /api/connector/apps/:id/revoke": {
+    access: "session",
+    rule: 'can("use_connector") or 404; the team\'s grants only',
+  },
 };
 
 /** Middleware entries, not routes. */
-const MIDDLEWARE = new Set(["ALL /*", "ALL /api/*"]);
+const MIDDLEWARE = new Set(["ALL /*", "ALL /api/*", "ALL /.well-known/oauth-*"]);
 
 const registered = [...new Set(app.routes.map((r) => `${r.method} ${r.path}`))].filter(
   (key) => !MIDDLEWARE.has(key),
@@ -278,9 +342,28 @@ describe("every /api route", () => {
     }
     expect(limited).toBe(true);
     const publicRoutes = Object.entries(ROUTES)
-      .filter(([key, row]) => row.access === "public" && !key.startsWith("ALL "))
+      .filter(([key, row]) => row.access === "public" && !row.limit && !key.startsWith("ALL "))
       .map(([key]) => key.split(" ") as [string, string]);
     for (const [method, path] of publicRoutes) {
+      const res = await send(method, path, from);
+      expect(res.status, `${method} ${path}`).toBe(429);
+    }
+  });
+});
+
+describe("the connector's signed-out routes", () => {
+  it("all share the connector's per-address limit", async () => {
+    const from = { "cf-connecting-ip": randomIp() };
+    let limited = false;
+    for (let i = 0; i < 400 && !limited; i += 1) {
+      limited =
+        (await call("/.well-known/oauth-authorization-server", { headers: from })).status === 429;
+    }
+    expect(limited).toBe(true);
+    const routes = Object.entries(ROUTES)
+      .filter(([key, row]) => row.limit === "oauth" && !key.startsWith("ALL "))
+      .map(([key]) => key.split(" ") as [string, string]);
+    for (const [method, path] of routes) {
       const res = await send(method, path, from);
       expect(res.status, `${method} ${path}`).toBe(429);
     }

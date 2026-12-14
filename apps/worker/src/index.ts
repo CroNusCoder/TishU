@@ -1,5 +1,5 @@
 import type { HealthResponse } from "@tishu/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { isFileUpload, writeGuard } from "./auth/guards";
@@ -36,10 +36,24 @@ import { team } from "./routes/team";
 import { skillRoutes } from "./routes/skills";
 import { templates } from "./routes/templates";
 import { waitlist } from "./routes/waitlist";
+import { handleMcp } from "./connector/mcp";
+import {
+  authorizationServerMetadata,
+  connectedApps,
+  consent,
+  limitOAuth,
+  oauth,
+  protectedResourceMetadata,
+} from "./connector/oauth";
 import type { AppEnv } from "./types";
 
 // Sign-in itself (/api/auth/*) can't need a session. Everything else under /api does, apart from these.
 const PUBLIC_PATHS = ["/api/health", "/api/waitlist"];
+
+// Step 3.01: the OAuth endpoints Claude calls from its servers. They never read a cookie, take form bodies and have
+// their own rate limit (connector/oauth.ts), so the origin, JSON and public-limit checks don't apply.
+// Called by Claude's servers, not the browser: no cookies, form bodies, and their own limit inside (OAUTH_LIMIT).
+const isOAuth = (path: string) => path.startsWith("/api/oauth/");
 
 // Room for the largest Quick Send clip. File uploads have their own limit, in routes/files.ts.
 const MAX_BODY_BYTES = 256 * 1024;
@@ -101,16 +115,17 @@ const limitBody = bodyLimit({
 app.use("/api/*", (c, next) =>
   isFileUpload(c.req.method, c.req.path) ? next() : limitBody(c, next),
 );
-app.use("/api/*", writeGuard);
+app.use("/api/*", (c, next) => (isOAuth(c.req.path) ? next() : writeGuard(c, next)));
 // After the origin check, before the session check: nothing is written while the app is read-only.
 app.use("/api/*", readOnlyGuard);
 const isPublic = (path: string) =>
   PUBLIC_PATHS.includes(path) ||
+  isOAuth(path) ||
   path.startsWith("/api/auth/") ||
   path.startsWith("/api/clip/") ||
   path.startsWith("/api/public/");
 app.use("/api/*", (c, next) =>
-  isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
+  isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
 );
 app.use("/api/*", (c, next) => (isPublic(c.req.path) ? next() : limitBySession(c, next)));
 
@@ -142,6 +157,37 @@ app.route("/api/handover", handover);
 app.route("/api/portfolio", portfolio);
 app.route("/api/public", publicPages);
 app.route("/api/waitlist", waitlist);
+app.route("/api/oauth", oauth);
+app.route("/api/connector/consent", consent);
+app.route("/api/connector/apps", connectedApps);
+
+// Step 3.01: discovery documents and the MCP endpoint. Outside /api, so the session middleware never sees them.
+const discovery = (body: object) => (c: Context) => {
+  c.header("access-control-allow-origin", "*");
+  c.header("cache-control", "public, max-age=3600");
+  return c.json(body);
+};
+app.use("/.well-known/oauth-*", limitOAuth);
+app.get("/.well-known/oauth-protected-resource", (c) => discovery(protectedResourceMetadata(c))(c));
+app.get("/.well-known/oauth-protected-resource/mcp", (c) =>
+  discovery(protectedResourceMetadata(c))(c),
+);
+app.get("/.well-known/oauth-authorization-server", (c) =>
+  discovery(authorizationServerMetadata(c))(c),
+);
+app.on(["GET", "POST", "DELETE", "OPTIONS", "PUT", "PATCH"], "/mcp", async (c) => {
+  let ctx: typeof c.executionCtx | undefined;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    ctx = undefined;
+  }
+  const res = await handleMcp(c, (request, env) => app.fetch(request, env, ctx));
+  c.res = res;
+  c.header("cache-control", "no-store");
+  c.header("x-content-type-options", "nosniff");
+  return c.res;
+});
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
@@ -169,6 +215,9 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
   // Anything that looks like the API, in any case or with doubled slashes, goes to the API and gets its 404s,
   // never the web app's index page.
   if (/^\/+api(\/|$)/i.test(url.pathname)) return app.fetch(request, env, ctx);
+  if (url.pathname === "/mcp" || url.pathname.startsWith("/.well-known/oauth-")) {
+    return app.fetch(request, env, ctx);
+  }
   if (url.pathname === "/f" || url.pathname.startsWith("/f/")) {
     return withPageHeaders(new Response("Not found", { status: 404 }), env.ENVIRONMENT === "local");
   }

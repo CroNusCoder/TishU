@@ -21,6 +21,7 @@ import { Route as AppNotificationsRouteImport } from './routes/_app/notification
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
 import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
@@ -105,6 +106,11 @@ const AppTeamRoute = AppTeamRouteImport.update({
   id: '/team',
   path: '/team',
   getParentRoute: () => AppRoute,
+} as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PHandleRoute = PHandleRouteImport.update({
   id: '/p/$handle',
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/admin/projects': typeof AppAdminProjectsRoute
@@ -281,6 +288,7 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/': typeof AppIndexRoute
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/send': typeof AppSendRoute
   '/_app/team': typeof AppTeamRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/_app/': typeof AppIndexRoute
@@ -362,6 +371,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/send'
     | '/team'
+    | '/oauth/authorize'
     | '/p/$handle'
     | '/verify/$publicId'
     | '/admin/projects'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/send'
     | '/team'
+    | '/oauth/authorize'
     | '/p/$handle'
     | '/verify/$publicId'
     | '/'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/send'
     | '/_app/team'
+    | '/oauth/authorize'
     | '/p/$handle'
     | '/verify/$publicId'
     | '/_app/'
@@ -470,6 +482,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   SigninRoute: typeof SigninRoute
   WelcomeRoute: typeof WelcomeRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PHandleRoute: typeof PHandleRoute
   VerifyPublicIdRoute: typeof VerifyPublicIdRoute
 }
@@ -559,6 +572,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/team'
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/p/$handle': {
       id: '/p/$handle'
@@ -814,6 +834,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   SigninRoute: SigninRoute,
   WelcomeRoute: WelcomeRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
   VerifyPublicIdRoute: VerifyPublicIdRoute,
 }

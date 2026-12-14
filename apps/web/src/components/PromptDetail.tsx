@@ -1,5 +1,5 @@
 import {
-  formatIstDateTime,
+  formatZonedDateTime,
   formatTimeAgo,
   okResponseSchema,
   promptDetailSchema,
@@ -13,10 +13,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BackIcon, PencilIcon, TasksIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
-import { canCreateAnyTask, useCan, useMe } from "@/lib/me";
+import { canCreateAnyTask, useCan, useMe, useTeamTimeZone } from "@/lib/me";
 import { resultsLine } from "@/lib/prompt-results";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { ViaClaude } from "./Via";
 
 export const promptQuery = (id: string) => ({
   queryKey: queryKeys.prompt(id),
@@ -34,6 +35,7 @@ const twoButtons =
   "flex h-[50px] items-center justify-center gap-2 rounded-md text-md font-semibold no-underline";
 
 export function PromptDetail({ id }: { id: string }) {
+  const timeZone = useTeamTimeZone();
   const me = useMe();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -184,8 +186,10 @@ export function PromptDetail({ id }: { id: string }) {
                         {version.note ?? (version.version === 1 ? "Created" : "Edited")}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {whoName(version.authorId, version.authorName)} ·{" "}
-                        {formatIstDateTime(version.createdAt)}
+                        {whoName(version.authorId, version.authorName)}
+                        {version.via && " "}
+                        <ViaClaude via={version.via} /> ·{" "}
+                        {formatZonedDateTime(version.createdAt, timeZone)}
                       </div>
                       <div
                         data-testid="prompt-version-results"

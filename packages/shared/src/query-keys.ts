@@ -40,4 +40,6 @@ export const queryKeys = {
   wrapUp: ["handover", "wrap-up"] as const,
   handover: (memberId: string) => ["handover", memberId] as const,
   handoverPlan: (memberId: string) => ["members", memberId, "handover"] as const,
+  connectorConsent: (query: string) => ["connector", "consent", query] as const,
+  connectedApps: ["connector", "apps"] as const,
 } as const;

@@ -7,6 +7,7 @@ export * from "./availability";
 export * from "./branch-health";
 export * from "./checkins";
 export * from "./codes";
+export * from "./connector";
 export * from "./dates";
 export * from "./files";
 export * from "./guides";
@@ -34,3 +35,4 @@ import { z } from "zod";
 
 export const healthResponseSchema = z.object({ ok: z.literal(true) });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export * from "./via";
