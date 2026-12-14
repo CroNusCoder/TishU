@@ -11,7 +11,9 @@ test("add a prompt, fill it in, edit, restore, and assign it as a task", async (
 
   await page.goto("/prompts");
   await page.getByRole("link", { name: "New" }).click();
-  await page.getByLabel("Title").fill(title);
+  // The list's "Sort by" box is also named after its choice, "Title", so wait for the form.
+  await expect(page).toHaveURL(/\/prompts\/new$/);
+  await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Tag (optional)").fill("Language Lab");
   await page
     .getByRole("textbox", { name: "Prompt", exact: true })
