@@ -1,3 +1,5 @@
+// Must stay first: it sets Zod up before @tishu/shared builds its schemas.
+import "@/lib/zod-config";
 import { ApiError } from "@tishu/shared";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
