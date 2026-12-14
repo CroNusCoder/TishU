@@ -70,7 +70,7 @@ function ShippedCard({
             <Link
               to="/tasks/$id"
               params={{ id: item.task.id }}
-              className="text-foreground no-underline hover:underline"
+              className="inline-flex min-h-11 items-center text-foreground no-underline hover:underline"
             >
               {item.task.title}
             </Link>
@@ -88,7 +88,7 @@ function ShippedCard({
         <button
           type="button"
           aria-pressed={item.reacted}
-          aria-label={`Nice work on ${item.task.title}${item.reactions > 0 ? `, ${item.reactions} so far` : ""}`}
+          aria-label={`Nice work${item.reactions > 0 ? ` · ${item.reactions}` : ""} on ${item.task.title}`}
           disabled={busy}
           onClick={() => onReact(item)}
           className={cn(
