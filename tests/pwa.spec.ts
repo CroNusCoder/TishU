@@ -95,6 +95,45 @@ test.describe("on the built app", () => {
     await context.setOffline(false);
   });
 
+  test("a new version waits, shows Update available, and Reload moves the page onto it", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await untilControlled(page);
+    await expect(page.getByRole("heading", { name: "Due soon" })).toBeVisible();
+    const banner = page.getByRole("status").filter({ hasText: "Update available" });
+    await expect(banner).toHaveCount(0);
+
+    // A different script address is a new version to the browser; the server serves the same file for it.
+    await page.evaluate(() => navigator.serviceWorker.register("/sw.js?next"));
+    await expect(banner).toBeVisible();
+    // It waits: the page keeps the version it opened with until asked.
+    expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).not.toContain(
+      "?next",
+    );
+    await page.screenshot({ path: "tmp/update-available-390.png" });
+
+    // The new version's own page registers the new version's script, as a real deploy's would. Without this the
+    // reloaded page would register the old address and start a second update.
+    await page.addInitScript(() => {
+      const container = navigator.serviceWorker;
+      const register = container.register.bind(container);
+      container.register = (url, options) =>
+        register(String(url) === "/sw.js" ? "/sw.js?next" : url, options);
+    });
+
+    await Promise.all([
+      page.waitForEvent("load"),
+      banner.getByRole("button", { name: "Reload" }).click(),
+    ]);
+    await untilControlled(page);
+    expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toContain(
+      "?next",
+    );
+    await expect(page.getByRole("heading", { name: "Due soon" })).toBeVisible();
+    await expect(banner).toHaveCount(0);
+  });
+
   test("the icons and manifest are served", async ({ request }) => {
     for (const path of [
       "/manifest.webmanifest",
