@@ -1,4 +1,10 @@
-import { istDay, type TaskSummary } from "@tishu/shared";
+import {
+  AWAY_REASON_LABELS,
+  type AwayReason,
+  DEFAULT_TIME_ZONE,
+  type TaskSummary,
+  zonedDay,
+} from "@tishu/shared";
 import {
   addMonths,
   eachDayOfInterval,
@@ -11,7 +17,7 @@ import {
 } from "date-fns";
 
 // A calendar is dates, not moments, so these work on `YYYY-MM-DD` strings. date-fns only ever sees a date at local midnight, and only
-// to count days, so the device's own time zone can't shift anything. Deadlines become IST days through `istDay`.
+// to count days, so the device's own time zone can't shift anything. Deadlines become the team's days through `zonedDay`.
 
 export type MonthCell = { day: string; date: number; inMonth: boolean; label: string };
 
@@ -40,14 +46,41 @@ export const monthTitle = (month: string) => format(parseISO(`${month}-01`), "MM
 /** `Sun, 1 Nov` */
 export const dayTitle = (day: string) => format(parseISO(day), "EEE, d MMM");
 
-/** Tasks by the IST day they're due. A task due 23:30 IST is on that day, though it's 18:00 UTC. */
-export function tasksByDay(tasks: TaskSummary[]) {
+/**
+ * Tasks by the day they're due in the team's timezone. A task due 23:30 in Kolkata is on that day, though it's 18:00
+ * UTC; the same moment is still the afternoon before in New York.
+ */
+export function tasksByDay(tasks: TaskSummary[], timeZone = DEFAULT_TIME_ZONE) {
   const days = new Map<string, TaskSummary[]>();
   for (const task of tasks) {
     if (task.dueAt === null) continue;
-    const day = istDay(task.dueAt);
+    const day = zonedDay(task.dueAt, timeZone);
     days.set(day, [...(days.get(day) ?? []), task]);
   }
   for (const list of days.values()) list.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0));
   return days;
 }
+
+/** `10 Dec`, or `10–12 Dec`, or `30 Dec – 2 Jan`, with the reason's label in front: `Exams · 10–12 Dec`. */
+export function awayLine({
+  fromDay,
+  toDay,
+  reason,
+}: {
+  fromDay: string;
+  toDay: string;
+  reason: AwayReason;
+}) {
+  const from = parseISO(fromDay);
+  const to = parseISO(toDay);
+  const days =
+    fromDay === toDay
+      ? format(from, "d MMM")
+      : format(from, "MMM") === format(to, "MMM") && format(from, "yyyy") === format(to, "yyyy")
+        ? `${format(from, "d")}–${format(to, "d MMM")}`
+        : `${format(from, "d MMM")} – ${format(to, "d MMM")}`;
+  return `${AWAY_REASON_LABELS[reason]} · ${days}`;
+}
+
+/** `Away until Fri 12 Dec`: the last away day, so they're back the day after. */
+export const awayUntilLine = (day: string) => `Away until ${format(parseISO(day), "EEE d MMM")}`;

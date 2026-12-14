@@ -1,6 +1,15 @@
-import { istDateTime, type TaskSummary } from "@tishu/shared";
+import { istDateTime, type TaskSummary, zonedDateTime } from "@tishu/shared";
 import { describe, expect, it } from "vitest";
-import { dayTitle, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDay } from "./calendar";
+import {
+  awayLine,
+  awayUntilLine,
+  dayTitle,
+  monthGrid,
+  monthOf,
+  monthTitle,
+  shiftMonth,
+  tasksByDay,
+} from "./calendar";
 
 const task = (title: string, dueAt: number | null): TaskSummary => ({
   id: title,
@@ -112,5 +121,36 @@ describe("tasks near midnight", () => {
     ]);
     expect(days.get("2026-06-10")?.map((t) => t.title)).toEqual(["Morning", "Evening"]);
     expect(days.size).toBe(1);
+  });
+});
+
+describe("tasks near midnight in another timezone", () => {
+  it("goes by the team's day, not Kolkata's or the device's", () => {
+    // 23:30 on 10 June in New York is 03:30 UTC on the 11th and 09:00 on the 11th in Kolkata.
+    const dueAt = zonedDateTime("2026-06-10", "23:30", "America/New_York");
+    expect(new Date(dueAt).toISOString()).toBe("2026-06-11T03:30:00.000Z");
+    expect(tasksByDay([task("Late", dueAt)], "America/New_York").has("2026-06-10")).toBe(true);
+    expect(tasksByDay([task("Late", dueAt)], "Asia/Kolkata").has("2026-06-11")).toBe(true);
+  });
+
+  it("00:10 on the 1st in New York belongs to the new month", () => {
+    const dueAt = zonedDateTime("2026-08-01", "00:10", "America/New_York");
+    const days = tasksByDay([task("First", dueAt)], "America/New_York");
+    expect([...days.keys()]).toEqual(["2026-08-01"]);
+  });
+});
+
+describe("away days in words", () => {
+  it("names one day, a run in a month, and a run across months", () => {
+    expect(awayLine({ fromDay: "2026-12-10", toDay: "2026-12-10", reason: "leave" })).toBe(
+      "Leave · 10 Dec",
+    );
+    expect(awayLine({ fromDay: "2026-12-10", toDay: "2026-12-12", reason: "exams" })).toBe(
+      "Exams · 10–12 Dec",
+    );
+    expect(awayLine({ fromDay: "2026-12-30", toDay: "2027-01-02", reason: "other" })).toBe(
+      "Other · 30 Dec – 2 Jan",
+    );
+    expect(awayUntilLine("2026-12-12")).toBe("Away until Sat 12 Dec");
   });
 });

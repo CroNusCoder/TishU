@@ -17,6 +17,7 @@ export const queryKeys = {
   allTasks: ["tasks"],
   tasks: (scope: "mine" | "everyone") => ["tasks", scope] as const,
   calendar: (month: string) => ["tasks", "calendar", month] as const,
+  away: (from: string, to: string) => ["availability", from, to] as const,
   task: (id: string) => ["task", id] as const,
   prompts: ["prompts"],
   search: (query: string) => ["search", query] as const,

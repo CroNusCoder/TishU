@@ -389,6 +389,18 @@ const CASES: Case[] = [
     expected: T,
     why: "the switch is only for members",
   },
+
+  // Away days (step 2.08): everyone but guests sees them; people set their own, owners and admins anyone's.
+  ...all("see_availability", { owner: T, admin: T, lead: T, member: T, guest: F }, "the team"),
+  ...all("set_availability", { owner: T, admin: T, lead: T, member: T, guest: F }, "their own", {
+    memberId: ME,
+  }),
+  ...all(
+    "set_availability",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "someone else's",
+    { memberId: OTHER },
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

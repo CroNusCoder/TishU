@@ -506,6 +506,27 @@ export const reminders = sqliteTable(
   ],
 );
 
+/** Days a member is away (step 2.08): calendar days in the team's timezone, both ends included. */
+export const unavailableDays = sqliteTable(
+  "unavailable_days",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    fromDay: text("from_day").notNull(),
+    toDay: text("to_day").notNull(),
+    reason: text("reason", { enum: ["exams", "leave", "other"] }).notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("unavailable_days_team_to_idx").on(t.teamId, t.toDay),
+    index("unavailable_days_member_to_idx").on(t.memberId, t.toDay),
+  ],
+);
+
 export const auditLog = sqliteTable(
   "audit_log",
   {

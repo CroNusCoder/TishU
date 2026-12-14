@@ -13,6 +13,7 @@ import {
   sessions,
   tasks,
   teams,
+  unavailableDays,
 } from "../src/db/schema";
 import type { Runtime } from "../src/notify";
 import { toBase64Url } from "../src/push";
@@ -832,5 +833,104 @@ describe("who a reminder can reach", () => {
     await db().run(`DELETE FROM project_access WHERE member_id = '${team.internId}'`);
     await runCron(runtime(), at("18:00"));
     expect(await inbox(team.internId, "due_soon")).toEqual([]);
+  });
+});
+
+describe("away days (step 2.08)", () => {
+  const away = (team: Team, memberId: string, fromDay: string, toDay: string) =>
+    db().insert(unavailableDays).values({
+      id: ulid(),
+      teamId: team.teamId,
+      memberId,
+      fromDay,
+      toDay,
+      reason: "exams",
+      createdBy: memberId,
+      createdAt: Date.now(),
+    });
+
+  it("no due-soon reminder or push on a day they're away, and the reminder isn't saved for later", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+    await away(team, team.internId, DAY, DAY);
+    await runCron(runtime(), at("18:00"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+    await runCron(runtime(), at("18:05", "2026-06-11"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+  });
+
+  it("a missed deadline still reaches the admins, but not the person who is away", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+    await away(team, team.internId, "2026-06-09", "2026-06-11");
+    await runCron(runtime(), at("21:01"));
+    expect(await inbox(team.internId, "missed")).toEqual([]);
+    expect(await inbox(team.adminId, "missed")).toHaveLength(1);
+  });
+
+  it("the day after the last away day, reminders are back", async () => {
+    const team = await makeTeam();
+    await addTask(team, at("08:00", "2026-06-11"), { dueAt: at("21:00", "2026-06-11") });
+    await away(team, team.internId, "2026-06-09", DAY);
+    await runCron(runtime(), at("18:00", "2026-06-11"));
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
+  });
+
+  it("goes by the team's day: 23:50 IST on the away day is still skipped, 00:45 the next day is not", async () => {
+    const team = await makeTeam();
+    await away(team, team.internId, DAY, DAY);
+    // Reminders 3 hours before: 23:45 on the away day, and 00:40 the day after.
+    await addTask(team, at("08:00"), { title: "Late", dueAt: at("02:45", "2026-06-11") });
+    await addTask(team, at("08:00"), { title: "Early", dueAt: at("03:40", "2026-06-11") });
+    await runCron(runtime(), at("23:50"));
+    expect(await inbox(team.internId, "due_soon")).toEqual([]);
+    await runCron(runtime(), at("00:45", "2026-06-11"));
+    const notes = await inbox(team.internId, "due_soon");
+    expect(notes.map((n) => n.body).join(" ")).toContain("Early");
+  });
+
+  it("the same moment is a different day in New York", async () => {
+    const team = await makeTeam();
+    await setZone(team, "America/New_York");
+    // 03:00 UTC on 11 June is 23:00 on 10 June in New York and 08:30 on 11 June in Kolkata.
+    const moment = Date.parse("2026-06-11T03:00:00Z");
+    await withClock(moment - HOUR, () =>
+      as(team.adminId, "/api/tasks", {
+        body: {
+          projectId: team.projectA,
+          title: "Night",
+          assigneeId: team.internId,
+          dueAt: moment + 3 * HOUR,
+        },
+      }),
+    );
+    await away(team, team.internId, "2026-06-11", "2026-06-11");
+    await runCron(runtime(), moment);
+    // In New York it's still the 10th, so they aren't away yet.
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
+  });
+
+  it("no 9 AM summary and no 7 PM nudge on an away day; others still get theirs", async () => {
+    const team = await makeTeam();
+    const other = await team.addMember("Other", "member");
+    await team.grant(other, team.projectA);
+    await addTask(team, at("08:00"), { title: "Tonight", dueAt: at("21:00") });
+    await addTask(team, at("08:00"), { title: "Theirs", dueAt: at("21:00"), assigneeId: other });
+    await away(team, team.internId, DAY, DAY);
+    await runCron(runtime(), at("09:00"));
+    await runCron(runtime(), at("19:00"));
+    expect(await inbox(team.internId, "summary")).toEqual([]);
+    expect(await inbox(team.internId, "nudge")).toEqual([]);
+    expect(await inbox(other, "summary")).toHaveLength(1);
+    expect(await inbox(other, "nudge")).toHaveLength(1);
+  });
+
+  it("another team's away days change nothing here", async () => {
+    const team = await makeTeam();
+    const elsewhere = await makeTeam();
+    await addTask(team, at("08:00"), { dueAt: at("21:00") });
+    await away(elsewhere, elsewhere.internId, DAY, DAY);
+    await runCron(runtime(), at("18:00"));
+    expect(await inbox(team.internId, "due_soon")).toHaveLength(1);
   });
 });

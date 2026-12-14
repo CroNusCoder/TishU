@@ -24,6 +24,8 @@ export const ACTIONS = [
   "comment",
   "read_audit_log",
   "edit_prompts",
+  "see_availability",
+  "set_availability",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -69,6 +71,8 @@ export interface Resource {
   /** The task's named reviewer (step 1.13). */
   reviewerId?: string | null;
   part?: "details" | "status" | "checklist";
+  /** The member whose away days are being set (step 2.08). */
+  memberId?: string | null;
 }
 
 type Rule = (actor: Actor, resource: Resource) => boolean;
@@ -81,6 +85,7 @@ const assignedToThem: Rule = (actor, { assigneeId }) =>
   assigneeId != null && assigneeId === actor.id;
 const namedReviewer: Rule = (actor, { reviewerId }) =>
   reviewerId != null && reviewerId === actor.id;
+const themselves: Rule = (actor, { memberId }) => memberId != null && memberId === actor.id;
 const ticks: Rule = (_actor, { part }) => part === "status" || part === "checklist";
 
 /** The step 1.07 table. A row per action, a cell per role. */
@@ -150,6 +155,10 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     member: (a) => a.settings.membersCanEditPrompts,
     guest: no,
   },
+  // Away days (step 2.08). The team sees who is away, so work isn't given to someone who can't do it; guests are
+  // outside the team's day-to-day. Everyone sets their own; owners and admins can set anyone's.
+  see_availability: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  set_availability: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { awaySpanSchema } from "./availability";
 import { attachmentSchema } from "./files";
 import { MAX_TASK_GUIDES, resolvedGuideSchema } from "./guides";
 import { idSchema } from "./members";
@@ -195,4 +196,11 @@ export const createCommentResponseSchema = z.object({
   mentions: z.array(z.string()),
 });
 
-export const projectPeopleResponseSchema = z.object({ people: z.array(personSchema) });
+export const projectPeopleResponseSchema = z.object({
+  people: z.array(
+    personSchema.extend({
+      /** Their away days from today on, in the team's timezone (step 2.08). Empty for a guest asking. */
+      away: z.array(awaySpanSchema).default([]),
+    }),
+  ),
+});
