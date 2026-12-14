@@ -502,6 +502,7 @@ const CASES: Case[] = [
   ...all("record_decision", { owner: T, admin: T, lead: F, member: F, guest: F }, "for the team", {
     projectId: null,
   }),
+  ...all("see_shipped", { owner: T, admin: T, lead: T, member: T, guest: F }, "the shipped wall"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

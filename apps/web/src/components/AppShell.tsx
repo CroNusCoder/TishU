@@ -6,6 +6,7 @@ import { homeQuery } from "@/components/Home";
 import {
   CalendarIcon,
   DecisionIcon,
+  ShippedIcon,
   GoalIcon,
   CheckinIcon,
   HomeIcon,
@@ -35,7 +36,8 @@ type NavItem = {
     | "/send"
     | "/review"
     | "/goals"
-    | "/decisions";
+    | "/decisions"
+    | "/shipped";
   label: string;
   icon: ComponentType<IconProps>;
   /** Pages under this one that keep the item highlighted (Library holds prompts and templates). */
@@ -75,6 +77,8 @@ const WEEKLY_REVIEW: NavItem = { to: "/review", label: "Weekly review", icon: Ca
 const GOALS: NavItem = { to: "/goals", label: "Goals", icon: GoalIcon };
 // Step 3.04: the decision log, for everyone but guests. On phones it's on the Team screen too.
 const DECISIONS: NavItem = { to: "/decisions", label: "Decisions", icon: DecisionIcon };
+// Step 3.05: the shipped wall, for everyone but guests. On phones it's a card on Home and a link on Team.
+const SHIPPED: NavItem = { to: "/shipped", label: "Shipped", icon: ShippedIcon };
 
 function useIsActive(item: NavItem) {
   return useLocation({ select: (location) => item.also?.test(location.pathname) ?? false });
@@ -110,6 +114,7 @@ function Sidebar() {
   const seesReview = useCan("see_weekly_review");
   const seesGoals = useCan("see_goals");
   const seesDecisions = useCan("see_decisions");
+  const seesShipped = useCan("see_shipped");
 
   return (
     <aside className="hidden w-[220px] flex-none print:hidden flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
@@ -141,6 +146,7 @@ function Sidebar() {
         </nav>
       )}
       <nav aria-label="Tools" className="flex flex-col gap-0.5">
+        {seesShipped && <SidebarLink item={SHIPPED} />}
         {seesGoals && <SidebarLink item={GOALS} />}
         {seesDecisions && <SidebarLink item={DECISIONS} />}
         {seesReview && <SidebarLink item={WEEKLY_REVIEW} />}

@@ -44,6 +44,8 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.checkinsToday });
+      // Home shows your streak (step 3.05), which today's check-in may have just extended.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.home });
       onPosted();
     },
   });

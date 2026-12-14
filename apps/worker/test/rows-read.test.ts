@@ -103,7 +103,9 @@ describe("D1 rows read", () => {
     expect(full.rows).toBeLessThan(125);
     const refetch = await measure(team.internId, screen.slice(1));
     console.log("ROWS Home refetch after a change", JSON.stringify(refetch));
-    expect(refetch.rows).toBeLessThan(100);
+    // Step 3.05 adds your streak to Home: one read of your last month's check-ins (one row when there are none, about
+    // twenty for someone who posts every working day), and nothing more unless the streak is longer than that month.
+    expect(refetch.rows).toBeLessThan(103);
   });
 
   it("an intern given the whole tree costs more, because access is worked out per project", async () => {

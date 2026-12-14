@@ -120,6 +120,14 @@ export const DecisionIcon = ({ size }: IconProps) => (
   </Icon>
 );
 
+/** Step 3.05: the shipped wall. A flag at the finish. */
+export const ShippedIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M5 21V4" />
+    <path d="M5 4h12l-2.5 4 2.5 4H5" />
+  </Icon>
+);
+
 export const SearchIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <circle cx="11" cy="11" r="7" />

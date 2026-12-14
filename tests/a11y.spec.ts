@@ -243,6 +243,7 @@ const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ["newgoal", () => ({ path: "/goals/new", ready: "Add a goal" })],
   ["decisions", () => ({ path: "/decisions", ready: "Decisions" })],
   ["newdecision", () => ({ path: "/decisions/new", ready: "Record a decision" })],
+  ["shipped", () => ({ path: "/shipped", ready: "Shipped this week" })],
   ["newcertificate", () => ({ path: "/certificates/new", ready: "Issue a certificate" })],
   [
     "certificate",

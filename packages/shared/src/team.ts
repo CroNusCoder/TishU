@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { roleSchema } from "./members";
 import { teamSettingsSchema } from "./permissions";
+import { streakSchema, teamRhythmSchema } from "./rhythm";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
   settings: teamSettingsSchema,
+  /** Step 3.05: the working week and whether streaks show. */
+  rhythm: teamRhythmSchema,
   youId: z.string(),
   members: z.array(
     z.object({
@@ -14,6 +17,8 @@ export const teamResponseSchema = z.object({
       isOwner: z.boolean(),
       joined: z.boolean(),
       notificationsOn: z.boolean(),
+      /** Step 3.05: shown only from 2 days up, and null when streaks are off or the person isn't counted. */
+      streak: streakSchema.nullable(),
     }),
   ),
 });

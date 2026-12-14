@@ -8,6 +8,7 @@ import {
   isQuietHour,
   quietHoursEnd,
   todayIn,
+  weekdayOf,
   zonedDateTime,
   zonedDay,
 } from "@tishu/shared";
@@ -29,6 +30,7 @@ import {
   unavailableDays,
 } from "./db/schema";
 import { EXPECTED_ROLES } from "./lib/checkins";
+import { isWorkingDay } from "./lib/streaks";
 import { FALLBACK_BATCH, handOverLeftovers } from "./lib/handover";
 import { describeError } from "./lib/http";
 import { notify, notifyAdmins, pushBatchSender, type Runtime } from "./notify";
@@ -54,7 +56,7 @@ const SUMMARY_AT = "09:00";
 const NUDGE_AT = "19:00";
 const WINDOW_MS = 3 * HOUR_MS;
 
-type Team = { id: string; timezone: string };
+type Team = { id: string; timezone: string; workingDays: unknown };
 
 /** When today's `time` started on the team's clock, if `now` is within the window after it. */
 function teamWindow(now: number, team: Team, time: string) {
@@ -361,6 +363,8 @@ async function sendNudges(
   const { db } = runtime;
   if (budget.left <= 0) return false;
   const today = zonedDay(now, team.timezone);
+  // Step 3.05: nobody is asked on the team's days off. The day still counts as done.
+  if (!isWorkingDay(team, weekdayOf(today))) return true;
 
   const people = await db.all<{ id: string; last_day: string | null }>(sql`
     SELECT m.id, (SELECT MAX(c.day) FROM ${checkins} c WHERE c.member_id = m.id) AS last_day
@@ -492,7 +496,7 @@ export async function runCron(runtime: Runtime, now: number) {
 
   await sendDueReminders(runtime, now, budget);
   const allTeams = await db
-    .select({ id: teams.id, timezone: teams.timezone })
+    .select({ id: teams.id, timezone: teams.timezone, workingDays: teams.workingDays })
     .from(teams)
     .orderBy(asc(teams.id));
   for (const team of allTeams) {

@@ -6,6 +6,7 @@ import { MAX_TASK_GUIDES, resolvedGuideSchema } from "./guides";
 import { skillRefsSchema, skillSchema } from "./skills";
 import { idSchema } from "./members";
 import { taskReviewSchema } from "./review";
+import { streakSchema } from "./rhythm";
 
 /** "doing" is In progress. Submitted and changes_requested are the review loop (step 1.13). */
 export const TASK_STATUSES = ["todo", "doing", "submitted", "changes_requested", "done"] as const;
@@ -122,6 +123,8 @@ export const homeResponseSchema = z.object({
   overdue: z.array(taskSummarySchema),
   today: z.array(taskSummarySchema),
   week: z.array(taskSummarySchema),
+  /** Step 3.05: your check-in streak. Null when streaks are off, or for owners, admins and guests. */
+  streak: streakSchema.nullable(),
 });
 export type HomeResponse = z.infer<typeof homeResponseSchema>;
 

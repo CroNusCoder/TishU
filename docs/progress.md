@@ -56,7 +56,7 @@ File: `docs/phases/phase-3-connector-rhythm-map.md`
 - [x] 3.02 · Weekly review
 - [x] 3.03 · Goals
 - [x] 3.04 · Decision log
-- [ ] 3.05 · Shipped wall and streaks
+- [x] 3.05 · Shipped wall and streaks
 - [ ] 3.06 · Map overlays
 - [ ] 3.07 · Map time travel
 - [ ] 3.08 · Real-time updates

@@ -198,6 +198,7 @@ export function useSetTaskStatus() {
           queryKeys.home,
           (current) =>
             current && {
+              ...current,
               toReview: without(current.toReview),
               overdue: without(current.overdue),
               today: without(current.today),

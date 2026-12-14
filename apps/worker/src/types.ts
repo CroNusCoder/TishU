@@ -24,6 +24,9 @@ export type AuthContext = {
     membersCanEditPrompts: boolean;
     membersCanAssign: boolean;
     membersCanWriteGuides: boolean;
+    /** Step 3.05. Read with `readWorkingDays`, which mends a broken value. */
+    workingDays: unknown;
+    streaksOn: boolean;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

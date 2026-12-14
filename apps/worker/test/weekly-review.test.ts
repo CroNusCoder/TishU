@@ -175,6 +175,32 @@ describe("last week", () => {
 });
 
 describe("compiling", () => {
+  it("counts only the team's working days for 'no check-ins' (step 3.05)", async () => {
+    const away = async (workingDays?: number[]) => {
+      const team = await oldTeam();
+      const person = await team.addMember("Away", "member");
+      await db().update(members).set({ createdAt: LONG_AGO }).where(eq(members.id, person));
+      // Away Monday to Thursday of the week of 30 November, with no check-ins.
+      await db().insert(unavailableDays).values({
+        id: ulid(),
+        teamId: team.teamId,
+        memberId: person,
+        fromDay: "2026-11-30",
+        toDay: "2026-12-03",
+        reason: "leave",
+        createdBy: team.adminId,
+        createdAt: LONG_AGO,
+      });
+      await compileWeeklyReview(db(), { id: team.teamId, timezone: IST, workingDays }, COMPILE_AT);
+      const facts = (await reviewRow(team)).facts as { noCheckins: string[] };
+      return facts.noCheckins.includes(person);
+    };
+    // Monday to Friday (the default): Friday was a working day they could have posted on.
+    expect(await away()).toBe(true);
+    // Monday to Thursday: they were away on every working day.
+    expect(await away([1, 2, 3, 4])).toBe(false);
+  });
+
   it("collects every fact from a seeded week", async () => {
     const team = await oldTeam();
     const zone = { id: team.teamId, timezone: IST };

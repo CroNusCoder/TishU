@@ -3,6 +3,7 @@ import { and, eq, isNotNull, lte, notInArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db/client";
 import { tasks } from "../db/schema";
+import { streaksFor } from "../lib/streaks";
 import { selectTaskSummaries } from "../lib/task-summaries";
 import type { AppEnv } from "../types";
 
@@ -32,7 +33,10 @@ home.get("/", async (c) => {
     where: and(eq(tasks.reviewerId, member.id), eq(tasks.status, "submitted")),
   });
 
-  const body: HomeResponse = { toReview, overdue: [], today: [], week: [] };
+  // Step 3.05: your own streak, on your own Home.
+  const streak = (await streaksFor(getDb(c.env), team, [member], now)).get(member.id) ?? null;
+
+  const body: HomeResponse = { toReview, overdue: [], today: [], week: [], streak };
   // One person's tasks for a week, so a short list: cheaper sorted here than in SQL.
   rows.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0) || a.id.localeCompare(b.id));
   for (const row of rows) {
