@@ -173,17 +173,21 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
     return withPageHeaders(new Response("Not found", { status: 404 }), env.ENVIRONMENT === "local");
   }
   const page = withPageHeaders(await env.ASSETS.fetch(request), env.ENVIRONMENT === "local");
-  return (await keepOutOfSearch(url, env)) ? withRobotsNoindex(page) : page;
+  return (await keepOutOfSearch(url, env, request)) ? withRobotsNoindex(page) : page;
 }
 
 /**
  * Step 2.11: verify pages are never indexed, and a portfolio only when its owner allows it. The page itself also says
  * so, but search engines read this header without running the app.
  */
-async function keepOutOfSearch(url: URL, env: Env) {
+async function keepOutOfSearch(url: URL, env: Env, request: Request) {
   if (url.pathname.startsWith("/verify/")) return true;
   const portfolio = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
   if (!portfolio) return false;
+  // Gate C: the lookup reads the database for a signed-out visitor, so it shares the public limit. Past it, the page
+  // still loads, just marked noindex without asking the database.
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await env.PUBLIC_LIMIT.limit({ key: `public:${ip}` })).success) return true;
   let handle: string;
   try {
     handle = decodeURIComponent(portfolio[1] ?? "");

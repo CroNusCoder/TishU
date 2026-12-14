@@ -595,7 +595,7 @@ tasks.post("/:id/submit", async (c) => {
   const task = await findVisibleTask(db, auth, c.req.param("id"));
   const actor = await actorFor(auth);
 
-  if (task.assigneeId !== actor.id || actor.role === "guest") throw apiError(403, "forbidden");
+  if (task.assigneeId !== actor.id || !can(actor, "submit_work")) throw apiError(403, "forbidden");
   if (task.reviewerId === null) throw apiError(409, "no_reviewer");
   if (!maySubmit(actor, task)) throw apiError(409, "status_not_allowed");
 

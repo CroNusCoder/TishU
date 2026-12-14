@@ -35,6 +35,9 @@ export const ACTIONS = [
   "manage_portfolio",
   "read_handover",
   "write_handover",
+  "see_team_library",
+  "see_branches_above",
+  "submit_work",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -207,6 +210,11 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     guest: no,
   },
   write_handover: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: no },
+  // Gate C: guest rules that were written inline. Guests see only what they're given (fixed decision 7): no team-wide
+  // prompts or guides, no branches above their projects, and they don't hand work in for review.
+  see_team_library: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  see_branches_above: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  submit_work: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

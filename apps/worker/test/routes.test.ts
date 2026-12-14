@@ -1,3 +1,4 @@
+import { filesHost } from "../src/files-host";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
 import { app } from "../src/index";
@@ -53,6 +54,10 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
   "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
+  "ALL /api/prompts/*": {
+    access: "session",
+    rule: 'can("see_team_library"): guests get an empty list and 404 for the rest',
+  },
   "ALL /api/members/*": {
     access: "session",
     rule: 'can("manage_members") for every members route',
@@ -279,5 +284,18 @@ describe("every /api route", () => {
       const res = await send(method, path, from);
       expect(res.status, `${method} ${path}`).toBe(429);
     }
+  });
+});
+
+// Gate C: the files hostname is reviewed too. It serves only signed file links; everything else is a 404.
+const FILES_HOST_ROUTES = {
+  "GET /f/:id": "a signed link, checked and unexpired, from the files hostname only",
+  "ALL /*": "rate limit by IP, then 404 for anything else",
+};
+
+describe("the files hostname", () => {
+  it("has only the reviewed routes", () => {
+    const keys = [...new Set(filesHost.routes.map((r) => `${r.method} ${r.path}`))];
+    expect(keys.sort()).toEqual(Object.keys(FILES_HOST_ROUTES).sort());
   });
 });

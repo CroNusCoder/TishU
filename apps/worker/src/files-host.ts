@@ -22,6 +22,8 @@ const LOCKED_DOWN = {
   "referrer-policy": "no-referrer",
   "cache-control": "private, no-store",
   "cross-origin-opener-policy": "same-origin",
+  // Gate C: another site can't embed a file, even while its 5-minute link still works.
+  "cross-origin-resource-policy": "same-origin",
   "x-frame-options": "DENY",
 };
 

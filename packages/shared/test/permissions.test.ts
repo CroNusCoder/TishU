@@ -461,6 +461,17 @@ const CASES: Case[] = [
     memberId: OTHER,
     memberProjectIds: [MINE],
   }),
+  ...all(
+    "see_team_library",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "prompts and team guides",
+  ),
+  ...all(
+    "see_branches_above",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "the map above their projects",
+  ),
+  ...all("submit_work", { owner: T, admin: T, lead: T, member: T, guest: F }, "hand in for review"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

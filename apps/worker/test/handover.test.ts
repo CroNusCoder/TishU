@@ -9,9 +9,18 @@ import {
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCron } from "../src/cron";
-import { auditLog, members, notifications, projects, tasks } from "../src/db/schema";
+import {
+  auditLog,
+  members,
+  notifications,
+  projects,
+  pushSubscriptions,
+  sessions,
+  tasks,
+} from "../src/db/schema";
+import { ulid } from "ulid";
 import type { Runtime } from "../src/notify";
-import { as, db, errorBody, makeTeam } from "./helpers";
+import { as, db, errorBody, fetchWorker, makeTeam, signIn } from "./helpers";
 
 /** Step 2.12: the Wrap up card, the handover wizard, the after-end-date fallback, and who can read the note. */
 
@@ -200,6 +209,16 @@ describe("the handover wizard", () => {
     const team = await setUp();
     const first = await taskFor(team, team.internId, "First");
     const second = await taskFor(team, team.internId, "Second");
+    const device = await signIn(team.internId);
+    await db().insert(pushSubscriptions).values({
+      id: ulid(),
+      teamId: team.teamId,
+      memberId: team.internId,
+      sessionId: device.row.id,
+      platform: "web",
+      endpoint: "https://push.example.test/abc",
+      createdAt: Date.now(),
+    });
     const res = await handOver(team.adminId, team.internId, {
       action: "end",
       tasks: [first, second].map((taskId) => ({ taskId, toId: team.memberId })),
@@ -216,6 +235,16 @@ describe("the handover wizard", () => {
       .from(auditLog)
       .where(and(eq(auditLog.teamId, team.teamId), eq(auditLog.action, "task.handed_over")));
     expect(audits).toHaveLength(2);
+    // Gate C: ending them signs them out everywhere and stops their notifications.
+    expect(await db().select().from(sessions).where(eq(sessions.memberId, team.internId))).toEqual(
+      [],
+    );
+    expect(
+      await db()
+        .select()
+        .from(pushSubscriptions)
+        .where(eq(pushSubscriptions.memberId, team.internId)),
+    ).toEqual([]);
   });
 
   it("one by one: each goes where chosen, and anything left stays with them", async () => {
@@ -240,12 +269,23 @@ describe("the handover wizard", () => {
   it("revoke: moves the chosen work and revokes, which can still be undone", async () => {
     const team = await setUp();
     const taskId = await taskFor(team, team.internId, "Handed on");
+    // Signed in on a phone and a laptop: revoking signs them out of both (Gate C).
+    const devices = [await signIn(team.internId), await signIn(team.internId)];
     const res = await handOver(team.adminId, team.internId, {
       action: "revoke",
       tasks: [{ taskId, toId: team.memberId }],
     });
     expect(res.status).toBe(200);
     expect(await statusOf(team.internId)).toBe("revoked");
+    expect(await db().select().from(sessions).where(eq(sessions.memberId, team.internId))).toEqual(
+      [],
+    );
+    for (const device of devices) {
+      const after = await fetchWorker("https://tishu.test/api/me", {
+        headers: { authorization: `Bearer ${device.token}` },
+      });
+      expect(after.status).toBe(401);
+    }
     expect(await assigneeOf(taskId)).toBe(team.memberId);
     expect(
       (await as(team.adminId, `/api/members/${team.internId}/restore`, { body: {} })).status,

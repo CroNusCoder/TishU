@@ -63,7 +63,10 @@ handover.get("/wrap-up", async (c) => {
   const auth: AuthContext = c.var.auth;
   const db = getDb(c.env);
   const now = Date.now();
-  if (auth.member.role === "guest") return c.json<WrapUpResponse>({ cards: [] });
+  // Guests hold no team work, so have no handover (`can()`: read_handover).
+  if (!(await allowed(auth, "read_handover", { memberId: auth.member.id }))) {
+    return c.json<WrapUpResponse>({ cards: [] });
+  }
   const leaving = await db
     .select()
     .from(members)

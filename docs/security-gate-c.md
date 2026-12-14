@@ -178,6 +178,21 @@ Not security, found on the way: the certificate and the verify page show the iss
 timezone (`apps/web/src/components/Certificates.tsx:819` and `:969`). Something issued before 05:30 in India shows the
 day before. Fix: send the issue day from the server with `zonedDay(issuedAt, team.timezone)`.
 
+### Fixed on `fix/gate-c`
+
+| Gap | What changed | Test |
+| --- | ------------ | ---- |
+| G1 | New `can()` rows `see_team_library`, `see_branches_above` and `submit_work` (everyone but guests). Search, guides, the tree, hand-ins and the wrap-up now call them. `GET /api/prompts` gives a guest an empty list, and every other prompt route answers 404, so search and the library agree | `permissions.test.ts`, `gate-c.test.ts`, `search.test.ts` |
+| G2 | `route()` asks `PUBLIC_LIMIT` before looking up a `/p/` portfolio. Past the limit the page still loads, marked `noindex`, with no database read | `gate-c.test.ts` |
+| G3 | A failed playbook logs `describeError(error)` | covered by `logging.test.ts` |
+| G5 | File responses carry `Cross-Origin-Resource-Policy: same-origin` | `files.test.ts` |
+| G6 | A second reviewed list for the files hostname, checked against `filesHost.routes`. The page paths `route()` treats specially (`/p/`, `/verify/`, `/f/`) are still covered by their own tests rather than a list | `routes.test.ts` |
+| G7 | `qrcode` pinned to `1.5.4` | lockfile |
+| G8 | Tests check that ending or revoking someone deletes their sessions and push subscriptions, and that their old tokens get 401 | `handover.test.ts` |
+| Dates | The server sends `issuedDay` in the team's timezone; the certificate and the verify page show it | `certificates.test.ts` |
+
+G4 stays open until step 7.01 moves Quick Send to its own Worker and domain.
+
 ### Limits worth knowing (by design, not gaps)
 
 - **The waitlist's ceiling can be used to annoy.** About 40 addresses can use up the 200-an-hour ceiling and close the

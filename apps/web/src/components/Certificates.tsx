@@ -500,6 +500,7 @@ export function IssueCertificate({ initialMemberId }: { initialMemberId?: string
             },
             issuedBy: me.member.name,
             issuedAt: 0,
+            issuedDay: "",
             revokedAt: null,
             hiddenAt: null,
           },
@@ -814,9 +815,7 @@ export function CertificateSheet({
       to: formatCertificateDay(certificate.toDay),
     },
   );
-  const issuedDay = preview
-    ? "on issue"
-    : formatCertificateDay(new Date(certificate.issuedAt).toISOString().slice(0, 10));
+  const issuedDay = preview ? "on issue" : formatCertificateDay(certificate.issuedDay);
   const url = preview ? null : verifyUrl(certificate.publicId);
 
   return (
@@ -965,9 +964,7 @@ export function VerifyPage({ publicId }: { publicId: string }) {
             <dt className="text-muted-foreground">Dates</dt>
             <dd>{dateRange(result.data.fromDay, result.data.toDay)}</dd>
             <dt className="text-muted-foreground">Issued</dt>
-            <dd>
-              {formatCertificateDay(new Date(result.data.issuedAt).toISOString().slice(0, 10))}
-            </dd>
+            <dd>{formatCertificateDay(result.data.issuedDay)}</dd>
           </dl>
         </div>
       )}
