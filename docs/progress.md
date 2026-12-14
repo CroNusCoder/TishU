@@ -47,7 +47,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.12 · Handover on exit
 - [x] 2.13 · Polish and accessibility
 - [x] 2.14 · Load test, backups and runbook
-- [~] Gate C · Ready for outside teams: review in docs/security-gate-c.md; no cross-team or signed-out leaks found; small gaps fixed in the next PR; Quick Send moves out in 7.01; your call on waiting for Gate B
+- [~] Gate C · Ready for outside teams: review in docs/security-gate-c.md; no cross-team or signed-out leaks found; small gaps fixed (G1–G3, G5–G8); Quick Send moves out in 7.01; your call on waiting for Gate B
 
 ## Phase 3 — Connector, rhythm and the deep map
 File: `docs/phases/phase-3-connector-rhythm-map.md`

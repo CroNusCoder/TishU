@@ -48,7 +48,12 @@ const certificateSelect = {
 
 const issuers = sql<string>`(SELECT name FROM members WHERE members.id = ${certificatesTable.issuedBy})`;
 
-function toCertificate(row: CertificateRow, memberName: string, issuedBy: string): Certificate {
+function toCertificate(
+  row: CertificateRow,
+  memberName: string,
+  issuedBy: string,
+  timeZone: string,
+): Certificate {
   return {
     id: row.id,
     publicId: row.publicId,
@@ -61,6 +66,7 @@ function toCertificate(row: CertificateRow, memberName: string, issuedBy: string
     facts: row.facts,
     issuedBy,
     issuedAt: row.issuedAt,
+    issuedDay: zonedDay(row.issuedAt, timeZone),
     revokedAt: row.revokedAt,
     hiddenAt: row.hiddenAt,
   };
@@ -204,7 +210,9 @@ certificates.get("/", async (c) => {
     )
     .orderBy(desc(certificatesTable.issuedAt), desc(certificatesTable.id));
   return c.json<CertificatesResponse>({
-    certificates: rows.map((r) => toCertificate(r.row, r.memberName, r.issuedBy)),
+    certificates: rows.map((r) =>
+      toCertificate(r.row, r.memberName, r.issuedBy, auth.team.timezone),
+    ),
   });
 });
 
@@ -312,7 +320,7 @@ certificates.get("/:id", async (c) => {
   const db = getDb(c.env);
   const found = await loadCertificate(db, auth, c.req.param("id"));
   return c.json<CertificateDetailResponse>({
-    certificate: toCertificate(found.row, found.memberName, found.issuedBy),
+    certificate: toCertificate(found.row, found.memberName, found.issuedBy, auth.team.timezone),
     team: { name: auth.team.name },
     settings: await loadSettings(db, auth.team.id),
   });
@@ -421,6 +429,7 @@ publicPages.get("/verify/:publicId", async (c) => {
   const [found] = await getDb(c.env)
     .select({
       team: teams.name,
+      timeZone: teams.timezone,
       name: members.name,
       kind: certificatesTable.kind,
       roleTitle: certificatesTable.roleTitle,
@@ -434,8 +443,12 @@ publicPages.get("/verify/:publicId", async (c) => {
     .innerJoin(teams, eq(teams.id, certificatesTable.teamId))
     .where(eq(certificatesTable.publicId, parsed.data));
   if (!found) throw apiError(404, "not_found");
-  const { revokedAt, ...rest } = found;
-  return c.json<VerifyResponse>({ ...rest, status: revokedAt === null ? "valid" : "revoked" });
+  const { revokedAt, timeZone, ...rest } = found;
+  return c.json<VerifyResponse>({
+    ...rest,
+    issuedDay: zonedDay(found.issuedAt, timeZone),
+    status: revokedAt === null ? "valid" : "revoked",
+  });
 });
 
 /** A portfolio whose owner turned it on and who is still, or was, a member: not one whose access was revoked. */

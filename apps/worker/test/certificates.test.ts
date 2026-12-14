@@ -247,10 +247,37 @@ describe("the verify page", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as VerifyResponse;
     expect(Object.keys(body).sort()).toEqual(
-      ["fromDay", "issuedAt", "kind", "name", "roleTitle", "status", "team", "toDay"].sort(),
+      [
+        "fromDay",
+        "issuedAt",
+        "issuedDay",
+        "kind",
+        "name",
+        "roleTitle",
+        "status",
+        "team",
+        "toDay",
+      ].sort(),
     );
     expect(body).toMatchObject({ team: "Team", name: "Intern", status: "valid" });
     expect(JSON.stringify(body)).not.toContain("@");
+  });
+
+  it("gives the issue day in the team's timezone, not in UTC (Gate C)", async () => {
+    const team = await makeTeam();
+    const { id, publicId } = await issued(team);
+    // 00:30 on 5 March in Kolkata is still 4 March in UTC.
+    const justAfterMidnight = Date.UTC(2027, 2, 4, 19, 0);
+    await db()
+      .update(certificates)
+      .set({ issuedAt: justAfterMidnight })
+      .where(eq(certificates.id, id));
+    expect(((await (await verify(publicId)).json()) as VerifyResponse).issuedDay).toBe(
+      "2027-03-05",
+    );
+    const detail = await as(team.adminId, `/api/certificates/${id}`);
+    const { certificate } = (await detail.json()) as CertificateDetailResponse;
+    expect(certificate.issuedDay).toBe("2027-03-05");
   });
 
   it("answers 404 for a guessed, altered or internal id", async () => {

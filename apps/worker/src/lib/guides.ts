@@ -19,7 +19,7 @@ import type { AuthContext } from "../types";
 export type GuideScope = { projectId: string | null };
 
 export async function canReadGuide(auth: AuthContext, guide: GuideScope) {
-  if (guide.projectId === null) return auth.member.role !== "guest";
+  if (guide.projectId === null) return allowed(auth, "see_team_library");
   return (await auth.allowedProjectIds()).includes(guide.projectId);
 }
 
@@ -35,8 +35,10 @@ export async function canWriteGuide(auth: AuthContext, guide: GuideScope) {
 /** Filters guides down to the ones this member can read, keeping their order. */
 export async function readableOnly<T extends GuideScope>(auth: AuthContext, rows: T[]) {
   const projectIds = new Set(await auth.allowedProjectIds());
-  const guest = auth.member.role === "guest";
-  return rows.filter((row) => (row.projectId === null ? !guest : projectIds.has(row.projectId)));
+  const seesLibrary = await allowed(auth, "see_team_library");
+  return rows.filter((row) =>
+    row.projectId === null ? seesLibrary : projectIds.has(row.projectId),
+  );
 }
 
 const guideColumns = {

@@ -122,7 +122,7 @@ type Built = ProjectNode & {
 export function buildTree(data: TreeData, allowedIds: Set<string>, actor: Actor): ProjectNode[] {
   const byId = new Map(data.projects.map((row) => [row.id, row]));
   let rows = data.projects;
-  if (actor.role === "guest") {
+  if (!can(actor, "see_branches_above")) {
     rows = rows.filter((row) => allowedIds.has(row.id));
   } else if (!can(actor, "see_whole_map")) {
     const keep = new Set<string>();

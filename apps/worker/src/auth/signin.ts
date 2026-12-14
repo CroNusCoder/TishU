@@ -3,6 +3,7 @@ import { ulid } from "ulid";
 import type { Db } from "../db/client";
 import { auditLog, members, sessions, teams, users } from "../db/schema";
 import { log } from "../lib/log";
+import { describeError } from "../lib/http";
 import { notifyAdmins, type Runtime } from "../notify";
 import { startPlaybook } from "../templates";
 import type { GoogleIdentity } from "./google";
@@ -85,7 +86,8 @@ export async function signInWithGoogle(
     } catch (error) {
       log.error("playbook_failed", {
         member: member.id,
-        error: error instanceof Error ? error.message : "unknown",
+        // The cause's kind only: a message can carry task or guide text (Gate C).
+        cause: error instanceof Error ? describeError(error) : "unknown",
       });
     }
   }

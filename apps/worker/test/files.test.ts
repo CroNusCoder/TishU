@@ -386,6 +386,7 @@ describe("downloading", () => {
     const res = await download(team.adminId, file.id);
     expect(res.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cross-origin-resource-policy")).toBe("same-origin");
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(res.headers.get("set-cookie")).toBeNull();
   });

@@ -5,6 +5,7 @@ import {
   taskKey,
   taskKeySchema,
 } from "@tishu/shared";
+import { allowed as allowedTo } from "../auth/permissions";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { inIds } from "../auth/access";
@@ -96,7 +97,8 @@ search.get("/", async (c) => {
   const allowed = await allowedProjectIds();
   // Rows with no project (prompts, team guides) are the whole team's, but not a guest's: guests see only what they're
   // given (fixed decision 7).
-  const teamWide = member.role === "guest" ? sql`0` : sql`project_id IS NULL`;
+  const seesLibrary = await allowedTo(c.var.auth, "see_team_library");
+  const teamWide = seesLibrary ? sql`project_id IS NULL` : sql`0`;
   const hits = await db.all<{ kind: string; ref_id: string }>(sql`
     SELECT kind, ref_id FROM search_index
     WHERE search_index MATCH ${ftsQuery(tokens)}
@@ -240,7 +242,7 @@ search.get("/", async (c) => {
       projectName: task.projectName,
       assigneeName: task.assigneeName,
     })),
-    prompts: member.role === "guest" ? [] : inOrder(promptRows, promptIds),
+    prompts: seesLibrary ? inOrder(promptRows, promptIds) : [],
     guides: inOrder(readableGuides, guideIds).map(({ id, title, projectName }) => ({
       id,
       title,

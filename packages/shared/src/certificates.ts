@@ -158,6 +158,8 @@ export const certificateSchema = z.object({
   facts: certificateFactsSchema,
   issuedBy: z.string(),
   issuedAt: z.number(),
+  /** The day it was issued, in the team's timezone (Gate C: was shown in UTC). */
+  issuedDay: z.string(),
   revokedAt: z.number().nullable(),
   hiddenAt: z.number().nullable(),
 });
@@ -205,6 +207,7 @@ export const verifyResponseSchema = z.object({
   fromDay: z.string(),
   toDay: z.string(),
   issuedAt: z.number(),
+  issuedDay: z.string(),
   status: z.enum(["valid", "revoked"]),
 });
 export type VerifyResponse = z.infer<typeof verifyResponseSchema>;

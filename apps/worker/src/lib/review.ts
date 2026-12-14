@@ -45,7 +45,7 @@ export const maySubmit = (actor: Actor, task: ReviewedTask) =>
   task.assigneeId === actor.id &&
   task.reviewerId !== null &&
   SUBMITTABLE_STATUSES.includes(task.status) &&
-  actor.role !== "guest";
+  can(actor, "submit_work");
 
 /** Every round for a task, oldest first, each with its review once there is one. */
 export async function loadReviewHistory(db: Db, teamId: string, taskId: string) {

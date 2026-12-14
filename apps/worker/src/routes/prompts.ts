@@ -13,7 +13,7 @@ import { createMiddleware } from "hono/factory";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { inIds } from "../auth/access";
-import { ensure } from "../auth/permissions";
+import { allowed, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   members,
@@ -108,6 +108,16 @@ async function loadBody(db: Db, teamId: string, promptId: string, version: numbe
 }
 
 export const prompts = new Hono<AppEnv>();
+
+// Prompts are the whole team's, and guests see only what they're given (fixed decision 7, Gate C). A guest's library
+// lists none, and every other prompt address is 404 to them.
+prompts.use("*", async (c, next) => {
+  if (await allowed(c.var.auth, "see_team_library")) return next();
+  if (c.req.method === "GET" && c.req.path === "/api/prompts") {
+    return c.json<ListPromptsResponse>({ prompts: [] });
+  }
+  throw apiError(404, "not_found");
+});
 
 prompts.get("/", async (c) => {
   const { team, allowedProjectIds } = c.var.auth;
