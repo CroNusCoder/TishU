@@ -7,6 +7,7 @@ export * from "./checkins";
 export * from "./codes";
 export * from "./dates";
 export * from "./files";
+export * from "./guides";
 export * from "./members";
 export * from "./mentions";
 export * from "./notifications";

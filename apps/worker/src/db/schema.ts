@@ -220,6 +220,47 @@ export const promptAnswers = sqliteTable(
   (t) => [primaryKey({ columns: [t.memberId, t.promptId] })],
 );
 
+/**
+ * Step 1.12: how to do a kind of work, in Markdown. A guide with a project is that project's guide; one with none is
+ * the team's. `body_md` and `version` are the current version, also kept in `guide_versions`.
+ */
+export const guides = sqliteTable(
+  "guides",
+  {
+    id: id(),
+    teamId: teamId(),
+    projectId: text("project_id").references(() => projects.id),
+    title: text("title").notNull(),
+    bodyMd: text("body_md").notNull(),
+    version: integer("version").notNull().default(1),
+    updatedBy: text("updated_by")
+      .notNull()
+      .references(() => members.id),
+    updatedAt: integer("updated_at").notNull(),
+    archivedAt: integer("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("guides_team_project_idx").on(t.teamId, t.projectId)],
+);
+
+/** Every saved version of a guide. Restoring copies an old one into a new version, so history only grows. */
+export const guideVersions = sqliteTable(
+  "guide_versions",
+  {
+    teamId: teamId(),
+    guideId: text("guide_id")
+      .notNull()
+      .references(() => guides.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    bodyMd: text("body_md").notNull(),
+    updatedBy: text("updated_by")
+      .notNull()
+      .references(() => members.id),
+    at: integer("at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.guideId, t.version] })],
+);
+
 export const tasks = sqliteTable(
   "tasks",
   {
@@ -467,3 +508,21 @@ export const cronRuns = sqliteTable("cron_runs", {
   name: text("name").primaryKey(),
   lastRunAt: integer("last_run_at").notNull(),
 });
+
+/** Guides picked for a task (step 1.12). They come before the project's own guide. */
+export const taskGuides = sqliteTable(
+  "task_guides",
+  {
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    guideId: text("guide_id")
+      .notNull()
+      .references(() => guides.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.guideId] }),
+    index("task_guides_guide_idx").on(t.guideId),
+  ],
+);

@@ -4,8 +4,10 @@ import {
   can,
   createTaskResponseSchema,
   nextWeekday,
+  MAX_TASK_GUIDES,
   okResponseSchema,
   projectPeopleResponseSchema,
+  setTaskGuidesResponseSchema,
   queryKeys,
   TASK_PRIORITIES,
   type TaskDetail,
@@ -19,10 +21,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, GuideIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { guidesQuery } from "@/lib/guides";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -43,7 +46,13 @@ const dateBox =
 const dateInput =
   "w-full min-w-0 bg-transparent text-md font-medium text-foreground outline-none [color-scheme:inherit]";
 
+/** The task saved but its guides didn't, so the message can say which part to redo. */
+class GuidesNotSaved extends Error {}
+
 function errorMessage(error: unknown) {
+  if (error instanceof GuidesNotSaved) {
+    return "The task saved, but its guides didn't. One may have been archived. Pick them again.";
+  }
   if (error instanceof ApiError && error.status === 403) {
     return "You can't assign tasks to other people. Ask an admin.";
   }
@@ -93,6 +102,22 @@ export function TaskForm({
     task ? task.promptVersionId : undefined,
   );
   const [pickingPrompt, setPickingPrompt] = useState(false);
+  // Step 1.12: guides picked for this task. None means the project's guide shows, if it has one.
+  const guides = useQuery(guidesQuery);
+  const [guideIds, setGuideIds] = useState<string[]>(task?.guideIds ?? []);
+  const [pickingGuides, setPickingGuides] = useState(false);
+  const guideTitle = (id: string) =>
+    guides.data?.guides.find((g) => g.id === id)?.title ??
+    task?.guides.find((g) => g.id === id)?.title ??
+    "Guide";
+  const toggleGuide = (id: string) =>
+    setGuideIds((ids) =>
+      ids.includes(id)
+        ? ids.filter((other) => other !== id)
+        : ids.length < MAX_TASK_GUIDES
+          ? [...ids, id]
+          : ids,
+    );
   const promptVersionId =
     chosenVersion !== undefined
       ? chosenVersion
@@ -162,6 +187,7 @@ export function TaskForm({
           priority,
           dueAt,
           promptVersionId,
+          guideIds,
           notifyAssignee,
           remindBefore,
           remindAtDeadline,
@@ -185,6 +211,16 @@ export function TaskForm({
       if (remindAtDeadline !== task.remindAtDeadline) change.remindAtDeadline = remindAtDeadline;
       if (Object.keys(change).length > 0) {
         await api.patch(okResponseSchema, `/api/tasks/${task.id}`, change);
+      }
+      const sameGuides =
+        guideIds.length === task.guideIds.length &&
+        guideIds.every((id) => task.guideIds.includes(id));
+      if (!sameGuides) {
+        await api
+          .put(setTaskGuidesResponseSchema, `/api/tasks/${task.id}/guides`, { guideIds })
+          .catch((error: unknown) => {
+            throw error instanceof ApiError && error.status === 400 ? new GuidesNotSaved() : error;
+          });
       }
       return task.id;
     },
@@ -447,6 +483,95 @@ export function TaskForm({
                 <p className="px-2.5 py-2 text-sm text-muted-foreground">No prompts yet.</p>
               )}
             </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className={fieldLabel}>Guides</span>
+          <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3.5 py-3">
+            <span className="flex size-9 flex-none items-center justify-center rounded-sm bg-accent text-link">
+              <GuideIcon size={18} />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span data-testid="picked-guides" className="text-md font-semibold break-words">
+                {guideIds.length === 0
+                  ? "The project's guide"
+                  : guideIds.map(guideTitle).join(", ")}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {guideIds.length === 0
+                  ? "Shows its project's guide, or the nearest one above it"
+                  : guideIds.length === 1
+                    ? "1 guide picked"
+                    : `${guideIds.length} guides picked`}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-expanded={pickingGuides}
+              onClick={() => setPickingGuides(!pickingGuides)}
+              className="min-h-11 flex-none cursor-pointer px-2 text-base font-semibold text-link"
+            >
+              {pickingGuides ? "Done" : guideIds.length > 0 ? "Change" : "Pick"}
+            </button>
+          </div>
+          {pickingGuides && (
+            <fieldset className="flex max-h-[280px] flex-col overflow-y-auto rounded-md border border-border bg-card p-1">
+              <legend className="sr-only">Pick guides, up to {MAX_TASK_GUIDES}</legend>
+              {guides.isPending && (
+                <p className="px-2.5 py-2 text-sm text-muted-foreground">Loading guides…</p>
+              )}
+              {guides.isError && (
+                <p role="alert" className="px-2.5 py-2 text-sm text-danger">
+                  Couldn&apos;t load guides.
+                </p>
+              )}
+              {/* Picked by someone else from a project you can't open: shown so you can keep or drop it. */}
+              {guideIds
+                .filter((id) => guides.data && !guides.data.guides.some((g) => g.id === id))
+                .map((id) => (
+                  <label
+                    key={id}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked
+                      onChange={() => toggleGuide(id)}
+                      className={notifyBox}
+                    />
+                    <span className="min-w-0 flex-1 text-base">{guideTitle(id)}</span>
+                  </label>
+                ))}
+              {guides.data?.guides.map((guide) => {
+                const on = guideIds.includes(guide.id);
+                return (
+                  <label
+                    key={guide.id}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={!on && guideIds.length >= MAX_TASK_GUIDES}
+                      onChange={() => toggleGuide(guide.id)}
+                      className={notifyBox}
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-base break-words">{guide.title}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {guide.projectName ?? "Whole team"}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+              {guides.data?.guides.length === 0 && (
+                <p className="px-2.5 py-2 text-sm text-muted-foreground">
+                  No guides yet. Add them in Library › Guides.
+                </p>
+              )}
+            </fieldset>
           )}
         </div>
 

@@ -187,3 +187,10 @@ export const ShieldIcon = ({ size }: IconProps) => (
     <path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z" />
   </Icon>
 );
+
+export const GuideIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 11h6" />
+  </Icon>
+);

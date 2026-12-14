@@ -11,6 +11,7 @@ import {
   taskKey,
   taskKeySchema,
   updateChecklistItemRequestSchema,
+  setTaskGuidesRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
 import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
@@ -29,10 +30,12 @@ import {
   prompts,
   reminders,
   promptVersions,
+  taskGuides,
   tasks as tasksTable,
   teams,
 } from "../db/schema";
 import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
+import { checkPickedGuides, replacePickedGuides, resolveTaskGuides } from "../lib/guides";
 import { nextTaskNumber } from "../lib/task-numbers";
 import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
@@ -91,7 +94,8 @@ type TaskAction =
   | "checklist.added"
   | "checklist.updated"
   | "checklist.removed"
-  | "comment.added";
+  | "comment.added"
+  | "task.guides_set";
 
 /** One audit row for a change to a task or something on it. Goes in the same batch as the change. */
 const audit = (
@@ -220,6 +224,7 @@ tasks.post("/", async (c) => {
   const reviewerId = body.reviewerId === undefined ? auth.member.id : body.reviewerId;
   if (reviewerId !== null) await checkAssignee(db, auth, reviewerId, body.projectId);
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
+  const guideIds = await checkPickedGuides(db, auth, body.guideIds ?? []);
 
   const id = ulid(now);
   const remindBefore = body.remindBefore ?? true;
@@ -263,6 +268,9 @@ tasks.post("/", async (c) => {
       db
         .insert(checklistItems)
         .values({ id: ulid(now), teamId: auth.team.id, taskId: id, label, sort }),
+    ),
+    ...guideIds.map((guideId) =>
+      db.insert(taskGuides).values({ teamId: auth.team.id, taskId: id, guideId }),
     ),
     touchTeam(db, auth.team.id, now),
     audit(db, auth, "task.created", id, now),
@@ -352,6 +360,7 @@ tasks.get("/:id", async (c) => {
         .where(and(eq(members.id, task.reviewerId ?? ""), eq(members.teamId, teamId))),
     ]);
   if (!summary) throw apiError(404, "not_found");
+  const resolved = await resolveTaskGuides(db, auth, task);
 
   return c.json<TaskDetail>({
     ...summary,
@@ -373,6 +382,9 @@ tasks.get("/:id", async (c) => {
         .map(({ id, name }) => ({ id, name })),
     })),
     files: fileRows,
+    guides: resolved,
+    // Picked guides that were archived since drop out of the block; the editor shows only the live ones.
+    guideIds: resolved.filter((guide) => guide.source === "linked").map((guide) => guide.id),
     people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
     remindBefore: task.remindBefore,
     remindAtDeadline: task.remindAtDeadline,
@@ -521,6 +533,36 @@ tasks.patch("/:id", async (c) => {
     });
   }
   return c.json({ ok: true });
+});
+
+/** Replaces the guides picked for a task. Sharing a guide here needs the right to edit the task and to read the guide. */
+tasks.put("/:id/guides", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, setTaskGuidesRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  await ensure(auth, "edit_task", taskResource(task, "details"));
+  const current = await db
+    .select({ guideId: taskGuides.guideId })
+    .from(taskGuides)
+    .where(and(eq(taskGuides.taskId, task.id), eq(taskGuides.teamId, auth.team.id)));
+  const guideIds = await checkPickedGuides(
+    db,
+    auth,
+    body.guideIds,
+    current.map((row) => row.guideId),
+  );
+  await db.batch([
+    ...replacePickedGuides(db, auth.team.id, task.id, guideIds),
+    db
+      .update(tasksTable)
+      .set({ updatedAt: now })
+      .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+    touchTeam(db, auth.team.id, now),
+    audit(db, auth, "task.guides_set", task.id, now, { guideIds }),
+  ]);
+  return c.json({ guideIds });
 });
 
 tasks.post("/:id/archive", async (c) => {

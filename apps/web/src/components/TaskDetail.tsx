@@ -22,12 +22,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowIcon, BackIcon, CloseIcon, MoreIcon, PaperclipIcon } from "@/components/icons";
+import {
+  ArrowIcon,
+  BackIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  GuideIcon,
+  MoreIcon,
+  PaperclipIcon,
+} from "@/components/icons";
 import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
+import { guideProse } from "@/lib/guides";
 import { managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -190,6 +199,51 @@ function commentTime(ms: number, now: number, timeZone: string) {
 }
 
 /** Markdown with saved mentions picked out. The shared renderer makes it, so a comment can't become markup. */
+/** Laptops show a task's guides open; phones start them folded, so the checklist stays near the top. */
+const GUIDES_OPEN_FROM = "(min-width: 768px)";
+
+/**
+ * Step 1.12: the guides resolved for this task (picked ones, else its project's, else the nearest project above).
+ * Hidden when there are none.
+ */
+function GuideBlock({ guides }: { guides: Task["guides"] }) {
+  const [open] = useState(() => matchMedia(GUIDES_OPEN_FROM).matches);
+  if (guides.length === 0) return null;
+  return (
+    <section aria-labelledby="task-guides" className="flex flex-col gap-2">
+      <h2 id="task-guides" className={sectionTitle}>
+        {guides.length === 1 ? "Guide" : "Guides"}
+      </h2>
+      {guides.map((guide) => (
+        <details
+          key={guide.id}
+          data-testid="task-guide"
+          open={open}
+          className="group rounded-md border border-border bg-card"
+        >
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
+            <span className="text-link">
+              <GuideIcon size={18} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-base font-semibold break-words">{guide.title}</span>
+              {guide.source === "inherited" && guide.fromProjectName && (
+                <span className="text-xs text-muted-foreground">from {guide.fromProjectName}</span>
+              )}
+            </span>
+            <span className="text-muted-foreground transition-transform group-open:rotate-90">
+              <ChevronRightIcon size={18} />
+            </span>
+          </summary>
+          <div className="border-t border-muted px-3.5 py-3">
+            <Markdown source={guide.body} className={guideProse} />
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
 function CommentBody({ comment }: { comment: TaskComment }) {
   return (
     <Markdown
@@ -666,7 +720,9 @@ export function TaskDetail({ id }: { id: string }) {
               </section>
             )}
 
-            {/* Step 1.12 puts the task's guide here, and step 1.13 the Submit for review button. */}
+            <GuideBlock guides={task.guides} />
+
+            {/* Step 1.13 puts the Submit for review button here. */}
             <Checklist task={task} />
 
             <FilesBlock task={task} upload={upload} now={now} />

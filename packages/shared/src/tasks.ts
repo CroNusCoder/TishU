@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { attachmentSchema } from "./files";
+import { MAX_TASK_GUIDES, resolvedGuideSchema } from "./guides";
 import { idSchema } from "./members";
 
 export const TASK_STATUSES = ["todo", "doing", "done"] as const;
@@ -40,6 +41,8 @@ export const createTaskRequestSchema = z.object({
   dueAt: dueAtSchema.optional(),
   promptVersionId: idSchema.nullable().optional(),
   checklist: z.array(labelSchema).max(100).optional(),
+  /** Guides picked for the task (step 1.12). */
+  guideIds: z.array(idSchema).max(MAX_TASK_GUIDES).optional(),
   notifyAssignee: z.boolean().optional(),
   remindBefore: z.boolean().optional(),
   remindAtDeadline: z.boolean().optional(),
@@ -136,6 +139,10 @@ export const taskDetailSchema = taskSummarySchema.extend({
   doneExample: z.string().nullable(),
   reviewerId: z.string().nullable(),
   reviewerName: z.string().nullable(),
+  /** The guide block (step 1.12): picked guides, else the project's, else the nearest project above's. */
+  guides: z.array(resolvedGuideSchema),
+  /** The guides picked for this task, for the edit form. Only ones they can read. */
+  guideIds: z.array(z.string()),
   createdByName: z.string(),
   /** Names from the top of the tree down, leaving out anything this member can't see. */
   projectPath: z.array(z.string()),

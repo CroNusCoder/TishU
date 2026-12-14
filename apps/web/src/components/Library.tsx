@@ -1,19 +1,31 @@
 import { Link } from "@tanstack/react-router";
 import type { ComponentType } from "react";
-import { ChevronRightIcon, type IconProps, PromptsIcon, TasksIcon } from "@/components/icons";
+import {
+  ChevronRightIcon,
+  GuideIcon,
+  type IconProps,
+  PromptsIcon,
+  TasksIcon,
+} from "@/components/icons";
 import { Screen } from "@/components/Screen";
 import { stretchedLink } from "@/components/TaskBits";
 import { cn } from "@/lib/utils";
 
 type Shelf = {
-  to: "/prompts" | "/templates";
+  to: "/guides" | "/prompts" | "/templates";
   title: string;
   about: string;
   icon: ComponentType<IconProps>;
 };
 
-// Step 1.03: Library holds what the team writes once and reuses. Guides join it in step 1.12.
+// Step 1.03: Library holds what the team writes once and reuses. Guides joined it in step 1.12.
 const SHELVES: Shelf[] = [
+  {
+    to: "/guides",
+    title: "Guides",
+    about: "How each kind of work is done, written once and shown on the tasks that need it.",
+    icon: GuideIcon,
+  },
   {
     to: "/prompts",
     title: "Prompts",
