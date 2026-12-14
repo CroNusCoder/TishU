@@ -6,12 +6,28 @@ import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
-/** Someone leaving in 3 days with two open tasks in Coding Lab, signed in on their own browser. */
+// The leaver works in a project of their own, so their tasks never show up in other specs' views of the seed
+// (the map counts Coding Lab's tasks and Asha's open work).
+const madeProjects: string[] = [];
+test.afterEach(async ({ request }) => {
+  for (const id of madeProjects.splice(0)) {
+    const archived = await request.post(`/api/projects/${id}/archive`, {
+      headers: ORIGIN,
+      data: {},
+    });
+    expect(archived.ok()).toBe(true);
+  }
+});
+
+/** Someone leaving in 3 days with two open tasks, signed in on their own browser. */
 async function leaver(browser: Browser, request: APIRequestContext) {
-  const options = await request.get("/api/members/options");
-  const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
-  const projectId = projects.find((p) => p.name === "Coding Lab")?.id;
-  if (!projectId) throw new Error("Coding Lab isn't in the seed");
+  const made = await request.post("/api/projects", {
+    headers: ORIGIN,
+    data: { name: `Handover desk ${Date.now()}`, status: "active" },
+  });
+  expect(made.status()).toBe(201);
+  const { id: projectId } = (await made.json()) as { id: string };
+  madeProjects.push(projectId);
   const endsOn = new Date(Date.now() + 5.5 * 3_600_000 + 3 * 86_400_000).toISOString().slice(0, 10);
   const name = `Leaving ${Date.now()}`;
   const created = await request.post("/api/members", {
@@ -20,7 +36,7 @@ async function leaver(browser: Browser, request: APIRequestContext) {
   });
   expect(created.status()).toBe(201);
   const { member } = (await created.json()) as { member: { id: string; email: string } };
-  for (const title of ["Finish the arrays problem set", "Record the walkthrough video"]) {
+  for (const title of ["Finish the onboarding checklist", "Record the walkthrough video"]) {
     const task = await request.post("/api/tasks", {
       headers: ORIGIN,
       data: { projectId, title, assigneeId: member.id },
@@ -46,7 +62,7 @@ test("the person leaving writes a note, and the owner hands their work on and en
   const person = await leaver(browser, request);
   const card = person.page.getByTestId("wrap-up");
   await expect(card).toContainText("Wrap up before you leave");
-  await expect(card).toContainText("Finish the arrays problem set");
+  await expect(card).toContainText("Finish the onboarding checklist");
   await card.getByRole("link", { name: "Write handover note" }).click();
   await person.page
     .getByLabel("Handover note")
@@ -78,7 +94,7 @@ test("one by one, anything left for now stays with them", async ({ browser, requ
   await page.goto(`/admin/handover/${person.id}?action=revoke`);
   await page.getByRole("radio", { name: "One by one" }).click();
   await expect(page.getByTestId("handover-item")).toHaveCount(2);
-  await page.getByLabel("Who takes Finish the arrays problem set").selectOption({ index: 1 });
+  await page.getByLabel("Who takes Finish the onboarding checklist").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Revoke access" }).click();
   const done = page.getByTestId("handover-done");
   await expect(done).toContainText("1 piece of work handed on");
