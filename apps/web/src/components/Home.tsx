@@ -28,7 +28,7 @@ import {
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { ListSkeleton } from "@/components/Skeleton";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
 import { useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -224,7 +224,7 @@ export function Home() {
       </header>
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
-        {me?.member.role === "admin" && me.projects.length === 0 && <FirstProjectCard />}
+        {me && managesTeam(me) && me.projects.length === 0 && <FirstProjectCard />}
         <CheckinCard />
         {data && (
           <div className="grid grid-cols-3 gap-2.5">

@@ -216,14 +216,14 @@ describe("check-in marked blocked: admins, right away", () => {
   });
 });
 
-describe("member joined: admins, right away", () => {
+describe("member joined: owners and admins, right away", () => {
   it("tells every admin but not the person who joined or anyone else", async () => {
     const team = await makeTeam();
-    const newcomer = await team.addMember("Newcomer", "intern", "invited");
-    const code = await team.codeFor(newcomer);
-    const res = await call("/api/join", {
-      body: { teamCode: team.teamCode, memberCode: code },
-      headers: { "cf-connecting-ip": `10.9.${Math.floor(Math.random() * 200)}.1` },
+    const email = `newcomer-${team.teamId.toLowerCase()}@example.com`;
+    const newcomer = await team.addMember("Newcomer", "member", "invited", null, email);
+    const res = await call("/api/auth/dev", {
+      body: { email },
+      headers: { origin: "https://tishu.test" },
     });
     expect(res.status).toBe(200);
     expect((await items(team.adminId))[0]).toMatchObject({
@@ -348,7 +348,7 @@ describe("notify()", () => {
   it("handles a whole team at once, which a single insert couldn't", async () => {
     const team = await makeTeam();
     const people = await Promise.all(
-      Array.from({ length: 30 }, (_, i) => team.addMember(`P${i}`, "intern")),
+      Array.from({ length: 30 }, (_, i) => team.addMember(`P${i}`, "member")),
     );
     const sent = await notify(
       runtime(),

@@ -8,7 +8,7 @@ import { requireAuth } from "./auth/sessions";
 import { errorMessage } from "./lib/errors";
 import { describeError } from "./lib/http";
 import { log, newRequestId, withRequestId } from "./lib/log";
-import { join, logout, me } from "./routes/auth";
+import { devSignIn, logout, me } from "./routes/auth";
 import { changes } from "./routes/changes";
 import { checkins } from "./routes/checkins";
 import { devices, pair } from "./routes/devices";
@@ -25,7 +25,7 @@ import { team } from "./routes/team";
 import { templates } from "./routes/templates";
 import type { AppEnv } from "./types";
 
-const PUBLIC_PATHS = ["/api/join", "/api/pair", "/api/health"];
+const PUBLIC_PATHS = ["/api/auth/dev", "/api/pair", "/api/health"];
 
 // Room for the largest Quick Send clip. File uploads have their own limit, in routes/files.ts.
 const MAX_BODY_BYTES = 256 * 1024;
@@ -83,7 +83,7 @@ app.use("/api/*", async (c, next) => {
 
 app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
 app.route("/api/clip", quicksend);
-app.route("/api/join", join);
+app.route("/api/auth/dev", devSignIn);
 app.route("/api/me", me);
 app.route("/api/logout", logout);
 app.route("/api/pair", pair);

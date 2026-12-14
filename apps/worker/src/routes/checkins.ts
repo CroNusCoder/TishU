@@ -1,5 +1,5 @@
 import { checkinRequestSchema, istDay, type TodayResponse } from "@tishu/shared";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
@@ -37,7 +37,11 @@ checkins.get("/today", async (c) => {
       .select({ id: members.id, name: members.name })
       .from(members)
       .where(
-        and(eq(members.teamId, team.id), eq(members.status, "active"), ne(members.role, "admin")),
+        and(
+          eq(members.teamId, team.id),
+          eq(members.status, "active"),
+          notInArray(members.role, ["owner", "admin"]),
+        ),
       ),
     allowedProjectIds(),
   ]);

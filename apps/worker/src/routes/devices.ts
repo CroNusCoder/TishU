@@ -1,5 +1,5 @@
 import {
-  type JoinResponse,
+  type SignInResponse,
   PAIRING_CODE_LENGTH,
   PAIRING_CODE_MINUTES,
   type PairingCodeResponse,
@@ -229,7 +229,7 @@ pair.post("/", async (c) => {
     .select({ id: projects.id, name: projects.name })
     .from(projects)
     .where(eq(projects.teamId, team.id));
-  return c.json<JoinResponse>({
+  return c.json<SignInResponse>({
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
     team: { name: team.name },
     projects: names.filter((p) => allowed.has(p.id)),

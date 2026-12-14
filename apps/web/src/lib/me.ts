@@ -1,4 +1,4 @@
-import { ApiError, meResponseSchema, queryKeys } from "@tishu/shared";
+import { ApiError, isManager, type MeResponse, meResponseSchema, queryKeys } from "@tishu/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -17,3 +17,7 @@ export const meQuery = queryOptions({
 });
 
 export const useMe = () => useQuery(meQuery).data ?? null;
+
+/** Owners and admins run the team. The server checks every request; this only shows and hides. */
+export const managesTeam = (me: MeResponse | null | undefined): boolean =>
+  me !== null && me !== undefined && isManager(me.member.role);

@@ -1,4 +1,4 @@
-import { memberOptionsResponseSchema, queryKeys } from "@tishu/shared";
+import { isManager } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
@@ -15,7 +15,6 @@ import {
   TasksIcon,
   TeamIcon,
 } from "@/components/icons";
-import { api } from "@/lib/api";
 import { useChangePolling } from "@/lib/changes";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
@@ -91,30 +90,10 @@ function SidebarLink({ item, children }: { item: NavItem; children?: ReactNode }
   );
 }
 
-function TeamCodeCard() {
-  const options = useQuery({
-    queryKey: queryKeys.memberOptions,
-    queryFn: () => api.get(memberOptionsResponseSchema, "/api/members/options"),
-  });
-  if (!options.data) return null;
-  return (
-    <div className="mt-auto flex flex-col gap-1.5 rounded-md bg-background p-3.5">
-      <div className="text-xs font-semibold text-muted-foreground">Team code</div>
-      <div className="font-mono text-[18px] font-bold tracking-[0.06em] break-all">
-        {options.data.teamCode}
-      </div>
-      <div className="text-xs leading-[1.45] text-muted-foreground">
-        Same for everyone. Useless without a member code.
-      </div>
-    </div>
-  );
-}
-
 function Sidebar() {
-  const inAdmin = useLocation({ select: (location) => location.pathname.startsWith("/admin") });
   const me = useMe();
   const overdue = useQuery({ ...homeQuery, enabled: me !== null }).data?.overdue.length ?? 0;
-  const isAdmin = me?.member.role === "admin";
+  const isAdmin = me !== null && isManager(me.member.role);
 
   return (
     <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
@@ -148,7 +127,6 @@ function Sidebar() {
       <nav aria-label="Tools" className="flex flex-col gap-0.5">
         <SidebarLink item={QUICK_SEND} />
       </nav>
-      {inAdmin && isAdmin && <TeamCodeCard />}
     </aside>
   );
 }

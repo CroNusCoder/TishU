@@ -80,14 +80,14 @@ describe("Origin check on writes", () => {
 
   it("trusts the Vite dev server only when ENVIRONMENT is local", async () => {
     const request = () =>
-      new Request(`${SITE}/api/join`, {
+      new Request(`${SITE}/api/auth/dev`, {
         method: "POST",
         headers: {
           origin: "http://localhost:5173",
           "content-type": "application/json",
           "cf-connecting-ip": "198.51.100.200",
         },
-        body: JSON.stringify({ teamCode: "NOPE", memberCode: "NOPE" }),
+        body: JSON.stringify({ email: "nobody@example.com" }),
       });
     expect((await app.fetch(request(), { ...env, ENVIRONMENT: "local" })).status).toBe(401);
     expect((await app.fetch(request(), { ...env, ENVIRONMENT: "staging" })).status).toBe(403);
@@ -108,13 +108,13 @@ describe("JSON requirement on writes", () => {
     "multipart/form-data",
     "application/jsonp",
   ])("refuses %s", async (contentType) => {
-    const res = await write("/api/join", "POST", contentType);
+    const res = await write("/api/auth/dev", "POST", contentType);
     expect(res.status).toBe(415);
     expect(await res.json()).toEqual(errorBody("json_required"));
   });
 
   it("refuses a missing content type", async () => {
-    expect((await write("/api/join", "POST")).status).toBe(415);
+    expect((await write("/api/auth/dev", "POST")).status).toBe(415);
     expect((await write(CLIP, "PUT")).status).toBe(415);
   });
 

@@ -43,6 +43,13 @@
       "when": 1795113909739,
       "tag": "0005_teams_users_task_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797253570944,
+      "tag": "0006_roles_and_invites",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,7 @@ import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, managesTeam } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -225,13 +225,13 @@ export function TaskForm({
               </option>
             ))}
           </select>
-          {projects.length === 0 && me?.member.role !== "admin" && (
+          {projects.length === 0 && !managesTeam(me) && (
             <span className="text-sm text-muted-foreground">
               You aren&apos;t on any projects yet. Ask an admin to add you.
             </span>
           )}
         </label>
-        {projects.length === 0 && me?.member.role === "admin" && (
+        {projects.length === 0 && managesTeam(me) && (
           <Link
             to="/admin/projects"
             className="flex min-h-11 items-center justify-center rounded-md border border-border bg-card text-base font-semibold text-foreground no-underline hover:text-foreground"

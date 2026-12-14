@@ -11,7 +11,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { requireAdmin } from "../auth/require";
+import { requireManager } from "../auth/require";
 import { type Db, getDb } from "../db/client";
 import { projects as projectsTable, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
@@ -199,7 +199,7 @@ projects.get("/:id/people", async (c) => {
   return c.json({ people: await loadPeopleWhoCanSee(getDb(c.env), team.id, id.data) });
 });
 
-projects.post("/", requireAdmin, async (c) => {
+projects.post("/", requireManager, async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, createProjectRequestSchema);
   const db = getDb(c.env);
@@ -232,7 +232,7 @@ projects.post("/", requireAdmin, async (c) => {
   return c.json({ id }, 201);
 });
 
-projects.patch("/:id", requireAdmin, async (c) => {
+projects.patch("/:id", requireManager, async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, updateProjectRequestSchema);
   const db = getDb(c.env);
@@ -259,7 +259,7 @@ projects.patch("/:id", requireAdmin, async (c) => {
   return c.json({ id: project.id });
 });
 
-projects.post("/:id/archive", requireAdmin, async (c) => {
+projects.post("/:id/archive", requireManager, async (c) => {
   const { team } = c.var.auth;
   const db = getDb(c.env);
   const now = Date.now();

@@ -3,8 +3,6 @@ import { roleSchema } from "./members";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
-  /** Only for admins. */
-  teamCode: z.string().nullable(),
   settings: z.object({ internsCanEditPrompts: z.boolean(), internsCanAssign: z.boolean() }),
   youId: z.string(),
   members: z.array(

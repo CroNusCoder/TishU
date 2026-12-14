@@ -56,6 +56,6 @@ test("a signed-out visitor can't reach the screen", async ({ browser }) => {
   });
   const page = await context.newPage();
   await page.goto("/admin/projects");
-  await expect(page).toHaveURL(/\/join$/);
+  await expect(page).toHaveURL(/\/signin$/);
   await context.close();
 });

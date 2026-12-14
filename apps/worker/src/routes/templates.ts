@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { ulid } from "ulid";
 import { canAssignOthers } from "../auth/permissions";
-import { requireAdmin } from "../auth/require";
+import { requireManager } from "../auth/require";
 import { type Db, getDb } from "../db/client";
 import {
   members,
@@ -153,7 +153,7 @@ templates.get("/", async (c) => {
   return c.json<ListTemplatesResponse>({ templates: list });
 });
 
-templates.post("/", requireAdmin, async (c) => {
+templates.post("/", requireManager, async (c) => {
   const { member, team } = c.var.auth;
   const body = await parseJson(c, saveTemplateRequestSchema);
   const db = getDb(c.env);
@@ -174,7 +174,7 @@ templates.post("/", requireAdmin, async (c) => {
   return c.json({ id }, 201);
 });
 
-templates.put("/:id", requireAdmin, async (c) => {
+templates.put("/:id", requireManager, async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, saveTemplateRequestSchema);
   const db = getDb(c.env);
@@ -192,7 +192,7 @@ templates.put("/:id", requireAdmin, async (c) => {
   return c.json({ id: template.id });
 });
 
-templates.post("/:id/archive", requireAdmin, async (c) => {
+templates.post("/:id/archive", requireManager, async (c) => {
   const { team } = c.var.auth;
   const db = getDb(c.env);
   const now = Date.now();

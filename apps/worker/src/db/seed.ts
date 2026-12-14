@@ -1,6 +1,6 @@
 import { DEFAULT_TIME_ZONE, nextWeeklyAt, slugFromName, taskPrefixFromSlug } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
-import { adminCodeStatements, insert, literal } from "./bootstrap";
+import { insert, literal } from "./bootstrap";
 import { SEARCH_BACKFILL } from "./search-backfill";
 
 // Local sample data. Names are fake. `scripts/seed.ts` runs these with `--local` only.
@@ -12,7 +12,10 @@ const ulid = monotonicFactory();
 
 export const SEED_TEAM_CODE = "KOVAAN-4821";
 
-export async function buildSeed(now: number, pepper: string) {
+/** The seeded owner. Locally, sign in as them with `POST /api/auth/dev` until Google sign-in arrives in step 1.06. */
+export const SEED_OWNER_EMAIL = "owner@example.com";
+
+export function buildSeed(now: number) {
   const statements = [
     // Every team-owned row cascades from teams, so one delete empties them all.
     "DELETE FROM teams;",
@@ -41,7 +44,7 @@ export async function buildSeed(now: number, pepper: string) {
   const addMember = (
     name: string,
     email: string,
-    role: "admin" | "member" | "intern",
+    role: "owner" | "admin" | "lead" | "member" | "guest",
     status: "invited" | "active",
     endsOn: number | null,
   ) => {
@@ -61,24 +64,19 @@ export async function buildSeed(now: number, pepper: string) {
     return id;
   };
 
-  const owner = addMember("Owner", "owner@example.com", "admin", "invited", null);
-  // The lead. Roles arrive in step 1.05; until then a lead is a member.
-  const lead = addMember("Dev Patel", "dev.patel@example.com", "member", "active", null);
+  const owner = addMember("Owner", SEED_OWNER_EMAIL, "owner", "invited", null);
+  const lead = addMember("Dev Patel", "dev.patel@example.com", "lead", "active", null);
   const interns = {
-    asha: addMember("Asha Rao", "asha.rao@example.com", "intern", "active", now + 90 * DAY),
-    bilal: addMember("Bilal Khan", "bilal.khan@example.com", "intern", "active", now + 90 * DAY),
+    asha: addMember("Asha Rao", "asha.rao@example.com", "member", "active", now + 90 * DAY),
+    bilal: addMember("Bilal Khan", "bilal.khan@example.com", "member", "active", now + 90 * DAY),
     chitra: addMember(
       "Chitra Menon",
       "chitra.menon@example.com",
-      "intern",
+      "member",
       "active",
       now + 60 * DAY,
     ),
   };
-
-  // Join locally as the owner with this code. Step 07 removed the dev sign-in.
-  const adminCode = await adminCodeStatements({ teamId, adminId: owner }, pepper, now);
-  statements.push(...adminCode.statements);
 
   let sort = 0;
   const addProject = (
@@ -240,5 +238,5 @@ export async function buildSeed(now: number, pepper: string) {
 
   statements.push(...SEARCH_BACKFILL);
 
-  return { statements, adminCode: adminCode.memberCode, teamCode: SEED_TEAM_CODE };
+  return statements;
 }

@@ -15,7 +15,7 @@ import { routeTree } from "./routeTree.gen";
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error) => {
-      // The session ended, for example when an admin revoked it. The guard sends them to /join.
+      // The session ended, for example when an admin revoked it. The guard sends them to /signin.
       if (error instanceof ApiError && error.status === 401) {
         queryClient.clear();
         void router.invalidate();

@@ -1,336 +1,138 @@
-import {
-  CODE_ALPHABET,
-  listMembersResponseSchema,
-  memberCodeResponseSchema,
-  normalizeMemberCode,
-} from "@tishu/shared";
-import { env } from "cloudflare:workers";
+import { listMembersResponseSchema, memberResponseSchema } from "@tishu/shared";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { consumeMemberCode, hashMemberCode } from "../src/auth/member-codes";
 import {
   auditLog,
-  memberCodes,
   members,
+  pairingCodes,
   projectAccess,
   pushSubscriptions,
   sessions,
+  users,
 } from "../src/db/schema";
-import { as, call, db, errorBody, makeTeam, signIn, type Options } from "./helpers";
+import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
-const HOUR = 60 * 60 * 1000;
+let counter = 0;
+const uniqueEmail = (name = "person") => `${name}-${Date.now()}-${(counter += 1)}@example.com`;
 
-async function addMember(adminId: string, body: Record<string, unknown>) {
-  const res = await as(adminId, "/api/members", {
-    body: { name: "New Person", role: "intern", ...body },
+async function addMember(actorId: string, body: Record<string, unknown> = {}) {
+  const res = await as(actorId, "/api/members", {
+    body: { name: "New Person", email: uniqueEmail(), role: "member", ...body },
   });
-  expect(res.status).toBe(201);
-  return memberCodeResponseSchema.parse(await res.json());
+  expect(res.status, await res.clone().text()).toBe(201);
+  return memberResponseSchema.parse(await res.json()).member;
 }
 
-const normalize = (code: string) => {
-  const normalized = normalizeMemberCode(code);
-  if (!normalized) throw new Error(`Bad code: ${code}`);
-  return normalized;
-};
+const edit = (actorId: string, id: string, body: Record<string, unknown>) =>
+  as(actorId, `/api/members/${id}`, { method: "PATCH", body });
+const action = (actorId: string, id: string, name: "revoke" | "restore" | "reset-sign-in") =>
+  as(actorId, `/api/members/${id}/${name}`, { body: {} });
 
-describe("member codes", () => {
-  it("are 8 characters from the 31-letter alphabet, shown as XXXX-XXXX", async () => {
-    const team = await makeTeam();
-    for (let i = 0; i < 20; i++) {
-      const { code } = await addMember(team.adminId, {});
-      expect(code).toMatch(new RegExp(`^[${CODE_ALPHABET}]{4}-[${CODE_ALPHABET}]{4}$`));
-    }
-  });
+const row = async (id: string) => (await db().select().from(members).where(eq(members.id, id)))[0];
 
-  it("are stored only as an HMAC with the pepper", async () => {
-    const team = await makeTeam();
-    const { code, member } = await addMember(team.adminId, {});
-    const [row] = await db().select().from(memberCodes).where(eq(memberCodes.memberId, member.id));
-    expect(row?.codeHash).toBe(await hashMemberCode(env.CODE_PEPPER, normalize(code)));
-    expect(row?.codeHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(row)).not.toContain(normalize(code));
-    expect(JSON.stringify(row)).not.toContain(code);
-    expect(await hashMemberCode("other-pepper", normalize(code))).not.toBe(row?.codeHash);
-  });
-
-  it("never appear in the member list, which only says when one expires", async () => {
-    const team = await makeTeam();
-    const { code, expiresAt, member } = await addMember(team.adminId, {});
-    const res = await as(team.adminId, "/api/members");
-    const text = await res.text();
-    expect(text).not.toContain(code);
-    expect(text).not.toContain(normalize(code));
-    const list = listMembersResponseSchema.parse(JSON.parse(text));
-    expect(list.members.find((m) => m.id === member.id)?.codeExpiresAt).toBe(expiresAt);
-  });
-
-  it("expire in 48 hours by default, or the chosen time", async () => {
-    const team = await makeTeam();
-    const before = Date.now();
-    const byDefault = await addMember(team.adminId, {});
-    expect(byDefault.expiresAt).toBeGreaterThanOrEqual(before + 48 * HOUR);
-    expect(byDefault.expiresAt).toBeLessThanOrEqual(Date.now() + 48 * HOUR);
-    const week = await addMember(team.adminId, { codeExpiresInHours: 168 });
-    expect(week.expiresAt).toBeGreaterThanOrEqual(before + 168 * HOUR);
-  });
-
-  it("work before they expire and not after", async () => {
-    const team = await makeTeam();
-    const { code, expiresAt, member } = await addMember(team.adminId, {});
-    const late = await consumeMemberCode(
-      db(),
-      env.CODE_PEPPER,
-      team.teamId,
-      normalize(code),
-      expiresAt,
-    );
-    expect(late).toBeNull();
-    const inTime = await consumeMemberCode(
-      db(),
-      env.CODE_PEPPER,
-      team.teamId,
-      normalize(code),
-      expiresAt - 1,
-    );
-    expect(inTime).toBe(member.id);
-  });
-
-  it("are single use", async () => {
-    const team = await makeTeam();
-    const { code, member } = await addMember(team.adminId, {});
-    const use = () =>
-      consumeMemberCode(db(), env.CODE_PEPPER, team.teamId, normalize(code), Date.now());
-    expect(await use()).toBe(member.id);
-    expect(await use()).toBeNull();
-  });
-
-  it("can't be used twice at the same moment", async () => {
-    const team = await makeTeam();
-    const { code } = await addMember(team.adminId, {});
-    const use = () =>
-      consumeMemberCode(db(), env.CODE_PEPPER, team.teamId, normalize(code), Date.now());
-    const results = await Promise.all([use(), use(), use()]);
-    expect(results.filter(Boolean)).toHaveLength(1);
-  });
-
-  it("don't work for another team", async () => {
-    const team = await makeTeam();
-    const other = await makeTeam();
-    const { code } = await addMember(team.adminId, {});
-    const result = await consumeMemberCode(
-      db(),
-      env.CODE_PEPPER,
-      other.teamId,
-      normalize(code),
-      Date.now(),
-    );
-    expect(result).toBeNull();
-  });
-});
-
-describe("regenerate", () => {
-  it("issues a new code and stops the old one", async () => {
-    const team = await makeTeam();
-    const first = await addMember(team.adminId, {});
-    const res = await as(team.adminId, `/api/members/${first.member.id}/code`, { body: {} });
-    expect(res.status).toBe(200);
-    const second = memberCodeResponseSchema.parse(await res.json());
-    expect(second.code).not.toBe(first.code);
-    const use = (code: string) =>
-      consumeMemberCode(db(), env.CODE_PEPPER, team.teamId, normalize(code), Date.now());
-    expect(await use(first.code)).toBeNull();
-    expect(await use(second.code)).toBe(first.member.id);
-  });
-
-  it("brings a revoked member back to invited", async () => {
-    const team = await makeTeam();
-    const { member } = await addMember(team.adminId, {});
-    await as(team.adminId, `/api/members/${member.id}/revoke`, { body: {} });
-    const res = await as(team.adminId, `/api/members/${member.id}/code`, { body: {} });
-    expect(memberCodeResponseSchema.parse(await res.json()).member.status).toBe("invited");
-  });
-});
-
-describe("revoke", () => {
-  it("removes sessions, push subscriptions and unused codes", async () => {
-    const team = await makeTeam();
-    const { code, member } = await addMember(team.adminId, {});
-    const now = Date.now();
-    await db()
-      .insert(sessions)
-      .values({
-        id: "s1",
-        teamId: team.teamId,
-        memberId: member.id,
-        tokenHash: "h",
-        lastSeenAt: now,
-        expiresAt: now + HOUR,
-        createdAt: now,
-      });
-    await db().insert(pushSubscriptions).values({
-      id: "p1",
-      teamId: team.teamId,
-      memberId: member.id,
-      sessionId: "s1",
+/** A session, a device waiting to pair and a push subscription: everything sign-out should remove. */
+async function signedInEverywhere(teamId: string, memberId: string) {
+  const session = await signIn(memberId);
+  const now = Date.now();
+  await db()
+    .insert(pushSubscriptions)
+    .values({
+      id: `p-${session.row.id}`,
+      teamId,
+      memberId,
+      sessionId: session.row.id,
       platform: "web",
       createdAt: now,
     });
-
-    const res = await as(team.adminId, `/api/members/${member.id}/revoke`, { body: {} });
-    expect(res.status).toBe(200);
-
-    expect(await db().select().from(sessions).where(eq(sessions.memberId, member.id))).toEqual([]);
-    expect(
-      await db().select().from(pushSubscriptions).where(eq(pushSubscriptions.memberId, member.id)),
-    ).toEqual([]);
-    const [row] = await db().select().from(members).where(eq(members.id, member.id));
-    expect(row?.status).toBe("revoked");
-    expect(
-      await consumeMemberCode(db(), env.CODE_PEPPER, team.teamId, normalize(code), Date.now()),
-    ).toBeNull();
-  });
-
-  it("refuses to revoke the last active admin", async () => {
-    const team = await makeTeam();
-    const res = await as(team.adminId, `/api/members/${team.adminId}/revoke`, { body: {} });
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual(errorBody("last_admin"));
-  });
-
-  it("allows revoking an admin when another remains", async () => {
-    const team = await makeTeam();
-    const second = await team.addMember("Second admin", "admin");
-    const res = await as(team.adminId, `/api/members/${second}/revoke`, { body: {} });
-    expect(res.status).toBe(200);
-  });
-});
-
-describe("permissions", () => {
-  it.each(["memberId", "internId"] as const)("%s gets 403 on every admin route", async (who) => {
-    const team = await makeTeam();
-    const actor = team[who];
-    const requests: [string, Options][] = [
-      ["/api/members", {}],
-      ["/api/members/options", {}],
-      ["/api/members", { body: { name: "X", role: "intern" } }],
-      [`/api/members/${team.internId}/code`, { body: {} }],
-      [`/api/members/${team.internId}/revoke`, { body: {} }],
-    ];
-    for (const [path, options] of requests) {
-      const res = await as(actor, path, options);
-      expect(res.status, path).toBe(403);
-    }
-  });
-});
-
-describe("other teams", () => {
-  it("an admin gets 404 regenerating or revoking another team's member", async () => {
-    const team = await makeTeam();
-    const other = await makeTeam();
-    for (const action of ["code", "revoke"]) {
-      const res = await as(team.adminId, `/api/members/${other.internId}/${action}`, { body: {} });
-      expect(res.status).toBe(404);
-    }
-    const [row] = await db().select().from(members).where(eq(members.id, other.internId));
-    expect(row?.status).toBe("active");
-  });
-
-  it("an admin can't give access to another team's project", async () => {
-    const team = await makeTeam();
-    const other = await makeTeam();
-    const res = await as(team.adminId, "/api/members", {
-      body: { name: "X", role: "intern", projectIds: [team.projectA, other.projectA] },
+  await db()
+    .insert(pairingCodes)
+    .values({
+      id: `pc-${session.row.id}`,
+      teamId,
+      memberId,
+      codeHash: `hash-${session.row.id}`,
+      expiresAt: now + 60_000,
+      createdAt: now,
     });
-    expect(res.status).toBe(400);
-  });
+  return session;
+}
 
-  it("the list and options show only this team", async () => {
-    const team = await makeTeam();
-    const other = await makeTeam("Elsewhere");
-    const list = listMembersResponseSchema.parse(
-      await (await as(team.adminId, "/api/members")).json(),
-    );
-    expect(list.members.map((m) => m.id)).not.toContain(other.adminId);
-    const options = await (await as(team.adminId, "/api/members/options")).text();
-    expect(options).not.toContain(other.projectA);
-    expect(options).not.toContain(other.teamCode);
-  });
-});
-
-describe("audit log", () => {
-  const entries = (teamId: string, target: string) =>
-    db()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.teamId, teamId), eq(auditLog.target, target)));
-
-  it("records add, regenerate and revoke with who and when", async () => {
-    const team = await makeTeam();
-    const before = Date.now();
-    const { member } = await addMember(team.adminId, {});
-    await as(team.adminId, `/api/members/${member.id}/code`, { body: {} });
-    await as(team.adminId, `/api/members/${member.id}/revoke`, { body: {} });
-    const rows = await entries(team.teamId, member.id);
-    expect(rows.map((r) => r.action)).toEqual([
-      "member.added",
-      "code.regenerated",
-      "member.revoked",
-    ]);
-    for (const row of rows) {
-      expect(row.actorId).toBe(team.adminId);
-      expect(row.at).toBeGreaterThanOrEqual(before);
-    }
-  });
-
-  it("writes nothing when the request fails", async () => {
-    const team = await makeTeam();
-    await as(team.memberId, `/api/members/${team.internId}/revoke`, { body: {} });
-    expect(await entries(team.teamId, team.internId)).toEqual([]);
-  });
-});
+async function expectSignedOut(memberId: string) {
+  expect(await db().select().from(sessions).where(eq(sessions.memberId, memberId))).toEqual([]);
+  expect(
+    await db().select().from(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
+  ).toEqual([]);
+  expect(await db().select().from(pairingCodes).where(eq(pairingCodes.memberId, memberId))).toEqual(
+    [],
+  );
+}
 
 describe("add member", () => {
-  it("saves the details and project access", async () => {
+  it("saves the details, a normalised email and project access, and makes no code", async () => {
     const team = await makeTeam();
-    const { member } = await addMember(team.adminId, {
-      name: "  Meghana Reddy ",
-      email: "m@example.com",
-      endsOn: "2099-01-31",
-      projectIds: [team.projectA, team.projectB, team.projectA],
+    const email = uniqueEmail("meghana");
+    const res = await as(team.adminId, "/api/members", {
+      body: {
+        name: "  Meghana Reddy ",
+        email: `  ${email.toUpperCase()} `,
+        role: "member",
+        endsOn: "2099-01-31",
+        projectIds: [team.projectA, team.projectB, team.projectA],
+      },
     });
+    expect(res.status).toBe(201);
+    const text = await res.text();
+    expect(text).not.toMatch(/code/i);
+    const { member } = memberResponseSchema.parse(JSON.parse(text));
     expect(member).toMatchObject({
       name: "Meghana Reddy",
-      email: "m@example.com",
-      role: "intern",
+      email,
+      role: "member",
       status: "invited",
+      linked: false,
+      // The end of 31 January in the team's timezone, Asia/Kolkata.
       endsOn: Date.UTC(2099, 0, 31, 18, 29, 59, 999),
       deviceCount: 0,
     });
     expect(member.projects.map((p) => p.id).sort()).toEqual([team.projectA, team.projectB].sort());
   });
 
-  it("gives admins no per-project rows, since they see everything", async () => {
+  it.each(["admin", "owner"] as const)("gives a new %s no per-project rows", async (role) => {
     const team = await makeTeam();
-    const { member } = await addMember(team.adminId, {
-      role: "admin",
-      projectIds: [team.projectA],
-    });
+    const member = await addMember(team.adminId, { role, projectIds: [team.projectA] });
     expect(
       await db().select().from(projectAccess).where(eq(projectAccess.memberId, member.id)),
     ).toEqual([]);
   });
 
+  it("refuses an address already in the team, whatever its case", async () => {
+    const team = await makeTeam();
+    const email = uniqueEmail();
+    await addMember(team.adminId, { email });
+    const res = await as(team.adminId, "/api/members", {
+      body: { name: "Twin", email: email.toUpperCase(), role: "member" },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(errorBody("email_taken"));
+    // Another team may invite the same person.
+    const other = await makeTeam();
+    await addMember(other.adminId, { email });
+  });
+
   it.each([
     [{ name: "" }],
-    [{ role: "owner" }],
+    [{ email: undefined }],
+    [{ email: "" }],
+    [{ email: "not-an-email" }],
+    [{ role: "intern" }],
+    [{ role: "boss" }],
     [{ endsOn: "2001-01-01" }],
     [{ endsOn: "not-a-date" }],
-    [{ codeExpiresInHours: 1 }],
+    [{ codeExpiresInHours: 48 }],
   ])("rejects %j", async (body) => {
     const team = await makeTeam();
     const res = await as(team.adminId, "/api/members", {
-      body: { name: "X", role: "intern", ...body },
+      body: { name: "X", email: uniqueEmail(), role: "member", ...body },
     });
     expect(res.status).toBe(400);
   });
@@ -346,15 +148,310 @@ describe("add member", () => {
     expect(await res.json()).toEqual(errorBody("bad_json"));
   });
 
-  it("offers leaf projects as options, not the branches above them", async () => {
+  it("offers leaf projects as options, not the branches above them, and no team code", async () => {
     const team = await makeTeam();
     const branch = await team.addProject("Branch");
     const leaf = await team.addProject("Leaf", branch);
     const options = (await (await as(team.adminId, "/api/members/options")).json()) as {
+      teamName: string;
       projects: { id: string }[];
     };
     const ids = options.projects.map((p) => p.id);
     expect(ids).toContain(leaf);
     expect(ids).not.toContain(branch);
+    expect(options).toEqual({
+      teamName: "Team",
+      timeZone: "Asia/Kolkata",
+      projects: expect.any(Array),
+    });
+  });
+});
+
+describe("who manages whom", () => {
+  it("an admin adds and manages leads, members and guests, but not owners or admins", async () => {
+    const team = await makeTeam();
+    const admin = await team.addMember("Admin two", "admin");
+    for (const role of ["lead", "member", "guest"]) {
+      const added = await addMember(admin, { role });
+      expect((await edit(admin, added.id, { name: "Renamed" })).status).toBe(200);
+    }
+    for (const role of ["owner", "admin"]) {
+      const res = await as(admin, "/api/members", {
+        body: { name: "X", email: uniqueEmail(), role },
+      });
+      expect(res.status, role).toBe(403);
+    }
+    const otherAdmin = await team.addMember("Admin three", "admin");
+    expect((await edit(admin, otherAdmin, { name: "Nope" })).status).toBe(403);
+    expect((await action(admin, team.adminId, "revoke")).status).toBe(403);
+    expect((await action(admin, otherAdmin, "reset-sign-in")).status).toBe(403);
+    // Nor promote anyone to admin.
+    expect((await edit(admin, team.internId, { role: "admin" })).status).toBe(403);
+    expect((await row(team.internId))?.role).toBe("member");
+  });
+
+  it("an owner manages everyone, owners and admins included", async () => {
+    const team = await makeTeam();
+    const admin = await team.addMember("Admin two", "admin");
+    expect((await edit(team.adminId, admin, { role: "lead" })).status).toBe(200);
+    expect((await edit(team.adminId, team.internId, { role: "owner" })).status).toBe(200);
+    expect((await row(team.internId))?.role).toBe("owner");
+    expect((await action(team.adminId, team.internId, "revoke")).status).toBe(200);
+  });
+
+  it("nobody changes their own role or email, or revokes or resets themselves", async () => {
+    const team = await makeTeam();
+    for (const body of [{ role: "admin" }, { email: uniqueEmail() }]) {
+      const res = await edit(team.adminId, team.adminId, body);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual(errorBody("not_yourself"));
+    }
+    for (const name of ["revoke", "reset-sign-in"] as const) {
+      expect((await action(team.adminId, team.adminId, name)).status).toBe(409);
+    }
+    // Their own name and end date are fine.
+    expect((await edit(team.adminId, team.adminId, { name: "Founder" })).status).toBe(200);
+  });
+
+  it("an owner can step another owner down; the team keeps the owner who did it", async () => {
+    const team = await makeTeam();
+    const second = await team.addMember("Second owner", "owner");
+    expect((await edit(team.adminId, second, { role: "admin" })).status).toBe(200);
+    const owners = await db()
+      .select()
+      .from(members)
+      .where(and(eq(members.teamId, team.teamId), eq(members.role, "owner")));
+    expect(owners.map((m) => m.id)).toEqual([team.adminId]);
+  });
+});
+
+describe("edit", () => {
+  it("changes name, projects and end date", async () => {
+    const team = await makeTeam();
+    const res = await edit(team.adminId, team.internId, {
+      name: "Asha R",
+      projectIds: [team.projectB],
+      endsOn: "2099-06-30",
+    });
+    expect(res.status).toBe(200);
+    const { member } = memberResponseSchema.parse(await res.json());
+    expect(member).toMatchObject({
+      name: "Asha R",
+      endsOn: Date.UTC(2099, 5, 30, 18, 29, 59, 999),
+    });
+    expect(member.projects.map((p) => p.id)).toEqual([team.projectB]);
+    // No end date at all.
+    await edit(team.adminId, team.internId, { endsOn: null });
+    expect((await row(team.internId))?.endsOn).toBeNull();
+  });
+
+  it("a new email unlinks their Google account, signs them out and makes them invited again", async () => {
+    const team = await makeTeam();
+    const userId = `u-${team.internId}`;
+    await db()
+      .insert(users)
+      .values({
+        id: userId,
+        googleSub: `sub-${userId}`,
+        email: "old@example.com",
+        name: "Old",
+        createdAt: Date.now(),
+      });
+    await db()
+      .update(members)
+      .set({ userId, email: uniqueEmail("old") })
+      .where(eq(members.id, team.internId));
+    await signedInEverywhere(team.teamId, team.internId);
+
+    const email = uniqueEmail("new");
+    const res = await edit(team.adminId, team.internId, { email });
+    expect(res.status).toBe(200);
+    expect(await row(team.internId)).toMatchObject({ email, userId: null, status: "invited" });
+    await expectSignedOut(team.internId);
+  });
+
+  it("the same email again changes nothing about sign-in", async () => {
+    const team = await makeTeam();
+    const email = uniqueEmail();
+    await db().update(members).set({ email }).where(eq(members.id, team.internId));
+    const { token } = await signIn(team.internId);
+    expect((await edit(team.adminId, team.internId, { email: email.toUpperCase() })).status).toBe(
+      200,
+    );
+    expect((await call("/api/me", { headers: { authorization: `Bearer ${token}` } })).status).toBe(
+      200,
+    );
+  });
+
+  it("a role change counts on their next request", async () => {
+    const team = await makeTeam();
+    const admin = await team.addMember("Admin two", "admin");
+    expect((await as(admin, "/api/members")).status).toBe(200);
+    await edit(team.adminId, admin, { role: "member", projectIds: [team.projectA] });
+    expect((await as(admin, "/api/members")).status).toBe(404);
+  });
+
+  it("refuses an email another member has, and an empty edit", async () => {
+    const team = await makeTeam();
+    const email = uniqueEmail();
+    await db().update(members).set({ email }).where(eq(members.id, team.memberId));
+    expect((await edit(team.adminId, team.internId, { email })).status).toBe(409);
+    expect((await edit(team.adminId, team.internId, {})).status).toBe(400);
+    expect((await edit(team.adminId, team.internId, { status: "active" })).status).toBe(400);
+  });
+
+  it("an ended member given a later end date comes back as invited", async () => {
+    const team = await makeTeam();
+    const ended = await team.addMember("Ended", "member", "ended", Date.now() - 1000);
+    await edit(team.adminId, ended, { endsOn: "2099-01-01" });
+    expect((await row(ended))?.status).toBe("invited");
+  });
+});
+
+describe("revoke and restore", () => {
+  it("revoke signs them out everywhere and remembers where they were", async () => {
+    const team = await makeTeam();
+    await signedInEverywhere(team.teamId, team.internId);
+    const res = await action(team.adminId, team.internId, "revoke");
+    expect(res.status).toBe(200);
+    expect(memberResponseSchema.parse(await res.json()).member.status).toBe("revoked");
+    expect(await row(team.internId)).toMatchObject({
+      status: "revoked",
+      statusBeforeRevoke: "active",
+    });
+    await expectSignedOut(team.internId);
+    expect((await action(team.adminId, team.internId, "revoke")).status).toBe(409);
+  });
+
+  it("restore returns them to their previous status", async () => {
+    const team = await makeTeam();
+    await action(team.adminId, team.internId, "revoke");
+    const res = await action(team.adminId, team.internId, "restore");
+    expect(res.status).toBe(200);
+    expect(await row(team.internId)).toMatchObject({ status: "active", statusBeforeRevoke: null });
+    const invited = await team.addMember("Never signed in", "member", "invited");
+    await action(team.adminId, invited, "revoke");
+    await action(team.adminId, invited, "restore");
+    expect((await row(invited))?.status).toBe("invited");
+    expect((await action(team.adminId, team.internId, "restore")).status).toBe(409);
+  });
+
+  it("restore keeps someone past their end date as ended", async () => {
+    const team = await makeTeam();
+    const id = await team.addMember("Was ended", "member", "active", Date.now() + 60_000);
+    await action(team.adminId, id, "revoke");
+    await db()
+      .update(members)
+      .set({ endsOn: Date.now() - 1 })
+      .where(eq(members.id, id));
+    await action(team.adminId, id, "restore");
+    expect((await row(id))?.status).toBe("ended");
+  });
+});
+
+describe("reset sign-in", () => {
+  it("unlinks the account and signs them out, but keeps them on the team", async () => {
+    const team = await makeTeam();
+    const userId = `u-${team.memberId}`;
+    await db()
+      .insert(users)
+      .values({
+        id: userId,
+        googleSub: `sub-${userId}`,
+        email: "lead@example.com",
+        name: "Lead",
+        createdAt: Date.now(),
+      });
+    await db().update(members).set({ userId }).where(eq(members.id, team.memberId));
+    await signedInEverywhere(team.teamId, team.memberId);
+    const res = await action(team.adminId, team.memberId, "reset-sign-in");
+    expect(res.status).toBe(200);
+    expect(memberResponseSchema.parse(await res.json()).member).toMatchObject({
+      linked: false,
+      status: "invited",
+      role: "lead",
+    });
+    await expectSignedOut(team.memberId);
+  });
+});
+
+describe("other teams", () => {
+  it("a manager gets 404 for another team's member on every route", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam();
+    for (const name of ["revoke", "restore", "reset-sign-in"] as const) {
+      expect((await action(team.adminId, other.internId, name)).status).toBe(404);
+    }
+    expect((await edit(team.adminId, other.internId, { name: "Hacked" })).status).toBe(404);
+    expect(await row(other.internId)).toMatchObject({ status: "active", name: "Intern" });
+  });
+
+  it("a manager can't give access to another team's project", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam();
+    const res = await as(team.adminId, "/api/members", {
+      body: {
+        name: "X",
+        email: uniqueEmail(),
+        role: "member",
+        projectIds: [team.projectA, other.projectA],
+      },
+    });
+    expect(res.status).toBe(400);
+    expect((await edit(team.adminId, team.internId, { projectIds: [other.projectA] })).status).toBe(
+      400,
+    );
+  });
+
+  it("the list shows only this team, with your id and role", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam("Elsewhere");
+    const list = listMembersResponseSchema.parse(
+      await (await as(team.adminId, "/api/members")).json(),
+    );
+    expect(list.youId).toBe(team.adminId);
+    expect(list.yourRole).toBe("owner");
+    expect(list.members.map((m) => m.id)).not.toContain(other.adminId);
+  });
+});
+
+describe("audit log", () => {
+  const entries = (teamId: string, target: string) =>
+    db()
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.teamId, teamId), eq(auditLog.target, target)));
+
+  it("records each change with who and when", async () => {
+    const team = await makeTeam();
+    const before = Date.now();
+    const member = await addMember(team.adminId);
+    await edit(team.adminId, member.id, { role: "lead" });
+    await edit(team.adminId, member.id, { email: uniqueEmail() });
+    await edit(team.adminId, member.id, { name: "Renamed" });
+    await action(team.adminId, member.id, "reset-sign-in");
+    await action(team.adminId, member.id, "revoke");
+    await action(team.adminId, member.id, "restore");
+    const rows = await entries(team.teamId, member.id);
+    expect(rows.map((r) => r.action)).toEqual([
+      "member.added",
+      "member.role_changed",
+      "member.email_changed",
+      "member.edited",
+      "member.sign_in_reset",
+      "member.revoked",
+      "member.restored",
+    ]);
+    for (const entry of rows) {
+      expect(entry.actorId).toBe(team.adminId);
+      expect(entry.at).toBeGreaterThanOrEqual(before);
+    }
+  });
+
+  it("writes nothing when the request fails", async () => {
+    const team = await makeTeam();
+    await action(team.memberId, team.internId, "revoke");
+    await edit(team.adminId, team.internId, { email: "not-an-email" });
+    expect(await entries(team.teamId, team.internId)).toEqual([]);
   });
 });

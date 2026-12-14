@@ -1,4 +1,5 @@
 import {
+  isManager,
   type Attachment,
   baseFileType,
   idSchema,
@@ -177,7 +178,7 @@ files.delete("/:id", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   const attachment = await findVisibleAttachment(db, auth, c.req.param("id"));
-  if (auth.member.role !== "admin" && attachment.uploadedBy !== auth.member.id) {
+  if (!isManager(auth.member.role) && attachment.uploadedBy !== auth.member.id) {
     throw apiError(403, "forbidden");
   }
 

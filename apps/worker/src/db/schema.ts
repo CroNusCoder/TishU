@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
   index,
@@ -69,38 +70,27 @@ export const members = sqliteTable(
     /** Null until they first sign in. */
     userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
     name: text("name").notNull(),
+    /** Their Google address, trimmed and lowercased. Signing in with it links this row to a user (step 1.06). */
     email: text("email"),
-    role: text("role", { enum: ["admin", "member", "intern"] }).notNull(),
+    role: text("role", { enum: ["owner", "admin", "lead", "member", "guest"] }).notNull(),
     endsOn: integer("ends_on"),
-    status: text("status", { enum: ["invited", "active", "revoked"] })
+    status: text("status", { enum: ["invited", "active", "revoked", "ended"] })
       .notNull()
       .default("invited"),
+    /** What Restore puts back: the status they had when they were revoked. */
+    statusBeforeRevoke: text("status_before_revoke", { enum: ["invited", "active", "ended"] }),
     quietHours: text("quiet_hours", { mode: "json" }).$type<{ start: string; end: string }>(),
     notifySummary: integer("notify_summary", { mode: "boolean" }).notNull().default(true),
     notifyDone: integer("notify_done", { mode: "boolean" }).notNull().default(true),
     notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [index("members_team_idx").on(t.teamId), index("members_user_idx").on(t.userId)],
-);
-
-export const memberCodes = sqliteTable(
-  "member_codes",
-  {
-    id: id(),
-    teamId: teamId(),
-    memberId: text("member_id")
-      .notNull()
-      .references(() => members.id, { onDelete: "cascade" }),
-    codeHash: text("code_hash").notNull(),
-    expiresAt: integer("expires_at").notNull(),
-    usedAt: integer("used_at"),
-    warnedAt: integer("warned_at"),
-    createdAt: createdAt(),
-  },
   (t) => [
-    index("member_codes_code_hash_idx").on(t.codeHash),
-    index("member_codes_member_idx").on(t.memberId),
+    index("members_team_idx").on(t.teamId),
+    index("members_user_idx").on(t.userId),
+    uniqueIndex("members_team_email_idx")
+      .on(t.teamId, t.email)
+      .where(sql`${t.email} IS NOT NULL`),
   ],
 );
 

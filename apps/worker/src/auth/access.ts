@@ -1,14 +1,15 @@
+import { isManager, type Role } from "@tishu/shared";
 import { and, eq, isNull, sql, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { projects } from "../db/schema";
 
-/** Admins see every project. Others see what they were given, and anything underneath it. */
+/** Owners and admins see every project. Others see what they were given, and anything underneath it. */
 export async function loadAllowedProjectIds(
   db: Db,
-  member: { id: string; role: string },
+  member: { id: string; role: Role },
   teamId: string,
 ) {
-  if (member.role === "admin") {
+  if (isManager(member.role)) {
     const rows = await db
       .select({ id: projects.id })
       .from(projects)
@@ -39,7 +40,7 @@ export async function loadAllowedProjectIds(
 export const inIds = (column: SQLWrapper, ids: string[]) =>
   sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 
-/** Everyone not revoked who can see a project: admins, and anyone given it or anything above it. */
+/** Everyone invited or active who can see a project: owners and admins, and anyone given it or anything above it. */
 export function loadPeopleWhoCanSee(db: Db, teamId: string, projectId: string) {
   return db.all<{ id: string; name: string }>(sql`
     WITH RECURSIVE above(id) AS (
@@ -49,8 +50,8 @@ export function loadPeopleWhoCanSee(db: Db, teamId: string, projectId: string) {
       WHERE p.team_id = ${teamId} AND p.parent_id IS NOT NULL
     )
     SELECT m.id, m.name FROM members m
-    WHERE m.team_id = ${teamId} AND m.status <> 'revoked' AND (
-      m.role = 'admin' OR EXISTS (
+    WHERE m.team_id = ${teamId} AND m.status IN ('invited', 'active') AND (
+      m.role IN ('owner', 'admin') OR EXISTS (
         SELECT 1 FROM project_access pa JOIN above a ON pa.project_id = a.id
         WHERE pa.member_id = m.id AND pa.team_id = ${teamId}
       )

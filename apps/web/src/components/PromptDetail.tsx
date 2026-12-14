@@ -138,17 +138,19 @@ export function PromptDetail({ id }: { id: string }) {
               <PencilIcon size={17} />
               Fill in &amp; copy
             </Link>
-            <Link
-              to="/tasks/new"
-              search={{ prompt: id }}
-              className={cn(
-                twoButtons,
-                "border border-border bg-card text-foreground hover:text-foreground",
-              )}
-            >
-              <TasksIcon size={17} />
-              Assign as task
-            </Link>
+            {me?.can.createTasks && (
+              <Link
+                to="/tasks/new"
+                search={{ prompt: id }}
+                className={cn(
+                  twoButtons,
+                  "border border-border bg-card text-foreground hover:text-foreground",
+                )}
+              >
+                <TasksIcon size={17} />
+                Assign as task
+              </Link>
+            )}
           </div>
 
           <section className="mt-1 flex flex-col gap-2.5">

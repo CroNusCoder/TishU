@@ -14,6 +14,7 @@ import {
 } from "@tishu/shared";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { managesTeam } from "@/lib/me";
 
 export type DueTone = "overdue" | "today" | "plain" | "done";
 
@@ -65,11 +66,7 @@ export function canWork(
   task: Pick<TaskSummary, "assigneeId" | "createdBy">,
 ) {
   if (!me) return false;
-  return (
-    me.member.role === "admin" ||
-    task.assigneeId === me.member.id ||
-    task.createdBy === me.member.id
-  );
+  return managesTeam(me) || task.assigneeId === me.member.id || task.createdBy === me.member.id;
 }
 
 export function invalidateTask(queryClient: QueryClient, id?: string) {

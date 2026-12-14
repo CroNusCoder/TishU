@@ -143,8 +143,8 @@ describe("today's feed", () => {
 
   it("leaves out anyone revoked or who hasn't joined", async () => {
     const team = await setUp();
-    await team.addMember("Revoked", "intern", "revoked");
-    await team.addMember("Invited", "intern", "invited");
+    await team.addMember("Revoked", "member", "revoked");
+    await team.addMember("Invited", "member", "invited");
     const body = await today(team.adminId);
     expect(body.expected).toBe(2);
     expect(body.missing.map((m) => m.name)).toEqual(["Intern", "Member"]);

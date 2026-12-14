@@ -31,20 +31,6 @@ const pair = (code: string, fromIp = ip) =>
   call("/api/pair", { body: { code }, headers: { "cf-connecting-ip": fromIp } });
 
 describe("throttles hold under simultaneous requests", () => {
-  it("20 wrong joins at once from one IP get at most 5 real tries", async () => {
-    const team = await makeTeam();
-    const results = await Promise.all(
-      Array.from({ length: 20 }, () =>
-        call("/api/join", {
-          body: { teamCode: team.teamCode, memberCode: "2222-2222" },
-          headers: { "cf-connecting-ip": ip },
-        }),
-      ),
-    );
-    expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(5);
-    expect(results.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(15);
-  });
-
   it("20 wrong pairing guesses at once from one IP get at most 5 real tries", async () => {
     const results = await Promise.all(Array.from({ length: 20 }, () => pair("000000")));
     expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(5);
@@ -77,13 +63,9 @@ describe("a stolen device can't come back", () => {
     const code = await newPairingCode(stolen.token);
     await as(team.adminId, `/api/members/${team.internId}/revoke`, { body: {} });
 
-    const res = await as(team.adminId, `/api/members/${team.internId}/code`, { body: {} });
-    const { code: memberCode } = (await res.json()) as { code: string };
-    const joined = await call("/api/join", {
-      body: { teamCode: team.teamCode, memberCode },
-      headers: { "cf-connecting-ip": ip },
-    });
-    expect(joined.status).toBe(200);
+    const res = await as(team.adminId, `/api/members/${team.internId}/restore`, { body: {} });
+    expect(res.status).toBe(200);
+    await signIn(team.internId);
 
     expect((await pair(code)).status).toBe(401);
   });
@@ -165,7 +147,7 @@ describe("responses are safe on a shared computer", () => {
 describe("huge bodies", () => {
   const big = "x".repeat(300 * 1024);
 
-  it.each(["/api/join", "/api/pair", "/api/members", "/api/tasks"])(
+  it.each(["/api/auth/dev", "/api/pair", "/api/members", "/api/tasks"])(
     "%s refuses one before reading it",
     async (path) => {
       const team = await makeTeam();
@@ -215,29 +197,29 @@ describe("errors say nothing useful", () => {
     expect(await res.json()).toEqual(errorBody("server_error"));
   });
 
-  it("with no pepper set, codes can't be made or used: it fails closed", async () => {
+  it("with no pepper set, pairing codes can't be made or used: it fails closed", async () => {
     const team = await makeTeam();
     const { token } = await signIn(team.adminId);
     const noPepper = { ...env, CODE_PEPPER: "" };
     const made = await app.fetch(
-      new Request("https://tishu.test/api/members", {
+      new Request("https://tishu.test/api/devices/pairing-code", {
         method: "POST",
         headers: { ...bearer(token), "content-type": "application/json" },
-        body: JSON.stringify({ name: "X", role: "intern" }),
+        body: "{}",
       }),
       noPepper,
     );
     expect(made.status).toBe(500);
-    const joined = await app.fetch(
-      new Request("https://tishu.test/api/join", {
+    const paired = await app.fetch(
+      new Request("https://tishu.test/api/pair", {
         method: "POST",
         headers: { "content-type": "application/json", "cf-connecting-ip": ip },
-        body: JSON.stringify({ teamCode: team.teamCode, memberCode: "2222-2222" }),
+        body: JSON.stringify({ code: "123456" }),
       }),
       noPepper,
     );
-    expect(joined.status).toBe(500);
-    expect(joined.headers.get("set-cookie")).toBeNull();
+    expect(paired.status).toBe(500);
+    expect(paired.headers.get("set-cookie")).toBeNull();
   });
 });
 
@@ -257,9 +239,9 @@ describe("the public paths can't be used to get around sign-in", () => {
     "/api/clip/%2e%2e/members",
     "/api/clip/x/../../members",
     "/api/clip/../members",
-    "/api/join/../members",
+    "/api/auth/dev/../members",
     "/api/health/../members",
-    "/api/join/",
+    "/api/auth/dev/",
     "/api/health/",
     "//api/members",
     "/api//members",
@@ -292,8 +274,8 @@ describe("a session is only as good as its team", () => {
     const id = await team.addMember("Was admin", "admin");
     const { token } = await signIn(id);
     expect((await call("/api/members", { headers: bearer(token) })).status).toBe(200);
-    await db().update(members).set({ role: "intern" }).where(eq(members.id, id));
-    expect((await call("/api/members", { headers: bearer(token) })).status).toBe(403);
+    await db().update(members).set({ role: "member" }).where(eq(members.id, id));
+    expect((await call("/api/members", { headers: bearer(token) })).status).toBe(404);
   });
 });
 
@@ -311,7 +293,7 @@ describe("secrets stay out of the repo", () => {
     expect(gitignore.split(/\r?\n/)).toContain(".dev.vars");
   });
 
-  it("the local admin code and seed SQL live in a gitignored folder", () => {
+  it("the local seed SQL lives in a gitignored folder", () => {
     expect(gitignore.split(/\r?\n/)).toContain(".wrangler/");
   });
 });

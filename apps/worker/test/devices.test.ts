@@ -1,4 +1,4 @@
-import { joinResponseSchema, pairingCodeResponseSchema, teamResponseSchema } from "@tishu/shared";
+import { signInResponseSchema, pairingCodeResponseSchema, teamResponseSchema } from "@tishu/shared";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../src/auth/sessions";
@@ -6,7 +6,6 @@ import { endInternships } from "../src/cron";
 import {
   auditLog,
   joinAttempts,
-  memberCodes,
   members,
   pairingCodes,
   pushSubscriptions,
@@ -66,7 +65,7 @@ describe("pairing codes", () => {
     const { code } = await newCode(team.internId);
     const res = await pair(code);
     expect(res.status).toBe(200);
-    expect(joinResponseSchema.parse(await res.json()).member.id).toBe(team.internId);
+    expect(signInResponseSchema.parse(await res.json()).member.id).toBe(team.internId);
     const cookie = res.headers.get("set-cookie") ?? "";
     expect(cookie).toContain(`${SESSION_COOKIE}=`);
     expect(cookie).toContain("HttpOnly");
@@ -183,18 +182,17 @@ describe("revoke", () => {
     expect((await call("/api/me", { headers: bearer(laptop.token) })).status).toBe(401);
   });
 
-  it("regenerate lets them back in with a new code", async () => {
+  it("restore brings them back as they were, signed out until they sign in again", async () => {
     const team = await makeTeam();
+    const { token } = await signIn(team.internId);
     await as(team.adminId, `/api/members/${team.internId}/revoke`, { body: {} });
-    const res = await as(team.adminId, `/api/members/${team.internId}/code`, { body: {} });
-    const { code } = (await res.json()) as { code: string };
-    const joined = await call("/api/join", {
-      body: { teamCode: team.teamCode, memberCode: code },
-      headers: { "cf-connecting-ip": ip },
-    });
-    expect(joined.status).toBe(200);
+    const res = await as(team.adminId, `/api/members/${team.internId}/restore`, { body: {} });
+    expect(res.status).toBe(200);
     const [row] = await db().select().from(members).where(eq(members.id, team.internId));
     expect(row?.status).toBe("active");
+    expect((await call("/api/me", { headers: { authorization: `Bearer ${token}` } })).status).toBe(
+      401,
+    );
   });
 });
 
@@ -234,14 +232,13 @@ describe("POST /api/logout/all", () => {
 });
 
 describe("GET /api/team", () => {
-  it("lists the team to everyone, with the team code for admins only", async () => {
+  it("lists the team to everyone, and never a team code", async () => {
     const team = await makeTeam("Acme");
     const forAdmin = teamResponseSchema.parse(await (await as(team.adminId, "/api/team")).json());
     const forIntern = teamResponseSchema.parse(await (await as(team.internId, "/api/team")).json());
     const forMember = teamResponseSchema.parse(await (await as(team.memberId, "/api/team")).json());
-    expect(forAdmin.teamCode).toBe(team.teamCode);
-    expect(forIntern.teamCode).toBeNull();
-    expect(forMember.teamCode).toBeNull();
+    for (const reply of [forAdmin, forIntern, forMember])
+      expect(reply).not.toHaveProperty("teamCode");
     expect(forIntern.name).toBe("Acme");
     expect(forIntern.youId).toBe(team.internId);
     expect(forIntern.members.map((m) => m.name)).toEqual(["Admin", "Member", "Intern"]);
@@ -251,7 +248,7 @@ describe("GET /api/team", () => {
   it("shows no other team, nobody revoked, and no email", async () => {
     const team = await makeTeam();
     const other = await makeTeam();
-    const gone = await team.addMember("Gone", "intern", "revoked");
+    const gone = await team.addMember("Gone", "member", "revoked");
     await db().update(members).set({ email: "x@example.com" }).where(eq(members.id, team.internId));
     const text = await (await as(team.internId, "/api/team")).text();
     expect(text).not.toContain(other.adminId);
@@ -306,19 +303,19 @@ describe("PATCH /api/team/settings", () => {
       const team = await makeTeam();
       const res = await as(team.adminId, "/api/team/settings", { method: "PATCH", body });
       expect(res.status).toBe(400);
-      expect((await settings(team.teamId))?.teamCode).toBe(team.teamCode);
+      expect((await settings(team.teamId))?.name).toBe("Team");
     },
   );
 });
 
 describe("endInternships", () => {
-  it("signs out people past their end date and removes their codes", async () => {
+  it("signs out people past their end date and marks them ended", async () => {
     const team = await makeTeam();
     const now = Date.now();
-    const ended = await team.addMember("Ended", "intern", "active", now - 1);
-    const waiting = await team.addMember("Never joined", "intern", "invited", now - 1);
-    const staying = await team.addMember("Staying", "intern", "active", now + 60 * MINUTE);
-    const forever = await team.addMember("No end date", "member");
+    const ended = await team.addMember("Ended", "member", "active", now - 1);
+    const waiting = await team.addMember("Never joined", "member", "invited", now - 1);
+    const staying = await team.addMember("Staying", "member", "active", now + 60 * MINUTE);
+    const forever = await team.addMember("No end date", "lead");
     await signIn(staying);
     await signIn(forever);
     const session = await signIn(ended);
@@ -332,7 +329,6 @@ describe("endInternships", () => {
         platform: "web",
         createdAt: now,
       });
-    await team.codeFor(waiting);
 
     expect(await endInternships(db(), now)).toBeGreaterThanOrEqual(2);
 
@@ -340,9 +336,6 @@ describe("endInternships", () => {
     expect(
       await db().select().from(pushSubscriptions).where(eq(pushSubscriptions.memberId, ended)),
     ).toEqual([]);
-    expect(await db().select().from(memberCodes).where(eq(memberCodes.memberId, waiting))).toEqual(
-      [],
-    );
     expect(await db().select().from(sessions).where(eq(sessions.memberId, staying))).toHaveLength(
       1,
     );
@@ -351,8 +344,8 @@ describe("endInternships", () => {
     );
     const status = async (id: string) =>
       (await db().select().from(members).where(eq(members.id, id)))[0]?.status;
-    expect(await status(ended)).toBe("revoked");
-    expect(await status(waiting)).toBe("revoked");
+    expect(await status(ended)).toBe("ended");
+    expect(await status(waiting)).toBe("ended");
     expect(await status(staying)).toBe("active");
 
     const audit = await db()
@@ -365,7 +358,7 @@ describe("endInternships", () => {
   it("does nothing the second time", async () => {
     const team = await makeTeam();
     const now = Date.now();
-    await team.addMember("Ended", "intern", "active", now - 1);
+    await team.addMember("Ended", "member", "active", now - 1);
     await endInternships(db(), now);
     expect(await endInternships(db(), now)).toBe(0);
   });
@@ -373,16 +366,16 @@ describe("endInternships", () => {
   it("treats exactly the end time as ended", async () => {
     const team = await makeTeam();
     const now = Date.now();
-    const id = await team.addMember("Edge", "intern", "active", now);
+    const id = await team.addMember("Edge", "member", "active", now);
     await endInternships(db(), now);
     const [row] = await db().select().from(members).where(eq(members.id, id));
-    expect(row?.status).toBe("revoked");
+    expect(row?.status).toBe("ended");
   });
 
   it("handles a batch per run, and the next run continues", async () => {
     const team = await makeTeam();
     const now = Date.now();
-    for (let i = 0; i < 30; i++) await team.addMember(`E${i}`, "intern", "active", now - 1);
+    for (let i = 0; i < 30; i++) await team.addMember(`E${i}`, "member", "active", now - 1);
     const first = await endInternships(db(), now);
     expect(first).toBeLessThanOrEqual(25);
     let total = first;

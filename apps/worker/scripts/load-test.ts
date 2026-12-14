@@ -1,19 +1,19 @@
-// `pnpm load-test --url <staging address> [--minutes 10] [--members 15]`. Step 25's load test. Refuses anything but staging or localhost.
+// `pnpm load-test --url http://localhost:8787 [--minutes 10] [--members 15]`. Step 25's load test.
 //
-// Needs a one-time admin code in LOAD_ADMIN_CODE and the team code in LOAD_TEAM_CODE, from the environment or .dev.vars. It adds test
-// members and a project, runs them for the time given, then revokes them and archives the project. The rows stay in that database.
-// The admin it signs in as can't revoke itself: revoke "Load Test Admin" on the Members screen afterwards.
-import { readFileSync } from "node:fs";
+// Signs in with the local-only dev sign-in (step 1.05), so for now it runs against the local Worker only: staging has
+// Google sign-in, which a script can't use. It signs in as the seeded owner, or LOAD_ADMIN_EMAIL, adds test members and
+// a project, runs them for the time given, then revokes them and archives the project.
 import { parseArgs } from "node:util";
 import {
   changesResponseSchema,
   idResponseSchema,
-  memberCodeResponseSchema,
+  memberResponseSchema,
   projectResponseSchema,
   taskDetailSchema,
 } from "@tishu/shared";
 import type { z } from "zod";
-import { isAllowedTarget, readDevVar, REQUEST_CAP, type Sample, summarise } from "./lib/load";
+import { SEED_OWNER_EMAIL } from "../src/db/seed";
+import { isAllowedTarget, REQUEST_CAP, type Sample, summarise } from "./lib/load";
 
 const { values } = parseArgs({
   options: {
@@ -25,14 +25,12 @@ const { values } = parseArgs({
 const base = values.url?.replace(/\/$/, "");
 if (!base || !isAllowedTarget(base)) throw new Error("Use --url with staging or localhost.");
 
-const devVars = readFileSync(new URL("../.dev.vars", import.meta.url), "utf8");
-const secret = (name: string) => {
-  const value = process.env[name] ?? readDevVar(devVars, name);
-  if (!value) throw new Error(`Set ${name}.`);
-  return value;
-};
-const teamCode = secret("LOAD_TEAM_CODE");
-const adminCode = secret("LOAD_ADMIN_CODE");
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
+  throw new Error(
+    "Until Google sign-in has a test path, the load test runs against the local Worker only.",
+  );
+}
+const adminEmail = process.env.LOAD_ADMIN_EMAIL ?? SEED_OWNER_EMAIL;
 
 const POLL_MS = 30_000;
 const ADMIN_TASK_MS = 120_000;
@@ -83,15 +81,11 @@ async function json<T extends z.ZodType>(
   return schema.parse(JSON.parse(reply.text));
 }
 
-async function join(memberCode: string, team: string, deviceName: string) {
-  const reply = await send(null, "POST /api/join", "POST", "/api/join", {
-    teamCode: team,
-    memberCode,
-    deviceName,
-  });
-  if (!reply?.res.ok) throw new Error(`Join failed: ${reply?.res.status ?? "no response"}`);
+async function signIn(email: string) {
+  const reply = await send(null, "POST /api/auth/dev", "POST", "/api/auth/dev", { email });
+  if (!reply?.res.ok) throw new Error(`Sign-in failed: ${reply?.res.status ?? "no response"}`);
   const token = /tishu_session=([^;]+)/.exec(reply.res.headers.get("set-cookie") ?? "")?.[1];
-  if (!token) throw new Error("Join gave no session.");
+  if (!token) throw new Error("Sign-in gave no session.");
   return token;
 }
 
@@ -194,7 +188,7 @@ async function adminWork(token: string, projectId: string, people: Person[], end
   }
 }
 
-const adminToken = await join(adminCode, teamCode, "Load test");
+const adminToken = await signIn(adminEmail);
 const stamp = new Date().toISOString().slice(0, 16);
 const { id: projectId } = await json(
   projectResponseSchema,
@@ -208,17 +202,17 @@ const { id: projectId } = await json(
 const people: Person[] = [];
 const started = Date.now();
 try {
-  // One at a time: joins have a throttle per address, and a success only gives its attempt back once it's finished.
   for (let i = 0; i < Number(values.members); i += 1) {
     const added = await json(
-      memberCodeResponseSchema,
+      memberResponseSchema,
       adminToken,
       "POST /api/members",
       "POST",
       "/api/members",
       {
         name: `Load ${i + 1}`,
-        role: "intern",
+        email: `load-${i + 1}-${Date.now()}@example.com`,
+        role: "member",
         projectIds: [projectId],
         endsOn: new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10),
       },
@@ -226,7 +220,7 @@ try {
     const person: Person = {
       id: added.member.id,
       name: added.member.name,
-      token: await join(added.code, added.teamCode, `Load ${i + 1}`),
+      token: await signIn(added.member.email ?? ""),
       tasks: [],
       checkedIn: false,
     };

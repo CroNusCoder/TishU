@@ -1,26 +1,16 @@
 import {
   DEFAULT_QUIET_HOURS,
   updatePreferencesRequestSchema,
-  joinRequestSchema,
-  type JoinResponse,
+  devSignInRequestSchema,
+  type SignInResponse,
   type MeResponse,
-  normalizeMemberCode,
-  normalizeTeamCode,
 } from "@tishu/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { canAssignOthers, canEditPrompts } from "../auth/permissions";
+import { canAssignOthers, canCreateTasks, canEditPrompts } from "../auth/permissions";
 import { loadAllowedProjectIds } from "../auth/access";
-import { consumeMemberCode } from "../auth/member-codes";
 import { clearSessionCookie, newSession, setSessionCookie } from "../auth/sessions";
-import {
-  clearOldAttempts,
-  giveBackAttempts,
-  ipRule,
-  takeAttempt,
-  teamRule,
-} from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
 import { notifyAdmins, runtimeFor } from "../notify";
 import {
@@ -45,82 +35,59 @@ async function projectNames(db: Db, teamId: string, ids: string[]) {
   return rows.sort((a, b) => a.sort - b.sort).map(({ id, name }) => ({ id, name }));
 }
 
-// The same answer for a wrong team code, wrong member code, expired code or used code.
-const INVALID_CODES = "invalid_codes";
+/**
+ * Step 1.05, local only: signs in as any invited or active member by email, so the app and its end-to-end tests work
+ * before Google sign-in (step 1.06), which replaces this. On any other environment it doesn't exist: a plain 404.
+ */
+export const devSignIn = new Hono<AppEnv>();
 
-export const join = new Hono<AppEnv>();
-
-join.post("/", async (c) => {
+devSignIn.post("/", async (c) => {
+  if (c.env.ENVIRONMENT !== "local") throw apiError(404, "not_found");
+  const body = await parseJson(c, devSignInRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
-  const ip = ipRule("join", c.req.header("cf-connecting-ip") ?? "unknown");
 
-  const body = await parseJson(c, joinRequestSchema);
-  if (!(await takeAttempt(db, ip, now))) throw apiError(429, "too_many_attempts");
+  const rows = await db
+    .select({ member: members, team: teams })
+    .from(members)
+    .innerJoin(teams, eq(members.teamId, teams.id))
+    .where(and(eq(members.email, body.email), inArray(members.status, ["invited", "active"])));
+  const row = rows[0];
+  const ended = row?.member.endsOn != null && row.member.endsOn <= now;
+  if (rows.length !== 1 || !row || ended) throw apiError(401, "unauthorized");
+  const { member, team } = row;
 
-  const memberCode = normalizeMemberCode(body.memberCode);
-  const [team] = await db
-    .select()
-    .from(teams)
-    .where(eq(teams.teamCode, normalizeTeamCode(body.teamCode)));
-
-  if (!team || !memberCode) {
-    await clearOldAttempts(db, now);
-    throw apiError(401, INVALID_CODES);
-  }
-
-  const teamThrottle = teamRule(team.id);
-  if (!(await takeAttempt(db, teamThrottle, now))) {
-    await giveBackAttempts(db, [ip], now);
-    throw apiError(429, "too_many_attempts");
-  }
-
-  const memberId = await consumeMemberCode(db, c.env.CODE_PEPPER, team.id, memberCode, now);
-  const [member] = memberId
-    ? await db
-        .select()
-        .from(members)
-        .where(and(eq(members.id, memberId), eq(members.teamId, team.id)))
-    : [];
-
-  const ended = member?.endsOn != null && member.endsOn <= now;
-  if (!member || member.status === "revoked" || ended) {
-    await clearOldAttempts(db, now);
-    throw apiError(401, INVALID_CODES);
-  }
-
-  await giveBackAttempts(db, [ip, teamThrottle], now);
-
-  const session = await newSession(
-    { teamId: team.id, memberId: member.id },
-    member.endsOn,
-    now,
-    body.deviceName ?? null,
-  );
+  const session = await newSession({ teamId: team.id, memberId: member.id }, member.endsOn, now);
+  const firstTime = member.status === "invited";
   await db.batch([
-    db.update(members).set({ status: "active" }).where(eq(members.id, member.id)),
-    // Their row on the Team and Members screens just changed.
-    db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
     db.insert(sessions).values(session.row),
-    db.insert(auditLog).values({
-      id: ulid(now),
-      teamId: team.id,
-      actorId: member.id,
-      action: "member.joined",
-      target: member.id,
-      at: now,
-    }),
+    ...(firstTime
+      ? [
+          db.update(members).set({ status: "active" }).where(eq(members.id, member.id)),
+          // Their row on the Team and Members screens just changed.
+          db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
+          db.insert(auditLog).values({
+            id: ulid(now),
+            teamId: team.id,
+            actorId: member.id,
+            action: "member.joined",
+            target: member.id,
+            at: now,
+          }),
+        ]
+      : []),
   ]);
-
-  await notifyAdmins(
-    runtimeFor(c),
-    { teamId: team.id, actorId: member.id },
-    { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
-    now,
-  );
+  if (firstTime) {
+    await notifyAdmins(
+      runtimeFor(c),
+      { teamId: team.id, actorId: member.id },
+      { kind: "joined", title: member.name, body: "joined the team", link: "/team" },
+      now,
+    );
+  }
 
   setSessionCookie(c, session.token, session.expiresAt, now);
-  return c.json<JoinResponse>({
+  return c.json<SignInResponse>({
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
     team: { name: team.name },
     projects: await projectNames(db, team.id, await loadAllowedProjectIds(db, member, team.id)),
@@ -136,6 +103,7 @@ me.get("/", async (c) => {
     team: { name: team.name },
     projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
     can: {
+      createTasks: canCreateTasks(c.var.auth),
       assignOthers: canAssignOthers(c.var.auth),
       editPrompts: canEditPrompts(c.var.auth),
     },

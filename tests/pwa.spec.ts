@@ -123,14 +123,14 @@ test.describe("offering to install", () => {
       hasTouch: true,
     });
     const page = await context.newPage();
-    await page.goto("/join");
+    await page.goto("/signin");
     const card = page.getByRole("region", { name: "Install TishU" });
     await expect(card).toContainText("Add to Home Screen");
-    await expect(card).toContainText("join from there");
+    await expect(card).toContainText("sign in from there");
     await expect(card).toContainText("keeps its own sign-in");
     await expect(card.getByRole("button")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: "tmp/join-390-iphone.png" });
+    await page.screenshot({ path: "tmp/signin-390-iphone.png" });
     await context.close();
   });
 

@@ -1,5 +1,5 @@
 import { addIstDays, istDateTime, istDay, nextWeeklyAt } from "@tishu/shared";
-import { and, asc, eq, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import type { Db } from "./db/client";
@@ -199,7 +199,11 @@ async function anyAdmin(db: Db, teamId: string) {
     .select({ id: members.id })
     .from(members)
     .where(
-      and(eq(members.teamId, teamId), eq(members.role, "admin"), ne(members.status, "revoked")),
+      and(
+        eq(members.teamId, teamId),
+        inArray(members.role, ["owner", "admin"]),
+        inArray(members.status, ["invited", "active"]),
+      ),
     )
     .limit(1);
   return admin?.id ?? null;

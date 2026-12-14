@@ -1,11 +1,14 @@
 import {
   ApiError,
+  canManageRole,
+  isManager,
   type MeResponse,
+  memberResponseSchema,
   okResponseSchema,
   type PairingCodeResponse,
   pairingCodeResponseSchema,
   queryKeys,
-  type Role,
+  ROLE_LABELS,
   type TeamResponse,
   teamResponseSchema,
   type UpdatePreferencesRequest,
@@ -22,7 +25,6 @@ import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 
-const ROLE_LABELS: Record<Role, string> = { admin: "Admin", member: "Member", intern: "Intern" };
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
 const card = "flex flex-col rounded-lg border border-border bg-card";
 const toggleRow =
@@ -88,7 +90,7 @@ function DevicesSection() {
     mutationFn: () => api.post(okResponseSchema, "/api/logout/all"),
     onSuccess: async () => {
       queryClient.clear();
-      await navigate({ to: "/join", replace: true });
+      await navigate({ to: "/signin", replace: true });
     },
   });
 
@@ -112,7 +114,7 @@ function DevicesSection() {
               type="button"
               onClick={() => {
                 const sure = window.confirm(
-                  "Sign out on every device, including this one? To get back in, you'll need a new code from an admin.",
+                  "Sign out on every device, including this one? You can sign in again with Google.",
                 );
                 if (sure) signOutAll.mutate();
               }}
@@ -132,7 +134,7 @@ function DevicesSection() {
   );
 }
 
-function InternSettings({
+function MemberSettings({
   settings,
 }: {
   settings: { internsCanEditPrompts: boolean; internsCanAssign: boolean };
@@ -155,7 +157,7 @@ function InternSettings({
 
   return (
     <section className="flex max-w-md flex-col gap-2.5">
-      <h2 className={sectionTitle}>Interns can</h2>
+      <h2 className={sectionTitle}>Members can</h2>
       <div className={card}>
         <label className={toggleRow}>
           View and copy prompts
@@ -334,21 +336,22 @@ export function Team() {
     queryFn: () => api.get(teamResponseSchema, "/api/team"),
   });
   const revoke = useMutation({
-    mutationFn: (id: string) => api.post(okResponseSchema, `/api/members/${id}/revoke`),
+    mutationFn: (id: string) => api.post(memberResponseSchema, `/api/members/${id}/revoke`),
     onSuccess: () => {
       setRevokeError(null);
       return queryClient.invalidateQueries({ queryKey: queryKeys.team });
     },
     onError: (error) =>
       setRevokeError(
-        error instanceof ApiError && error.code === "last_admin"
-          ? "A team needs at least one admin."
+        error instanceof ApiError && error.code === "last_owner"
+          ? "A team needs at least one owner."
           : "Couldn't revoke them. Try again.",
       ),
   });
 
   const data = team.data;
-  const isAdmin = data?.teamCode !== null && data?.teamCode !== undefined;
+  const yourRole = useMe()?.member.role;
+  const isAdmin = yourRole !== undefined && isManager(yourRole);
 
   return (
     // Team.dc.html is phone only. On a laptop it keeps the phone's order, with people on the left and settings on the right.
@@ -392,32 +395,29 @@ export function Team() {
                       <div className="text-xs text-muted-foreground">
                         {ROLE_LABELS[member.role]} ·{" "}
                         {!member.joined
-                          ? "Not joined yet"
+                          ? "Not signed in yet"
                           : member.notificationsOn
                             ? "Notifications on"
                             : "Notifications off"}
                       </div>
                     </div>
-                    {member.isOwner && (
-                      <span className="flex-none rounded-xs bg-accent px-2 py-[3px] text-xs font-semibold text-link">
-                        Owner
-                      </span>
-                    )}
-                    {isAdmin && member.id !== data.youId && !member.isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (
-                            window.confirm(`Revoke ${member.name}? All their devices sign out.`)
-                          ) {
-                            revoke.mutate(member.id);
-                          }
-                        }}
-                        className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger"
-                      >
-                        Revoke
-                      </button>
-                    )}
+                    {yourRole !== undefined &&
+                      member.id !== data.youId &&
+                      canManageRole(yourRole, member.role) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(`Revoke ${member.name}? All their devices sign out.`)
+                            ) {
+                              revoke.mutate(member.id);
+                            }
+                          }}
+                          className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger"
+                        >
+                          Revoke
+                        </button>
+                      )}
                   </div>
                 ))}
               </div>
@@ -433,21 +433,15 @@ export function Team() {
             <section className="flex max-w-md flex-col gap-2.5">
               <h2 className={sectionTitle}>Add someone</h2>
               <div className={`${card} gap-3 p-3.5`}>
-                <div className="flex min-h-[50px] items-center justify-between gap-2 rounded-lg bg-background px-3">
-                  <span className="text-sm font-semibold text-muted-foreground">Team code</span>
-                  <span className="font-mono text-[17px] font-bold tracking-[0.06em] break-all">
-                    {data.teamCode}
-                  </span>
-                </div>
                 <Link
                   to="/admin"
                   className="flex min-h-[46px] items-center justify-center rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground no-underline hover:text-button-foreground"
                 >
-                  + Add member &amp; get their code
+                  + Add member
                 </Link>
                 <div className="text-sm leading-normal text-muted-foreground">
-                  Fill in their name and projects. They join with the team code plus their own
-                  one-time member code.
+                  Add their name, Google email and projects. They sign in with Google using that
+                  address. No codes to share.
                 </div>
               </div>
             </section>
@@ -455,7 +449,7 @@ export function Team() {
           {isAdmin && <AdminLinks />}
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
-          {isAdmin && data && <InternSettings settings={data.settings} />}
+          {isAdmin && data && <MemberSettings settings={data.settings} />}
 
           <section className="flex max-w-md flex-col gap-2.5">
             <h2 className={sectionTitle}>Notifications</h2>

@@ -37,7 +37,7 @@ export function InstallCard({ beforeJoining = false }: { beforeJoining?: boolean
           <li>Choose Add to Home Screen.</li>
           <li>
             Open TishU from your Home Screen
-            {beforeJoining ? " and join from there." : "."}
+            {beforeJoining ? " and sign in from there." : "."}
           </li>
         </ol>
       )}
