@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, test } from "@playwright/test";
 import { chooseGoogleAccount, e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
+const LANDING_HEADING = "Know what your team is doing, in one screen.";
 
 /** Adds someone as the seeded owner and returns the email they sign in with. */
 async function newMember(request: APIRequestContext, name: string) {
@@ -16,8 +17,8 @@ async function newMember(request: APIRequestContext, name: string) {
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("every screen except Quick Send leads to /signin", async ({ page }) => {
-    for (const path of ["/", "/tasks", "/prompts", "/team", "/admin"]) {
+  test("every screen except Quick Send and the public page leads to /signin", async ({ page }) => {
+    for (const path of ["/tasks", "/prompts", "/team", "/admin"]) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/signin(\?.*)?$/);
     }
@@ -43,7 +44,7 @@ test.describe("signed out", () => {
     await page.goto("/signin");
     await chooseGoogleAccount(page, "owner@example.com", { unverified: true });
     await expect(page.getByRole("alert")).toHaveText("Google sign-in didn't work. Try again.");
-    await page.goto("/");
+    await page.goto("/tasks");
     await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   });
 
@@ -130,7 +131,11 @@ test("revoking someone signs them out on their next request", async ({ browser, 
   });
   expect(revoked.status()).toBe(200);
 
+  // Home becomes the public page for someone signed out (step 1.18); every other screen goes to sign-in.
   await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(LANDING_HEADING);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.goto("/tasks");
   await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   await context.close();
 });

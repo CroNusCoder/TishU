@@ -26,10 +26,11 @@ import { search } from "./routes/search";
 import { tasks } from "./routes/tasks";
 import { team } from "./routes/team";
 import { templates } from "./routes/templates";
+import { waitlist } from "./routes/waitlist";
 import type { AppEnv } from "./types";
 
 // Sign-in itself (/api/auth/*) can't need a session. Everything else under /api does, apart from these.
-const PUBLIC_PATHS = ["/api/health"];
+const PUBLIC_PATHS = ["/api/health", "/api/waitlist"];
 
 // Room for the largest Quick Send clip. File uploads have their own limit, in routes/files.ts.
 const MAX_BODY_BYTES = 256 * 1024;
@@ -120,6 +121,7 @@ app.route("/api/prompts", prompts);
 app.route("/api/guides", guides);
 app.route("/api/checkins", checkins);
 app.route("/api/templates", templates);
+app.route("/api/waitlist", waitlist);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 

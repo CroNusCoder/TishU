@@ -75,6 +75,26 @@ jobs:
       - name: End-to-end tests
         run: pnpm e2e
 
+      # Step 1.18: Lighthouse on the public page, as the Worker serves the built app. Reports performance and
+      # accessibility, and fails below 90 for accessibility.
+      - name: Lighthouse on the public page
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm dev > tmp/lighthouse-dev.log 2>&1 &
+          for _ in $(seq 1 60); do curl -sf http://localhost:8787/api/health > /dev/null && break; sleep 2; done
+          CHROME="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          pnpm dlx lighthouse@13.8.0 http://localhost:8787/ --chrome-path="$CHROME" \
+            --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility \
+            --output=json --output-path=tmp/lighthouse.json --quiet
+          node scripts/lighthouse-report.mjs tmp/lighthouse.json
+
+      # TEMPORARY (step 1.18): takes the landing page screenshots and prints them, to be committed. Removed after.
+      - name: Landing screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          LANDING_SHOTS=1 pnpm exec playwright test tests/landing-shots.spec.ts
+          for f in apps/web/public/landing/*.jpg; do echo "SHOT-BEGIN $f"; base64 -w 0 "$f"; echo; echo "SHOT-END $f"; done
+
       # Screenshots the steps ask for (390 and 1280 px, light and dark) and any failure traces.
       - name: Keep screenshots and traces
         if: ${{ !cancelled() }}

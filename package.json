@@ -21,7 +21,9 @@
     "admin:bootstrap": "pnpm --filter @tishu/worker admin:bootstrap",
     "backup": "pnpm --filter @tishu/worker backup",
     "restore-backup": "pnpm --filter @tishu/worker restore-backup",
-    "load-test": "pnpm --filter @tishu/worker load-test"
+    "load-test": "pnpm --filter @tishu/worker load-test",
+    "waitlist:export": "pnpm --filter @tishu/worker waitlist:export",
+    "landing:shots": "node scripts/landing-shots.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

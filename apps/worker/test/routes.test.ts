@@ -30,6 +30,10 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "GET /api/auth/google/fake": { access: "public", rule: "local only; 404 anywhere else" },
   "GET /api/auth/google/fake/approve": { access: "public", rule: "local only; 404 anywhere else" },
   "POST /api/auth/signout": { access: "public", rule: "deletes only the session it was sent with" },
+  "POST /api/waitlist": {
+    access: "public",
+    rule: "honeypot; 5 an hour per address and 200 an hour in all, in D1; same answer for new, repeat and bot",
+  },
 
   "GET /api/me": { access: "session", rule: "own member" },
   "PATCH /api/me/preferences": { access: "session", rule: "own member" },
