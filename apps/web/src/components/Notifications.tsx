@@ -1,8 +1,4 @@
 import {
-  addIstDays,
-  formatIstTime,
-  formatIstWeekdayDay,
-  istDay,
   listNotificationsResponseSchema,
   type NotificationFilter,
   type NotificationItem,
@@ -16,7 +12,8 @@ import { useState } from "react";
 import { BackIcon, BellIcon } from "@/components/icons";
 import { PushOnLine } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
-import { unreadQuery } from "@/lib/notifications";
+import { timeLabel, unreadQuery } from "@/lib/notifications";
+import { useTeamTimeZone } from "@/lib/me";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +26,7 @@ const SUMMARY = { glyph: "☰", tone: "bg-muted text-secondary-foreground" };
 
 const ICONS: Record<NotificationKind, { glyph: string; tone: string }> = {
   assigned: UPDATE,
+  deadline: SOON,
   mention: COMMENT,
   comment: COMMENT,
   started: UPDATE,
@@ -50,18 +48,6 @@ const FILTERS: { value: NotificationFilter; label: string }[] = [
   { value: "updates", label: "Updates" },
 ];
 
-function timeLabel(item: NotificationItem, now: number) {
-  const day = istDay(item.createdAt);
-  const today = istDay(now);
-  const when =
-    day === today
-      ? formatIstTime(item.createdAt)
-      : day === addIstDays(today, -1)
-        ? `${formatIstWeekdayDay(item.createdAt).split(" ")[0]} ${formatIstTime(item.createdAt)}`
-        : formatIstWeekdayDay(item.createdAt);
-  return item.kind === "summary" ? `${when} · daily summary` : when;
-}
-
 function Row({
   item,
   first,
@@ -74,6 +60,7 @@ function Row({
   onOpen: () => void;
 }) {
   const router = useRouter();
+  const timeZone = useTeamTimeZone();
   const unread = item.readAt === null;
   const icon = ICONS[item.kind];
   const content = (
@@ -91,7 +78,7 @@ function Row({
         <span className="text-base leading-[1.4] break-words text-foreground">
           <b className="font-semibold">{item.title}</b> {item.body}
         </span>
-        <span className="text-xs text-muted-foreground">{timeLabel(item, now)}</span>
+        <span className="text-xs text-muted-foreground">{timeLabel(item, now, timeZone)}</span>
       </span>
       {unread && (
         <span
