@@ -17,6 +17,8 @@ import {
   type TaskPriority,
   type TaskStatus,
   zonedDay,
+  can,
+  canMoveStatus,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -32,18 +34,21 @@ import {
   PaperclipIcon,
 } from "@/components/icons";
 import { Markdown } from "@/components/Markdown";
+import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
 import { guideProse } from "@/lib/guides";
-import { managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "bg-muted text-secondary-foreground",
   doing: "bg-warn-soft text-warn",
+  submitted: "bg-accent text-link",
+  changes_requested: "bg-warn-soft text-warn",
   done: "bg-ok-soft text-ok",
 };
 const PRIORITY: Record<TaskPriority, { label: string; tone: string }> = {
@@ -443,11 +448,22 @@ function MoreMenu({ task }: { task: Task }) {
 
 function Properties({ task, now, timeZone }: { task: Task; now: number; timeZone: string }) {
   const setStatus = useSetTaskStatus();
+  const actor = actorOf(useMe());
+  // The same rule the server uses (step 1.13): only the moves this member may make are offered.
+  const who = {
+    works: task.can.work,
+    reviews: actor !== null && can(actor, "review_submission", task),
+    needsReview: task.reviewerId !== null,
+  };
+  const choices = TASK_STATUSES.filter(
+    (status) => status === task.status || canMoveStatus(task.status, status, who),
+  );
+  const canChange = choices.length > 1;
   return (
     <div className="flex flex-col text-base">
-      <div className={cn(row, task.can.work && "min-h-11")}>
+      <div className={cn(row, canChange && "min-h-11")}>
         <span className={rowLabel}>Status</span>
-        {task.can.work ? (
+        {canChange ? (
           <select
             aria-label="Status"
             value={task.status}
@@ -459,7 +475,7 @@ function Properties({ task, now, timeZone }: { task: Task; now: number; timeZone
             }
             className={cn(pill, "min-h-11 cursor-pointer", STATUS_TONE[task.status])}
           >
-            {TASK_STATUSES.map((status) => (
+            {choices.map((status) => (
               <option key={status} value={status}>
                 {STATUS_LABELS[status]}
               </option>
@@ -722,7 +738,8 @@ export function TaskDetail({ id }: { id: string }) {
 
             <GuideBlock guides={task.guides} />
 
-            {/* Step 1.13 puts the Submit for review button here. */}
+            <ReviewPanel task={task} />
+
             <Checklist task={task} />
 
             <FilesBlock task={task} upload={upload} now={now} />

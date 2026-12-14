@@ -1,4 +1,6 @@
 import {
+  HANDED_IN_STATUSES,
+  isHandedIn,
   endOfIstDay,
   formatDue,
   formatIstTime,
@@ -6,7 +8,7 @@ import {
   istDay,
   quietHoursEnd,
 } from "@tishu/shared";
-import { and, asc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
@@ -177,7 +179,7 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
   for (const row of due) {
     // Marked first, so a crash can't send it twice. A reminder lost to a crash matters less than one repeated every 5 minutes.
     await db.update(reminders).set({ sentAt: now }).where(eq(reminders.id, row.id));
-    if (row.status === "done" || row.archivedAt !== null) continue;
+    if (isHandedIn(row.status) || row.archivedAt !== null) continue;
 
     if (row.kind.endsWith("_push")) {
       budget.left -= 1;
@@ -231,7 +233,7 @@ async function sendSummaries(runtime: Runtime, now: number, budget: Budget, sinc
     WHERE m.status = 'active' AND m.notify_summary = 1
       AND EXISTS (
         SELECT 1 FROM tasks t
-        WHERE t.assignee_id = m.id AND t.team_id = m.team_id AND t.status <> 'done'
+        WHERE t.assignee_id = m.id AND t.team_id = m.team_id AND t.status NOT IN ('submitted', 'done')
           AND t.archived_at IS NULL AND t.due_at IS NOT NULL AND t.due_at <= ${endOfToday}
       )
       AND NOT EXISTS (
@@ -248,7 +250,7 @@ async function sendSummaries(runtime: Runtime, now: number, budget: Budget, sinc
         and(
           eq(tasks.assigneeId, person.id),
           eq(tasks.teamId, person.team_id),
-          ne(tasks.status, "done"),
+          notInArray(tasks.status, [...HANDED_IN_STATUSES]),
           isNull(tasks.archivedAt),
           lte(tasks.dueAt, endOfToday),
         ),

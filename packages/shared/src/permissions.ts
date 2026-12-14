@@ -64,6 +64,8 @@ export interface Resource {
   targetRole?: Role;
   assigneeId?: string | null;
   createdBy?: string | null;
+  /** The task's named reviewer (step 1.13). */
+  reviewerId?: string | null;
   part?: "details" | "status" | "checklist";
 }
 
@@ -75,6 +77,8 @@ const inOwnBranch: Rule = (actor, { projectId }) =>
   projectId != null && actor.ownBranchIds.includes(projectId);
 const assignedToThem: Rule = (actor, { assigneeId }) =>
   assigneeId != null && assigneeId === actor.id;
+const namedReviewer: Rule = (actor, { reviewerId }) =>
+  reviewerId != null && reviewerId === actor.id;
 const ticks: Rule = (_actor, { part }) => part === "status" || part === "checklist";
 
 /** The step 1.07 table. A row per action, a cell per role. */
@@ -115,7 +119,14 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     member: (a, r) => r.createdBy === a.id || (assignedToThem(a, r) && ticks(a, r)),
     guest: no,
   },
-  review_submission: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  // The task's named reviewer may review it, whatever their role but guest (step 1.13).
+  review_submission: {
+    owner: yes,
+    admin: yes,
+    lead: (a, r) => inOwnBranch(a, r) || namedReviewer(a, r),
+    member: namedReviewer,
+    guest: no,
+  },
   write_guides: {
     owner: yes,
     admin: yes,

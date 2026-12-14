@@ -1,5 +1,5 @@
-import { dueBucketIn, type HomeResponse, homeWeekEnd } from "@tishu/shared";
-import { and, eq, isNotNull, lte, ne } from "drizzle-orm";
+import { dueBucketIn, HANDED_IN_STATUSES, type HomeResponse, homeWeekEnd } from "@tishu/shared";
+import { and, eq, isNotNull, lte, notInArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db/client";
 import { tasks } from "../db/schema";
@@ -19,13 +19,20 @@ home.get("/", async (c) => {
     projectIds: await allowedProjectIds(),
     where: and(
       eq(tasks.assigneeId, member.id),
-      ne(tasks.status, "done"),
+      notInArray(tasks.status, [...HANDED_IN_STATUSES]),
       isNotNull(tasks.dueAt),
       lte(tasks.dueAt, lastDay),
     ),
   });
+  // Handed in and waiting on this member as the named reviewer (step 1.13). A separate query: folded into the one
+  // above with OR, SQLite stops using either index and reads every task in the team.
+  const toReview = await selectTaskSummaries(getDb(c.env), {
+    teamId: team.id,
+    projectIds: await allowedProjectIds(),
+    where: and(eq(tasks.reviewerId, member.id), eq(tasks.status, "submitted")),
+  });
 
-  const body: HomeResponse = { overdue: [], today: [], week: [] };
+  const body: HomeResponse = { toReview, overdue: [], today: [], week: [] };
   // One person's tasks for a week, so a short list: cheaper sorted here than in SQL.
   rows.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0) || a.id.localeCompare(b.id));
   for (const row of rows) {

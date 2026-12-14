@@ -2,8 +2,10 @@ import { z } from "zod";
 import { attachmentSchema } from "./files";
 import { MAX_TASK_GUIDES, resolvedGuideSchema } from "./guides";
 import { idSchema } from "./members";
+import { taskReviewSchema } from "./review";
 
-export const TASK_STATUSES = ["todo", "doing", "done"] as const;
+/** "doing" is In progress. Submitted and changes_requested are the review loop (step 1.13). */
+export const TASK_STATUSES = ["todo", "doing", "submitted", "changes_requested", "done"] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
@@ -99,6 +101,8 @@ export const taskSummarySchema = z.object({
   assigneeId: z.string().nullable(),
   assigneeName: z.string().nullable(),
   createdBy: z.string(),
+  /** Who checks the work (step 1.13). Null: nobody, so the assignee marks it done. */
+  reviewerId: z.string().nullable(),
   promptId: z.string().nullable(),
   promptTitle: z.string().nullable(),
 });
@@ -108,6 +112,8 @@ export const listTasksResponseSchema = z.object({ tasks: z.array(taskSummarySche
 export type ListTasksResponse = z.infer<typeof listTasksResponseSchema>;
 
 export const homeResponseSchema = z.object({
+  /** Work handed in that waits on this member as the task's reviewer, oldest first (step 1.13). */
+  toReview: z.array(taskSummarySchema),
   overdue: z.array(taskSummarySchema),
   today: z.array(taskSummarySchema),
   week: z.array(taskSummarySchema),
@@ -151,6 +157,8 @@ export const taskDetailSchema = taskSummarySchema.extend({
   remindBefore: z.boolean(),
   remindAtDeadline: z.boolean(),
   checklist: z.array(checklistItemSchema),
+  /** Handing in and review (step 1.13). */
+  review: taskReviewSchema,
   checklistDone: z.number(),
   checklistTotal: z.number(),
   comments: z.array(commentSchema),

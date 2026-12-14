@@ -1,6 +1,11 @@
 import {
   addChecklistItemRequestSchema,
   can,
+  canMoveStatus,
+  reviewTaskRequestSchema,
+  type ReviewTaskRequest,
+  submitTaskRequestSchema,
+  type SubmitTaskResponse,
   createCommentRequestSchema,
   createTaskRequestSchema,
   findMentionIds,
@@ -14,7 +19,7 @@ import {
   setTaskGuidesRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
@@ -30,12 +35,15 @@ import {
   prompts,
   reminders,
   promptVersions,
+  reviews,
+  submissions,
   taskGuides,
   tasks as tasksTable,
   teams,
 } from "../db/schema";
-import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
+import { apiError, describeError, isUniqueViolation, parseJson, parseQuery } from "../lib/http";
 import { checkPickedGuides, replacePickedGuides, resolveTaskGuides } from "../lib/guides";
+import { loadTaskReview, mayReview, maySubmit, moverFor } from "../lib/review";
 import { nextTaskNumber } from "../lib/task-numbers";
 import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
@@ -95,7 +103,9 @@ type TaskAction =
   | "checklist.updated"
   | "checklist.removed"
   | "comment.added"
-  | "task.guides_set";
+  | "task.guides_set"
+  | "task.submitted"
+  | "task.reviewed";
 
 /** One audit row for a change to a task or something on it. Goes in the same batch as the change. */
 const audit = (
@@ -373,6 +383,7 @@ tasks.get("/:id", async (c) => {
     promptVersionId: task.promptVersionId,
     promptVersion: prompt?.version ?? null,
     checklist: items.map(({ id, label, done, sort }) => ({ id, label, done, sort })),
+    review: await loadTaskReview(db, teamId, actor, task),
     checklistDone: items.filter((item) => item.done).length,
     checklistTotal: items.length,
     comments: commentRows.toReversed().map((comment) => ({
@@ -408,9 +419,14 @@ tasks.patch("/:id", async (c) => {
   const task = await findVisibleTask(db, auth, c.req.param("id"));
 
   const { status, doneExample, ...fields } = body;
-  if (status !== undefined) await ensure(auth, "edit_task", taskResource(task, "status"));
   if (Object.keys(fields).length > 0 || doneExample !== undefined)
     await ensure(auth, "edit_task", taskResource(task, "details"));
+  if (status !== undefined) {
+    // Step 1.13: who may move it depends on the review loop. The named reviewer counts, even without edit rights.
+    const who = moverFor(await actorFor(auth), task);
+    if (!who.works && !who.reviews) await ensure(auth, "edit_task", taskResource(task, "status"));
+    if (!canMoveStatus(task.status, status, who)) throw apiError(409, "status_not_allowed");
+  }
   if (fields.assigneeId !== undefined && fields.assigneeId !== task.assigneeId) {
     const projectId = fields.projectId ?? task.projectId;
     // Whoever made a task may hand it to anyone they could have made it for.
@@ -533,6 +549,135 @@ tasks.patch("/:id", async (c) => {
     });
   }
   return c.json({ ok: true });
+});
+
+/** Hands the work in for review (step 1.13). Only the assignee, and only when the task has a reviewer. */
+tasks.post("/:id/submit", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, submitTaskRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  const actor = await actorFor(auth);
+
+  if (task.assigneeId !== actor.id || actor.role === "guest") throw apiError(403, "forbidden");
+  if (task.reviewerId === null) throw apiError(409, "no_reviewer");
+  if (!maySubmit(actor, task)) throw apiError(409, "status_not_allowed");
+
+  const [[rounds], [unchecked]] = await db.batch([
+    db
+      .select({ n: count() })
+      .from(submissions)
+      .where(and(eq(submissions.taskId, task.id), eq(submissions.teamId, auth.team.id))),
+    db
+      .select({ n: count() })
+      .from(checklistItems)
+      .where(
+        and(
+          eq(checklistItems.taskId, task.id),
+          eq(checklistItems.teamId, auth.team.id),
+          eq(checklistItems.done, false),
+        ),
+      ),
+  ]);
+  const round = (rounds?.n ?? 0) + 1;
+
+  await db
+    .batch([
+      // Goes first: a second hand-in racing this one for the same round fails here, before the task changes.
+      db.insert(submissions).values({
+        id: ulid(now),
+        teamId: auth.team.id,
+        taskId: task.id,
+        memberId: actor.id,
+        noteMd: body.note,
+        links: body.links,
+        round,
+        createdAt: now,
+      }),
+      db
+        .update(tasksTable)
+        .set({ status: "submitted", doneAt: null, updatedAt: now })
+        .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+      touchTeam(db, auth.team.id, now),
+      audit(db, auth, "task.submitted", task.id, now, { round, links: body.links.length }),
+      // Handed in, so the deadline reminders stop.
+      ...rewriteReminders(db, { ...task, status: "submitted" }, now),
+    ])
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error)) throw apiError(409, "edited_elsewhere");
+      throw error;
+    });
+
+  await notifyAboutTask(runtimeFor(c), auth, task, [task.reviewerId], {
+    kind: "submitted",
+    title: auth.member.name,
+    body: `handed in "${task.title}" for review`,
+  });
+  return c.json<SubmitTaskResponse>({ round, uncheckedItems: unchecked?.n ?? 0 });
+});
+
+/** Approves the latest hand-in or asks for changes (step 1.13). */
+tasks.post("/:id/review", async (c) => {
+  const auth = c.var.auth;
+  const body: Required<ReviewTaskRequest> = await parseJson(c, reviewTaskRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  const actor = await actorFor(auth);
+
+  if (!mayReview(actor, task)) throw apiError(403, "forbidden");
+  if (task.status !== "submitted") throw apiError(409, "status_not_allowed");
+  const [latest] = await db
+    .select({ id: submissions.id, round: submissions.round })
+    .from(submissions)
+    .where(and(eq(submissions.taskId, task.id), eq(submissions.teamId, auth.team.id)))
+    .orderBy(desc(submissions.round))
+    .limit(1);
+  if (!latest) throw apiError(409, "status_not_allowed");
+
+  const approved = body.decision === "approved";
+  const status = approved ? "done" : "changes_requested";
+  // Kept from the first approval, so reopening and approving again doesn't change it.
+  const acceptedFirstTime = approved
+    ? (task.acceptedFirstTime ?? latest.round === 1)
+    : task.acceptedFirstTime;
+
+  await db
+    .batch([
+      // Goes first: one review per hand-in, so a second reviewer answering at the same time fails here.
+      db.insert(reviews).values({
+        id: ulid(now),
+        teamId: auth.team.id,
+        submissionId: latest.id,
+        reviewerId: actor.id,
+        decision: body.decision,
+        noteMd: body.note,
+        createdAt: now,
+      }),
+      db
+        .update(tasksTable)
+        .set({ status, doneAt: approved ? now : null, acceptedFirstTime, updatedAt: now })
+        .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+      touchTeam(db, auth.team.id, now),
+      audit(db, auth, "task.reviewed", task.id, now, {
+        decision: body.decision,
+        round: latest.round,
+      }),
+      // Sent back with changes, so the deadline counts again; approved, so it doesn't.
+      ...rewriteReminders(db, { ...task, status }, now),
+    ])
+    .catch((error: unknown) => {
+      if (isUniqueViolation(error)) throw apiError(409, "already_reviewed");
+      throw error;
+    });
+
+  await notifyAboutTask(runtimeFor(c), auth, task, [task.assigneeId], {
+    kind: "reviewed",
+    title: auth.member.name,
+    body: approved ? `approved "${task.title}"` : `asked for changes on "${task.title}"`,
+  });
+  return c.json({ status, acceptedFirstTime: acceptedFirstTime === true });
 });
 
 /** Replaces the guides picked for a task. Sharing a guide here needs the right to edit the task and to read the guide. */

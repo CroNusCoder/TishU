@@ -1,13 +1,6 @@
-import {
-  dueBucketIn,
-  listTasksResponseSchema,
-  queryKeys,
-  TASK_STATUSES,
-  type TaskStatus,
-  type TaskSummary,
-} from "@tishu/shared";
+import { dueBucketIn, listTasksResponseSchema, queryKeys, type TaskSummary } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarIcon, ClockIcon, SearchIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -20,14 +13,18 @@ import {
   stretchedLink,
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import {
-  canWork,
+  BOARD_COLUMNS,
+  type BoardColumn,
+  type CardAction,
+  cardAction,
   DUE_CHIP,
   dueText,
   dueTone,
   filterOptions,
   filterTasks,
+  inColumn,
   NOBODY,
   STATUS_LABELS,
   useSetTaskStatus,
@@ -36,11 +33,15 @@ import { cn } from "@/lib/utils";
 
 type Scope = "everyone" | "mine";
 
-const NEXT_STATUS: Record<TaskStatus, { label: string; status: TaskStatus }> = {
-  todo: { label: "Start", status: "doing" },
-  doing: { label: "Mark done", status: "done" },
-  done: { label: "Reopen", status: "todo" },
-};
+/** A small chip for the statuses that share a column with another, so the card says which it is. */
+function StatusChip({ task }: { task: TaskSummary }) {
+  if (task.status !== "changes_requested") return null;
+  return (
+    <span className="rounded-xs bg-warn-soft px-1.5 py-0.5 text-xs font-semibold text-warn">
+      {STATUS_LABELS[task.status]}
+    </span>
+  );
+}
 
 const scopeSelect =
   "min-h-11 cursor-pointer rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground md:rounded-lg md:text-base";
@@ -49,16 +50,15 @@ function PhoneCard({
   task,
   now,
   timeZone,
+  action,
   onAction,
-  showAction,
 }: {
   task: TaskSummary;
   now: number;
   timeZone: string;
-  onAction: () => void;
-  showAction: boolean;
+  action: CardAction | null;
+  onAction: (action: CardAction) => void;
 }) {
-  const next = NEXT_STATUS[task.status];
   const done = task.status === "done";
   return (
     <div
@@ -96,20 +96,21 @@ function PhoneCard({
           <ClockIcon size={14} />
           {dueText(task, now, { timeZone })}
         </span>
+        <StatusChip task={task} />
       </div>
-      {(task.promptTitle || showAction) && (
+      {(task.promptTitle || action) && (
         <div className="flex items-center justify-between gap-2.5">
           {task.promptTitle ? <PromptChip title={task.promptTitle} id={task.promptId} /> : <span />}
-          {showAction && (
+          {action && (
             <button
               type="button"
-              onClick={onAction}
+              onClick={() => onAction(action)}
               className={cn(
                 aboveStretch,
                 "min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground",
               )}
             >
-              {next.label}
+              {action.label}
             </button>
           )}
         </div>
@@ -140,6 +141,11 @@ function BoardCard({ task, now, timeZone }: { task: TaskSummary; now: number; ti
         {task.title}
       </Link>
       {task.promptTitle && <PromptChip title={task.promptTitle} id={task.promptId} />}
+      {task.status === "changes_requested" && (
+        <div>
+          <StatusChip task={task} />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
           {task.assigneeName && (
@@ -175,7 +181,9 @@ function summaryLine(tasks: TaskSummary[], now: number, timeZone: string) {
 export function Tasks() {
   const me = useMe();
   const [scope, setScope] = useState<Scope>("everyone");
-  const [tab, setTab] = useState<TaskStatus>("todo");
+  const [tab, setTab] = useState<BoardColumn>("todo");
+  const navigate = useNavigate();
+  const actor = actorOf(me);
   const [filter, setFilter] = useState("");
   const [projectId, setProjectId] = useState("");
   const [personId, setPersonId] = useState("");
@@ -196,7 +204,12 @@ export function Tasks() {
   const words = filter.trim();
   const filtered = Boolean(words || project || person);
   const tasks = filterTasks(all, { words, projectId: project, personId: person });
-  const inStatus = (status: TaskStatus) => tasks.filter((t) => t.status === status);
+  const inStatus = (column: BoardColumn) => tasks.filter((t) => inColumn(column, t.status));
+  const act = (task: TaskSummary, action: CardAction) => {
+    if (action.kind === "status") setStatus.mutate({ id: task.id, status: action.status });
+    // Handing in and reviewing need a note, so they happen on the task.
+    else void navigate({ to: "/tasks/$id", params: { id: task.id }, hash: "review" });
+  };
 
   const scopePicker = (
     <select
@@ -274,22 +287,23 @@ export function Tasks() {
           <div
             role="tablist"
             aria-label="Task status"
-            className="grid grid-cols-3 gap-1 rounded-md border border-border bg-card p-1"
+            className="flex gap-1 overflow-x-auto rounded-md border border-border bg-card p-1"
           >
-            {TASK_STATUSES.map((status) => (
+            {/* Four columns don't fit a phone's width with their counts, so the tabs scroll sideways. */}
+            {BOARD_COLUMNS.map((column) => (
               <button
-                key={status}
+                key={column.key}
                 type="button"
                 role="tab"
-                aria-selected={tab === status}
-                onClick={() => setTab(status)}
+                aria-selected={tab === column.key}
+                onClick={() => setTab(column.key)}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-sm text-sm font-semibold",
-                  tab === status ? "bg-accent text-foreground" : "text-muted-foreground",
+                  "min-h-11 flex-1 cursor-pointer rounded-sm px-3 text-sm font-semibold whitespace-nowrap",
+                  tab === column.key ? "bg-accent text-foreground" : "text-muted-foreground",
                 )}
               >
-                {STATUS_LABELS[status]}
-                {list.data ? ` · ${inStatus(status).length}` : ""}
+                {column.label}
+                {list.data ? ` · ${inStatus(column.key).length}` : ""}
               </button>
             ))}
           </div>
@@ -315,7 +329,9 @@ export function Tasks() {
                   ? "Nothing finished yet."
                   : tab === "doing"
                     ? "Nothing in progress. Start something from To do."
-                    : "Nothing to do. Add a task when something comes up."}
+                    : tab === "review"
+                      ? "Nothing waiting for review."
+                      : "Nothing to do. Add a task when something comes up."}
             </p>
           )}
           {inStatus(tab).map((task) => (
@@ -324,8 +340,8 @@ export function Tasks() {
               task={task}
               now={now}
               timeZone={timeZone}
-              showAction={canWork(me, task)}
-              onAction={() => setStatus.mutate({ id: task.id, status: NEXT_STATUS[tab].status })}
+              action={cardAction(actor, task)}
+              onAction={(action) => act(task, action)}
             />
           ))}
         </div>
@@ -367,25 +383,25 @@ export function Tasks() {
           </p>
         )}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4">
-          {TASK_STATUSES.map((status) => (
+          {BOARD_COLUMNS.map((column) => (
             <section
-              key={status}
-              aria-label={STATUS_LABELS[status]}
+              key={column.key}
+              aria-label={column.label}
               className="flex flex-col gap-2.5 rounded-lg bg-muted p-3"
             >
               <h2 className="flex items-center gap-2 px-1.5 py-1 text-base font-bold">
-                {STATUS_LABELS[status]}
+                {column.label}
                 <span className="rounded-lg bg-card px-2 py-px text-xs font-semibold text-muted-foreground">
-                  {inStatus(status).length}
+                  {inStatus(column.key).length}
                 </span>
               </h2>
               {list.isPending && <ListSkeleton rows={2} />}
-              {list.data && inStatus(status).length === 0 && (
+              {list.data && inStatus(column.key).length === 0 && (
                 <p className="px-1.5 pb-1 text-sm text-secondary-foreground">
                   {filtered ? "No tasks match that." : "Nothing here yet."}
                 </p>
               )}
-              {inStatus(status).map((task) => (
+              {inStatus(column.key).map((task) => (
                 <BoardCard key={task.id} task={task} now={now} timeZone={timeZone} />
               ))}
             </section>

@@ -24,16 +24,11 @@ import {
   teams,
 } from "../db/schema";
 import { canReadGuide, canWriteGuide, readableOnly } from "../lib/guides";
-import { apiError, parseJson, parseQuery } from "../lib/http";
+import { apiError, isUniqueViolation, parseJson, parseQuery } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
 
 const MAX_GUIDES = 500;
 
-/** D1 wraps the SQLite error, so look through the causes for its text. */
-function describeCause(error: Error): string {
-  const cause = error.cause instanceof Error ? ` ${describeCause(error.cause)}` : "";
-  return `${error.message}${cause}`;
-}
 const MAX_VERSIONS = 100;
 
 type GuideAction = "guide.created" | "guide.updated" | "guide.restored" | "guide.archived";
@@ -307,7 +302,7 @@ guides.patch("/:id", async (c) => {
       touchTeam(db, auth.team.id, now),
     ])
     .catch((error: unknown) => {
-      if (error instanceof Error && /UNIQUE|PRIMARY KEY/i.test(describeCause(error))) {
+      if (isUniqueViolation(error)) {
         throw apiError(409, "edited_elsewhere");
       }
       throw error;

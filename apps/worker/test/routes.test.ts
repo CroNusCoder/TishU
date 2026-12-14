@@ -80,8 +80,16 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "GET /api/tasks": { access: "session", rule: "allowed projects" },
   "POST /api/tasks": { access: "session", rule: 'can("create_task")' },
   "GET /api/tasks/:id": { access: "session", rule: "allowed projects" },
-  "PATCH /api/tasks/:id": { access: "session", rule: 'can("edit_task") and can("assign_task")' },
+  "PATCH /api/tasks/:id": {
+    access: "session",
+    rule: 'can("edit_task") and can("assign_task"); status moves by canMoveStatus',
+  },
   "POST /api/tasks/:id/archive": { access: "session", rule: 'can("edit_task")' },
+  "POST /api/tasks/:id/submit": {
+    access: "session",
+    rule: "the assignee, when there's a reviewer",
+  },
+  "POST /api/tasks/:id/review": { access: "session", rule: 'can("review_submission")' },
   "PUT /api/tasks/:id/guides": {
     access: "session",
     rule: 'can("edit_task", details) and can read each guide',

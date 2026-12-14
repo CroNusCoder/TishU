@@ -1,6 +1,15 @@
-import type { TaskSummary } from "@tishu/shared";
+import { type Actor, DEFAULT_TEAM_SETTINGS, type TaskSummary } from "@tishu/shared";
 import { describe, expect, it } from "vitest";
-import { dueText, dueTone, filterOptions, filterTasks, NOBODY } from "./tasks";
+import {
+  BOARD_COLUMNS,
+  cardAction,
+  dueText,
+  dueTone,
+  filterOptions,
+  filterTasks,
+  inColumn,
+  NOBODY,
+} from "./tasks";
 
 const task = (over: Partial<TaskSummary>): TaskSummary =>
   ({
@@ -17,6 +26,7 @@ const task = (over: Partial<TaskSummary>): TaskSummary =>
     assigneeId: null,
     assigneeName: null,
     createdBy: "m1",
+    reviewerId: null,
     promptId: null,
     promptTitle: null,
     checklistTotal: 0,
@@ -85,5 +95,78 @@ describe("deadlines in the team's timezone (step 1.11)", () => {
     expect(dueText(t, now, { timeZone: "America/New_York" })).toBe("Today, 9:00 PM");
     expect(dueTone(t, now, "Asia/Kolkata")).toBe("plain");
     expect(dueText(t, now)).toBe("Tomorrow, 6:30 AM");
+  });
+});
+
+const person = (id: string, role: Actor["role"]): Actor => ({
+  id,
+  role,
+  settings: DEFAULT_TEAM_SETTINGS,
+  ownBranchIds: [],
+});
+
+describe("board columns", () => {
+  it("put every status in exactly one column, changes asked with in progress", () => {
+    const statuses = ["todo", "doing", "submitted", "changes_requested", "done"] as const;
+    for (const status of statuses) {
+      expect(BOARD_COLUMNS.filter((c) => inColumn(c.key, status)).length, status).toBe(1);
+    }
+    expect(inColumn("doing", "changes_requested")).toBe(true);
+    expect(inColumn("review", "submitted")).toBe(true);
+  });
+});
+
+describe("cardAction", () => {
+  const intern = person("m-intern", "member");
+  const boss = person("m-boss", "owner");
+  const reviewed = { assigneeId: "m-intern", createdBy: "m-boss", reviewerId: "m-boss" };
+
+  it("starts, then hands in when someone else checks the work", () => {
+    expect(cardAction(intern, task({ ...reviewed, status: "todo" }))).toEqual({
+      kind: "status",
+      label: "Start",
+      status: "doing",
+    });
+    expect(cardAction(intern, task({ ...reviewed, status: "doing" }))).toEqual({
+      kind: "open",
+      label: "Hand in",
+    });
+    expect(cardAction(intern, task({ ...reviewed, status: "changes_requested" }))).toEqual({
+      kind: "open",
+      label: "Hand in",
+    });
+    expect(cardAction(intern, task({ ...reviewed, status: "submitted" }))).toBeNull();
+    expect(cardAction(intern, task({ ...reviewed, status: "done" }))).toBeNull();
+  });
+
+  it("marks done straight away when nobody reviews", () => {
+    const own = { ...reviewed, reviewerId: null };
+    expect(cardAction(intern, task({ ...own, status: "doing" }))).toEqual({
+      kind: "status",
+      label: "Mark done",
+      status: "done",
+    });
+    expect(cardAction(intern, task({ ...own, status: "done" }))).toMatchObject({
+      label: "Reopen",
+    });
+  });
+
+  it("offers the reviewer Review, Mark done and Reopen", () => {
+    expect(cardAction(boss, task({ ...reviewed, status: "submitted" }))).toEqual({
+      kind: "open",
+      label: "Review",
+    });
+    expect(cardAction(boss, task({ ...reviewed, status: "doing" }))).toMatchObject({
+      label: "Mark done",
+    });
+    expect(cardAction(boss, task({ ...reviewed, status: "done" }))).toMatchObject({
+      label: "Reopen",
+    });
+  });
+
+  it("offers nothing to someone with no say, or while signed out", () => {
+    const other = person("m-other", "member");
+    expect(cardAction(other, task({ ...reviewed, status: "todo" }))).toBeNull();
+    expect(cardAction(null, task({ ...reviewed, status: "todo" }))).toBeNull();
   });
 });

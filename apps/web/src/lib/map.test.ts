@@ -55,6 +55,7 @@ const task = (fields: Partial<TaskSummary>): TaskSummary => ({
   assigneeId: "a",
   assigneeName: "Asha Rao",
   createdBy: "x",
+  reviewerId: null,
   promptId: null,
   promptTitle: null,
   ...fields,

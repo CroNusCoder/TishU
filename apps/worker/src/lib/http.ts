@@ -37,3 +37,13 @@ export function parseQuery<T extends z.ZodType>(c: Context, schema: T): z.output
 export function describeError(error: Error) {
   return error.cause instanceof Error ? error.cause.message : error.name;
 }
+
+/** The message of an error and the errors inside it, as D1 wraps the SQLite one. */
+function describeCause(error: Error): string {
+  const cause = error.cause instanceof Error ? ` ${describeCause(error.cause)}` : "";
+  return `${error.message}${cause}`;
+}
+
+/** A write lost a race to a unique index: someone else got there first. */
+export const isUniqueViolation = (error: unknown) =>
+  error instanceof Error && /UNIQUE|PRIMARY KEY/i.test(describeCause(error));

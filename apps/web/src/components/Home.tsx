@@ -7,7 +7,7 @@ import {
   type TaskSummary,
 } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { checkinSummary, todayQuery } from "@/components/CheckIn";
 import {
@@ -28,9 +28,9 @@ import {
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { ListSkeleton } from "@/components/Skeleton";
-import { managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
-import { useSetTaskStatus } from "@/lib/tasks";
+import { type CardAction, cardAction, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 export const homeQuery = {
@@ -42,13 +42,18 @@ function HomeTask({
   task,
   due,
   color,
-  onDone,
+  action,
+  onAction,
 }: {
   task: TaskSummary;
   due: string;
   color: string;
-  onDone: () => void;
+  action: CardAction | null;
+  onAction: (action: CardAction) => void;
 }) {
+  // The tick box marks it done. Work someone else checks gets a Hand in or Review button instead (step 1.13).
+  const tick = action?.kind === "status" && action.status === "done" ? action : null;
+  const open = action?.kind === "open" ? action : null;
   return (
     <div
       data-testid="home-task"
@@ -56,17 +61,19 @@ function HomeTask({
       className="relative flex items-start gap-3 rounded-lg border border-border bg-card p-3.5"
     >
       {/* The box is 24px as designed; the button around it makes the 44px target. */}
-      <button
-        type="button"
-        aria-label={`Mark done: ${task.title}`}
-        onClick={onDone}
-        className={cn(
-          aboveStretch,
-          "-m-2.5 flex size-11 flex-none cursor-pointer items-center justify-center",
-        )}
-      >
-        <span className="mt-px size-6 rounded-md border-2 border-control bg-card" />
-      </button>
+      {tick && (
+        <button
+          type="button"
+          aria-label={`Mark done: ${task.title}`}
+          onClick={() => onAction(tick)}
+          className={cn(
+            aboveStretch,
+            "-m-2.5 flex size-11 flex-none cursor-pointer items-center justify-center",
+          )}
+        >
+          <span className="mt-px size-6 rounded-md border-2 border-control bg-card" />
+        </button>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <Link
           to="/tasks/$id"
@@ -93,6 +100,19 @@ function HomeTask({
         </div>
         {task.promptTitle && <PromptChip title={task.promptTitle} />}
       </div>
+      {open && (
+        <button
+          type="button"
+          aria-label={`${open.label}: ${task.title}`}
+          onClick={() => onAction(open)}
+          className={cn(
+            aboveStretch,
+            "min-h-11 flex-none cursor-pointer self-center rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground",
+          )}
+        >
+          {open.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -173,12 +193,25 @@ export function Home() {
   const timeZone = useTeamTimeZone();
   const home = useQuery(homeQuery);
   const setStatus = useSetTaskStatus();
+  const navigate = useNavigate();
+  const actor = actorOf(me);
+  const act = (task: TaskSummary, action: CardAction) => {
+    if (action.kind === "status") setStatus.mutate({ id: task.id, status: action.status });
+    else void navigate({ to: "/tasks/$id", params: { id: task.id }, hash: "review" });
+  };
   const [openedAt] = useState(() => Date.now());
   // When the data arrived, so deadlines don't shift between renders.
   const now = home.dataUpdatedAt;
   const data = home.data;
 
   const sections = data && [
+    {
+      label: "To review",
+      color: "text-link",
+      tasks: data.toReview,
+      due: (t: TaskSummary) =>
+        t.dueAt === null ? "No deadline" : formatDueIn(t.dueAt, now, timeZone),
+    },
     {
       label: "Overdue",
       color: "text-danger",
@@ -270,7 +303,8 @@ export function Home() {
                     task={task}
                     due={section.due(task)}
                     color={section.color}
-                    onDone={() => setStatus.mutate({ id: task.id, status: "done" })}
+                    action={cardAction(actor, task)}
+                    onAction={(action) => act(task, action)}
                   />
                 ))}
               </section>
