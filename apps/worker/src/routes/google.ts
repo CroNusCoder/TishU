@@ -1,5 +1,6 @@
 import { deviceLabel } from "../lib/device-label";
 import { Hono } from "hono";
+import { z } from "zod";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   appOrigin,
@@ -35,6 +36,13 @@ const callbackRule = (ip: string): ThrottleRule => ({
   key: `google:ip:${ip}`,
   limit: 20,
   windowMs: 15 * MINUTE_MS,
+});
+
+/** What Google sends back. Anything else in the address is ignored; anything malformed fails the sign-in. */
+const callbackQuerySchema = z.object({
+  state: z.string().min(1).max(128).optional(),
+  code: z.string().min(1).max(4096).optional(),
+  error: z.string().max(256).optional(),
 });
 
 export const google = new Hono<AppEnv>();
@@ -82,12 +90,17 @@ google.get("/callback", async (c) => {
   }
 
   try {
-    const state = c.req.query("state");
+    const query = callbackQuerySchema.safeParse({
+      state: c.req.query("state"),
+      code: c.req.query("code"),
+      error: c.req.query("error"),
+    });
+    if (!query.success) throw new GoogleSignInError("bad_state");
+    const { state, code, error: refused } = query.data;
     if (!flow || !state || state !== flow.state) throw new GoogleSignInError("bad_state");
     // They pressed Cancel at Google, or Google refused: nothing to exchange.
-    if (c.req.query("error") !== undefined) throw new GoogleSignInError("cancelled");
-    const code = c.req.query("code");
-    if (!code || code.length > 4096) throw new GoogleSignInError("bad_state");
+    if (refused !== undefined) throw new GoogleSignInError("cancelled");
+    if (!code) throw new GoogleSignInError("bad_state");
 
     const claims = await exchangeCode(config, {
       code,

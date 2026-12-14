@@ -130,4 +130,6 @@ app.onError((error, c) => {
   return c.json({ error: "server_error" }, 500);
 });
 
+// Named so the security gate test can list every route (test/routes.test.ts).
+export { app };
 export default { fetch: app.fetch, scheduled };

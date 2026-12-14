@@ -18,7 +18,7 @@ File: `docs/phases/phase-1-core.md`
 - [x] 1.07 · Devices, revoke and the permission table
 - [x] 1.08 · Rate limits and request guards
 - [x] 1.09 · The project tree
-- [ ] Gate A · Before anyone is invited
+- [x] Gate A · Before anyone is invited: review in docs/security-gate-a.md; fixed a duplicate "joined" record when two accounts sign in at once; guests wait for 5.10; your phone check on staging is still to do
 - [ ] 1.10 · Tasks API
 - [ ] 1.11 · Task screens
 - [ ] 1.12 · Guides

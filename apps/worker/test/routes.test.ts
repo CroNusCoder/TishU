@@ -1,0 +1,182 @@
+import { ulid } from "ulid";
+import { describe, expect, it } from "vitest";
+import { app } from "../src/index";
+import { call, makeTeam, randomIp, signIn } from "./helpers";
+
+/**
+ * Gate A: every `/api` route, what lets someone through, and what it checks. docs/security-gate-a.md has the same list
+ * with the tests behind each rule. A route added without a row here fails the first test, so nobody adds one without
+ * deciding who may use it.
+ *
+ * Every route also passes, in this order (src/index.ts): the per-address rate limit, the body size limit, the Origin and
+ * JSON checks on writes, then either the stricter signed-out limit (public) or sign-in and the per-session limit
+ * (session). Bodies and queries go through Zod (`parseJson`, `parseQuery`); every query is limited to the session's team.
+ */
+type Access = "public" | "session";
+const ROUTES: Record<string, { access: Access; rule: string }> = {
+  "GET /api/health": { access: "public", rule: "nothing to protect: answers ok" },
+  "ALL /api/clip/:id": { access: "public", rule: "405 for other methods" },
+  "PUT /api/clip/:id": {
+    access: "public",
+    rule: "Quick Send: anonymous, encrypted in the browser, no link to team data",
+  },
+  "GET /api/clip/:id": { access: "public", rule: "Quick Send: 256-bit id" },
+  "DELETE /api/clip/:id": { access: "public", rule: "Quick Send: 256-bit id" },
+  "GET /api/auth/google/start": { access: "public", rule: "starts sign-in: state, PKCE, nonce" },
+  "GET /api/auth/google/callback": {
+    access: "public",
+    rule: "finishes sign-in: state, PKCE, nonce, ID token checks, invitation",
+  },
+  "GET /api/auth/google/fake": { access: "public", rule: "local only; 404 anywhere else" },
+  "GET /api/auth/google/fake/approve": { access: "public", rule: "local only; 404 anywhere else" },
+  "POST /api/auth/signout": { access: "public", rule: "deletes only the session it was sent with" },
+
+  "GET /api/me": { access: "session", rule: "own member" },
+  "PATCH /api/me/preferences": { access: "session", rule: "own member" },
+  "POST /api/logout/all": { access: "session", rule: "own sessions" },
+  "GET /api/devices": { access: "session", rule: "own sessions" },
+  "POST /api/devices/sign-out-others": { access: "session", rule: "own sessions" },
+  "GET /api/devices/push": { access: "session", rule: "this session's push subscription" },
+  "POST /api/devices": { access: "session", rule: "this session's push subscription" },
+  "DELETE /api/devices": { access: "session", rule: "this session's push subscription" },
+  "DELETE /api/devices/:id": { access: "session", rule: "own sessions; 404 for anyone else's" },
+  "GET /api/changes": { access: "session", rule: "the team's change stamp" },
+  "GET /api/home": { access: "session", rule: "allowed projects" },
+  "GET /api/notifications": { access: "session", rule: "own notifications" },
+  "GET /api/notifications/unread": { access: "session", rule: "own notifications" },
+  "POST /api/notifications/read-all": { access: "session", rule: "own notifications" },
+  "POST /api/notifications/:id/read": { access: "session", rule: "own notifications" },
+  "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
+  "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
+  "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
+  "ALL /api/members/*": {
+    access: "session",
+    rule: 'can("manage_members") for every members route',
+  },
+  "GET /api/members": { access: "session", rule: 'can("manage_members")' },
+  "GET /api/members/options": { access: "session", rule: 'can("manage_members")' },
+  "POST /api/members": { access: "session", rule: 'can("manage_members", targetRole)' },
+  "PATCH /api/members/:id": { access: "session", rule: 'can("manage_members", targetRole)' },
+  "POST /api/members/:id/revoke": { access: "session", rule: 'can("manage_members", targetRole)' },
+  "POST /api/members/:id/restore": { access: "session", rule: 'can("manage_members", targetRole)' },
+  "POST /api/members/:id/reset-sign-in": {
+    access: "session",
+    rule: 'can("manage_members", targetRole)',
+  },
+  "GET /api/projects/tree": {
+    access: "session",
+    rule: "whole tree but for guests; canManage from can()",
+  },
+  "GET /api/projects/owners": { access: "session", rule: "manages at least one project" },
+  "GET /api/projects/:id": { access: "session", rule: "allowed projects" },
+  "GET /api/projects/:id/people": { access: "session", rule: "allowed projects" },
+  "POST /api/projects": { access: "session", rule: 'can("manage_projects", parent)' },
+  "PATCH /api/projects/:id": {
+    access: "session",
+    rule: 'can("manage_projects") here and at the new parent',
+  },
+  "POST /api/projects/:id/archive": { access: "session", rule: 'can("manage_projects")' },
+  "POST /api/tasks/:id/files": { access: "session", rule: "a task they can work on" },
+  "GET /api/tasks": { access: "session", rule: "allowed projects" },
+  "POST /api/tasks": { access: "session", rule: 'can("create_task")' },
+  "GET /api/tasks/:id": { access: "session", rule: "allowed projects" },
+  "PATCH /api/tasks/:id": { access: "session", rule: 'can("edit_task") and can("assign_task")' },
+  "POST /api/tasks/:id/archive": { access: "session", rule: 'can("edit_task")' },
+  "POST /api/tasks/:id/checklist": { access: "session", rule: 'can("edit_task", details)' },
+  "PATCH /api/tasks/:id/checklist/:itemId": {
+    access: "session",
+    rule: 'can("edit_task", checklist)',
+  },
+  "DELETE /api/tasks/:id/checklist/:itemId": {
+    access: "session",
+    rule: 'can("edit_task", details)',
+  },
+  "POST /api/tasks/:id/comments": { access: "session", rule: 'can("comment")' },
+  "GET /api/files/:id": { access: "session", rule: "a task in their allowed projects" },
+  "DELETE /api/files/:id": { access: "session", rule: "uploader or a task editor" },
+  "GET /api/search": { access: "session", rule: "allowed projects" },
+  "GET /api/prompts": { access: "session", rule: "the team's prompts" },
+  "POST /api/prompts": { access: "session", rule: 'can("edit_prompts")' },
+  "GET /api/prompts/:id": { access: "session", rule: "the team's prompts" },
+  "PATCH /api/prompts/:id": { access: "session", rule: 'can("edit_prompts")' },
+  "POST /api/prompts/:id/restore": { access: "session", rule: 'can("edit_prompts")' },
+  "POST /api/prompts/:id/archive": { access: "session", rule: 'can("edit_prompts")' },
+  "PUT /api/prompts/:id/answers": { access: "session", rule: "own answers" },
+  "DELETE /api/prompts/:id/answers": { access: "session", rule: "own answers" },
+  "GET /api/checkins/today": { access: "session", rule: "own check-in" },
+  "POST /api/checkins": { access: "session", rule: 'can("comment")' },
+  "GET /api/templates": { access: "session", rule: "the team's templates" },
+  "POST /api/templates": { access: "session", rule: 'can("team_settings")' },
+  "PUT /api/templates/:id": { access: "session", rule: 'can("team_settings")' },
+  "POST /api/templates/:id/archive": { access: "session", rule: 'can("team_settings")' },
+  "POST /api/templates/:id/use": { access: "session", rule: 'can("create_task")' },
+};
+
+/** Middleware entries, not routes. */
+const MIDDLEWARE = new Set(["ALL /*", "ALL /api/*"]);
+
+const registered = [...new Set(app.routes.map((r) => `${r.method} ${r.path}`))].filter(
+  (key) => !MIDDLEWARE.has(key),
+);
+const withIds = (path: string) => path.replace(/:[a-zA-Z]+/g, () => ulid()).replace("/*", "/x");
+const sessionRoutes = Object.entries(ROUTES)
+  .filter(([, row]) => row.access === "session")
+  .map(([key]) => key.split(" ") as [string, string])
+  .filter(([method]) => method !== "ALL");
+
+const send = (method: string, path: string, headers: Record<string, string> = {}) =>
+  call(withIds(path), {
+    method,
+    headers: { origin: "https://tishu.test", ...headers },
+    ...(["POST", "PUT", "PATCH"].includes(method) && { body: {} }),
+  });
+
+describe("every /api route", () => {
+  it("is in the reviewed list, and the list has nothing that isn't a route", () => {
+    expect(registered.filter((key) => !(key in ROUTES))).toEqual([]);
+    expect(Object.keys(ROUTES).filter((key) => !registered.includes(key))).toEqual([]);
+  });
+
+  it.each(sessionRoutes)("%s %s answers 401 without a session", async (method, path) => {
+    const res = await send(method, path);
+    expect(res.status).toBe(401);
+  });
+
+  it.each(sessionRoutes)("%s %s refuses a made-up token", async (method, path) => {
+    const res = await send(method, path, { authorization: `Bearer ${"a".repeat(43)}` });
+    expect(res.status).toBe(401);
+  });
+
+  it("the per-session rate limit covers every signed-in route", async () => {
+    const team = await makeTeam();
+    const { token } = await signIn(team.adminId);
+    const auth = { authorization: `Bearer ${token}` };
+    // Use up this session's limit (300 a minute in tests, as on staging and production), from many addresses.
+    let limited = false;
+    for (let i = 0; i < 700 && !limited; i += 1) {
+      limited = (await call("/api/me", { headers: auth })).status === 429;
+    }
+    expect(limited).toBe(true);
+    for (const [method, path] of sessionRoutes) {
+      const res = await send(method, path, auth);
+      expect(res.status, `${method} ${path}`).toBe(429);
+    }
+  });
+
+  it("the signed-out rate limit covers every public route", async () => {
+    const ip = randomIp();
+    const from = { "cf-connecting-ip": ip };
+    let limited = false;
+    for (let i = 0; i < 100 && !limited; i += 1) {
+      limited = (await call("/api/health", { headers: from })).status === 429;
+    }
+    expect(limited).toBe(true);
+    const publicRoutes = Object.entries(ROUTES)
+      .filter(([key, row]) => row.access === "public" && !key.startsWith("ALL "))
+      .map(([key]) => key.split(" ") as [string, string]);
+    for (const [method, path] of publicRoutes) {
+      const res = await send(method, path, from);
+      expect(res.status, `${method} ${path}`).toBe(429);
+    }
+  });
+});

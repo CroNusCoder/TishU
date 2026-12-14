@@ -1,39 +1,58 @@
-# Security gate A: before interns get codes
+# Security gate A: before anyone is invited
 
-Written for: the owner, and whoever runs Gate C. Covers every item in tech-plan §12 that touches sign-in, sessions or access.
+Written for: the owner, and whoever runs Gate C. This is the review the guide asks for at "Gate A · Before anyone is invited"
+(docs/phases/phase-1-core.md), done after steps 1.05–1.09, with Google sign-in in place of member codes. For each item: the
+code, the tests, and what I tried.
 
 Test files are in `apps/worker/test/` unless they start with `tests/`, which are Playwright.
 
-## Checklist
+## The nine items
 
-| §12 item | Code | Tests | Status |
+| Item | Code | Tests | Status |
 | --- | --- | --- | --- |
-| Member codes random | `auth/member-codes.ts`, `randomCode` in `packages/shared/src/codes.ts` (WebCrypto, no modulo bias) | `members.test.ts` "are 8 characters from the 31-letter alphabet"; `packages/shared/test/shared.test.ts`; `apps/web/src/lib/quicksend.test.ts` "skip bytes that would bias the result" | Covered |
-| Member codes single use | `consumeMemberCode`: one atomic `UPDATE ... RETURNING` | `members.test.ts` "are single use", "can't be used twice at the same moment"; `join.test.ts` "marks the code used", "lets only one of several simultaneous joins through" | Covered |
-| Member codes expire in 48 h | `createMemberCode`, default in `packages/shared/src/members.ts` | `members.test.ts` "expire in 48 hours by default", "work before they expire and not after"; `join.test.ts` "an expired code" | Covered |
-| Only the code's hash stored | `hashMemberCode`: HMAC-SHA-256 with `CODE_PEPPER` | `members.test.ts` "are stored only as an HMAC", "never appear in the member list"; `bootstrap.test.ts` "stores only the hash" | Covered |
-| Joins throttled | `auth/throttle.ts`, `routes/auth.ts`: 5 per IP per 15 min, 20 per team per hour | `join.test.ts` "join throttle"; `gate-a.test.ts` "20 wrong joins at once from one IP" | Covered, **fixed at this gate** |
-| Session tokens 256-bit random | `randomToken` in `auth/sessions.ts` | `join.test.ts` "is a 256-bit token" | Covered |
-| Session tokens hashed in DB | `newSession`: SHA-256 | `join.test.ts` "only its SHA-256 is stored"; `sessions.test.ts` "refuses the stored hash used as a token" | Covered |
-| Sent only as HttpOnly, Secure, SameSite=Lax cookie (or Bearer) | `setSessionCookie`, `readToken` | `join.test.ts` "sends the token only as..."; `devices.test.ts` "start a separate session"; `sessions.test.ts` "accepts Authorization: Bearer", "doesn't put a Bearer token into a cookie"; `tests/join.spec.ts` checks the real cookie and that page scripts can't read it | Covered |
-| Writes check `Origin` | `auth/guards.ts` | `guards.test.ts` "Origin check on writes" (including lookalike origins, `null`, no Origin with a cookie, DELETE); `tests/join.spec.ts` on the built app | Covered |
-| Writes require JSON | `auth/guards.ts` | `guards.test.ts` "JSON requirement on writes" | Covered |
-| Every query limited to the team | Team filter in every route; `requireAuth` joins session, member and team | `access.test.ts` "a member of team A gets 404 on team B's task and project"; `members.test.ts` "other teams"; `projects.test.ts` "no team sees another team's projects", "an admin can't touch another team's project"; `who-can.test.ts` "can't touch another team's prompt"; `gate-a.test.ts` "a session row pointing at a different team" | Covered |
-| Every query limited to allowed projects | `auth/access.ts`, `findVisibleTask`, tree query in `routes/projects.ts` | `access.test.ts` "within a team"; `projects.test.ts` "access filtering"; `who-can.test.ts` "See projects" | Covered |
-| All input validated with Zod | `parseJson` and schemas in `packages/shared`; ids through `idSchema` | `shared.test.ts`; "rejects" cases in `members`, `join`, `devices`, `projects` and `quicksend` tests; `access.test.ts` "strange ids are a plain 404"; `gate-a.test.ts` "huge bodies" | Covered, **fixed at this gate** |
-| Comments render as plain text, no raw HTML | React escapes text, and nothing uses raw HTML | Comment screens arrive in Step 11 | **Not built yet** (Step 11) |
-| Strict Content Security Policy, no third-party scripts | `apps/web/public/_headers`; fonts self-hosted; `assetsInlineLimit: 0` | `tests/quicksend.spec.ts` "sends the strict headers and works under its CSP"; `tests/join.spec.ts` "joining works under the CSP" | Covered |
-| `CODE_PEPPER` only in Worker secrets | `.dev.vars` (gitignored, generated), `wrangler secret put` (see `docs/deploy-setup.md`) | `gate-a.test.ts` "secrets stay out of the repo", "with no pepper set... it fails closed"; manual: repo scan below | Covered |
-| VAPID private key only in Worker secrets | Not built | `gate-a.test.ts` checks `wrangler.jsonc`; the rest arrives in Step 16 | **Not built yet** (Step 16) |
-| Quick Send anonymous, end-to-end encrypted, no link to team data | `routes/quicksend.ts`, `apps/web/src/lib/quicksend.ts` | `quicksend.test.ts` "separation from team data"; `apps/web/src/lib/quicksend.test.ts`; `tests/quicksend.spec.ts` "sends in one browser..." (no cookies, no plain text in the upload) | Covered |
-| Revoke removes sessions and push subscriptions | `routes/members.ts` | `members.test.ts` "removes sessions, push subscriptions and unused codes"; `devices.test.ts` "signs out every device at once"; `tests/join.spec.ts` "a revoked person is sent to /join" | Covered, **fixed at this gate** |
-| End date removes sessions and push subscriptions | `endInternships` in `cron.ts`, checks in `requireAuth`, join and pair | `devices.test.ts` "endInternships" (4 tests); `sessions.test.ts` "refuses a member past their end date, before the daily cron runs"; `join.test.ts` "past their end date" | Covered, **fixed at this gate**. Runs daily from Step 17 |
-| `audit_log` records member added, code regenerated, member revoked | `routes/members.ts`, inside the same batch as the change | `members.test.ts` "audit log" | Covered |
+| `state`, PKCE and `nonce` required and checked; the short-lived cookie cleared after use | `routes/google.ts` (callback deletes `tishu_google` before anything else), `auth/google.ts` (`pkceChallenge`, `verifyClaims`) | `auth-google.test.ts` "sends them to Google with state, nonce, PKCE...", "keeps the flow in a short-lived, locked-down cookie", "refuses a wrong state", "refuses a callback with no flow cookie", "refuses a wrong nonce", the first sign-in test checks the PKCE verifier sent to Google and that the cookie is cleared; `gate-a.test.ts` "a refused callback clears the flow cookie too", "a callback with two states / a huge code / a huge error / no code fails" | Covered, **tightened at this gate** |
+| Redirect URI fixed per environment; `returnTo` can't send anyone off-site | `redirectUri` built from the request origin, which Google only accepts if it is on the registered list for that environment; `safeReturnTo` in `auth/google.ts` | `auth-google.test.ts` "comes back to a safe returnTo, and ignores an unsafe one", `describe("safeReturnTo")`; `gate-a.test.ts` "off a developer's machine, Google is sent back to the address the request came to, never a forwarded host" | Covered. The owner registers exactly one redirect URI per environment (deploy-setup.md) |
+| ID token checks: issuer, audience, expiry, `email_verified` | `verifyClaims` in `auth/google.ts` | `auth-google.test.ts` "refuses a wrong audience / wrong issuer / an expired token / an unverified email", `describe("verifyClaims")` | Covered. The token comes straight from Google's token endpoint over TLS with our secret, so its signature isn't checked again |
+| An uninvited, revoked or ended account never reaches a team | `signInWithGoogle` in `auth/signin.ts`; `requireAuth` re-checks status and end date on every request | `auth-google.test.ts` "an uninvited address gets no session", "a revoked member gets no session, and isn't re-activated", "an ended member gets no session, by status or by a passed end date", "a session stops working once its membership is unlinked"; `sessions.test.ts` "refuses a revoked member, even if a session row survived", "refuses a member past their end date, before the daily cron runs" | Covered |
+| A linked member can't be taken over by another Google account with the same email | Users found by Google's `sub`, never by email; `linkMemberships` checks the owner inside the write and returns only what it linked | `auth-google.test.ts` "a member linked to another account is never re-linked", "two accounts with the same address signing in at once: exactly one gets the membership", "after Reset sign-in, the next account with the address links afresh" | Covered, **fixed at this gate** |
+| No Google tokens stored; secrets only in `.dev.vars` and Wrangler secrets | Callback keeps only the verified identity; `GOOGLE_CLIENT_SECRET` read from env | `gate-a.test.ts` "no Google token is stored: users and sessions have no column for one", "wrangler.jsonc holds no Google client secret", "wrangler.jsonc holds no pepper or private VAPID key", ".dev.vars is gitignored" | Covered |
+| Every `/api` route goes through auth, `can()`, Zod, the rate limiter and the team filter | Middleware order in `src/index.ts`; `requireAuth`, `can()` in `packages/shared`, `parseJson`/`parseQuery`, `auth/access.ts` | `routes.test.ts`: the full list of routes with who may use each, checked against the app's own route table, so a new route fails until someone decides; every session route returns 401 with no session and with a made-up token; the per-session and signed-out limits answer 429 on every route. `who-can.test.ts` runs each permission row against real routes; the team filter is in `access.test.ts`, `projects.test.ts` and `gate-a.test.ts` "a session row pointing at a different team" | Covered, **list added at this gate** |
+| No dev-only or code-based sign-in route | Member codes, pairing codes and `CODE_PEPPER` removed in step 1.06; the local stand-in for Google answers 404 outside local | `routes.test.ts` (no such route exists); `sessions.test.ts` "the dev-only sign-in from step 1.05 is gone", "the old dev sign-in header no longer signs anyone in"; `auth-google.test.ts` "never uses the local stand-in for Google outside local development" | Covered |
+| Session cookie flags; tokens stored only as hashes; sign-out and revoke really delete them | `setSessionCookie` and `newSession` in `auth/sessions.ts`; `routes/members.ts`; `routes/devices.ts` | `auth-google.test.ts` "sets a session cookie: HttpOnly, Secure, Lax, 90 days, and only its hash is stored"; `sessions.test.ts` "refuses the stored hash used as a token", `describe("POST /api/auth/signout")`; `members.test.ts` "revoke signs them out everywhere"; `devices.test.ts` "signs out every device at once", "signs out people past their end date"; `gate-a.test.ts` "logging out clears the cookie, keeping its attributes" | Covered |
 
-Two §12 items don't touch this gate and weren't built at the time: files staying private (Step 22), and rate limits on search and
-upload (Steps 22 and 23). Gate C must check them, along with the two rows marked "Not built yet".
+## Gaps found at this gate, now fixed
 
-### Built since, for Gate C to review
+| Attack | What happened | Fix |
+| --- | --- | --- |
+| Two Google accounts with the same address sign in at the same moment | Only one got the membership, because the owner check sits in the write. But the other still wrote a "joined" audit row and told the admins someone joined | `linkMemberships` returns the rows it actually linked, and only those get an audit row and a notice |
+| Send a callback with odd parameters (two `state` values, a 5,000-character code) | Handled, but the parameters weren't validated with Zod like every other input | `callbackQuerySchema` in `routes/google.ts`, with length limits |
+| A route added without anyone deciding who may use it | Nothing would have noticed | `routes.test.ts` fails until the route is listed with its rule |
+
+## Tried, and it held
+
+- A forwarded host header to send Google's answer to another address, in staging and production.
+- A made-up Bearer token and no session on every one of the 61 signed-in routes.
+- A session row pointing at another team; a role change takes effect on the next request.
+- The old dev sign-in route and header.
+
+## Left for later, and what to do until then
+
+- **Guests can still read some team-wide lists** (names and roles on the Team screen, the prompt library, templates and check-ins)
+  until step 5.10 defines guests fully. **Don't invite guests before step 5.10.**
+- **Not tested against real Cloudflare:** everything here ran on the local Workers runtime. On staging, check that the rate-limit
+  binding is accepted and that sign-in works from a phone (the "You check" step below).
+
+## You check
+
+Push to staging and sign in on your phone. Then tag `v0.1.0`, run `pnpm admin:bootstrap --env production ...` with your Google
+address, sign in as owner, and add a second owner.
+
+## Earlier review
+
+The first version of this gate was written for member codes, which step 1.06 replaced with Google sign-in. Its findings are kept
+here for Gate C.
+
+### Built before this review, for Gate C
 
 | §12 item | Code | Tests |
 | --- | --- | --- |
@@ -47,11 +66,7 @@ upload (Steps 22 and 23). Gate C must check them, along with the two rows marked
 New since this review, and worth Gate C's attention: the Worker fetches push endpoints, so `isPushEndpoint` limits them to real push services (`push.test.ts`
 "where the Worker will send"); uploads skip the JSON rule on one exact path and keep the Origin check (`files.test.ts` "the same checks as any write").
 
-## "Who can" table (§6)
-
-Every row has its own `describe` in `who-can.test.ts`, run against real routes.
-
-## Gaps found by trying to break it, now fixed
+### Gaps found at the first review (member codes), now fixed
 
 Each started as a failing test in `gate-a.test.ts`: 16 tests failed before these fixes, and I ran them before changing anything.
 
@@ -68,7 +83,7 @@ Each started as a failing test in `gate-a.test.ts`: 16 tests failed before these
 Two smaller changes with no failing test beforehand: the log line for unexpected errors no longer includes Drizzle's query
 parameters, and the site now sends `Strict-Transport-Security`.
 
-## Tried, and it held
+### Tried at the first review, and it held
 
 - Reaching member data through the public paths: `..%2f`, `%2e%2e`, double slashes, case changes and trailing slashes.
 - A session row pointing at another team, and access rows pointing at another team's project.
@@ -77,7 +92,7 @@ parameters, and the site now sends `Strict-Transport-Security`.
 - The Vite dev origin is refused in staging and production.
 - A server error gives a generic message. With no pepper set, codes can't be made or used.
 
-## Known limits, for you to judge
+### Limits noted at the first review
 
 - **Quick Send has no rate limit**, the same as the live Worker. Someone could use up the 1,000 KV writes a day, which would stop
   Quick Send and nothing else.

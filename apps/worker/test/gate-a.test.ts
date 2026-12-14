@@ -1,12 +1,13 @@
 import { env } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import gitignore from "../../../.gitignore?raw";
 import wranglerConfig from "../wrangler.jsonc?raw";
 import { SESSION_COOKIE } from "../src/auth/sessions";
-import { members, sessions } from "../src/db/schema";
+import { members, sessions, users } from "../src/db/schema";
 import app from "../src/index";
 import { describeError } from "../src/lib/http";
+import { cookieFrom, startGoogle } from "./google";
 import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 // Gate A: attempts to break sign-in, sessions and access. Each of these started from a suspicion in the code review.
@@ -202,5 +203,57 @@ describe("secrets stay out of the repo", () => {
 
   it("the local seed SQL lives in a gitignored folder", () => {
     expect(gitignore.split(/\r?\n/)).toContain(".wrangler/");
+  });
+});
+
+describe("gate A, step 1.06 onwards: Google sign-in", () => {
+  it("wrangler.jsonc holds no Google client secret", () => {
+    expect(wranglerConfig).not.toMatch(/GOOGLE_CLIENT_SECRET|GOCSPX-/);
+  });
+
+  it("no Google token is stored: users and sessions have no column for one", () => {
+    for (const table of [users, sessions]) {
+      const names = Object.values(getTableColumns(table)).map((column) => column.name);
+      expect(names.filter((name) => /token|refresh|access/i.test(name))).toEqual(
+        table === sessions ? ["token_hash"] : [],
+      );
+    }
+  });
+
+  it("off a developer's machine, Google is sent back to the address the request came to, never a forwarded host", async () => {
+    for (const ENVIRONMENT of ["staging", "production"] as const) {
+      const res = await app.fetch(
+        new Request("https://tishu.test/api/auth/google/start", {
+          headers: { "x-forwarded-host": "localhost:5173" },
+        }),
+        { ...env, ENVIRONMENT, GOOGLE_CLIENT_ID: "real-id", GOOGLE_CLIENT_SECRET: "real-secret" },
+      );
+      const target = new URL(res.headers.get("location") ?? "");
+      expect(target.origin).toBe("https://accounts.google.com");
+      expect(target.searchParams.get("redirect_uri")).toBe(
+        "https://tishu.test/api/auth/google/callback",
+      );
+    }
+  });
+
+  it.each([
+    ["two states", "state=a&state=b&code=c"],
+    ["a huge code", `state=a&code=${"c".repeat(5000)}`],
+    ["a huge error", `state=a&error=${"e".repeat(300)}`],
+    ["no code", "state=a"],
+  ])("a callback with %s fails without signing anyone in", async (_label, query) => {
+    const res = await call(`/api/auth/google/callback?${query}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/signin?error=failed");
+    expect(res.headers.get("set-cookie") ?? "").not.toMatch(new RegExp(`${SESSION_COOKIE}=[^;]`));
+  });
+
+  it("a refused callback clears the flow cookie too", async () => {
+    const flow = await startGoogle();
+    const wrong = await call(`/api/auth/google/callback?state=not-${flow.state}&code=c`, {
+      headers: { cookie: `tishu_google=${flow.flowCookie}` },
+    });
+    expect(wrong.headers.get("location")).toBe("/signin?error=failed");
+    expect(cookieFrom(wrong, "tishu_google")).toBe("");
   });
 });

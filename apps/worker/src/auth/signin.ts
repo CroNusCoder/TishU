@@ -55,8 +55,8 @@ export async function signInWithGoogle(
       ),
     );
   const toLink = invitations.filter((m) => m.userId === null || m.status === "invited");
-  if (toLink.length > 0) await linkMemberships(db, userId, toLink, now);
-  for (const member of toLink) {
+  const linked = toLink.length > 0 ? await linkMemberships(db, userId, toLink, now) : [];
+  for (const member of linked) {
     await notifyAdmins(
       runtime,
       { teamId: member.teamId, actorId: member.id },
@@ -98,7 +98,7 @@ export async function signInWithGoogle(
     member: chosen.member,
     team: chosen.team,
     session,
-    joined: toLink.length > 0,
+    joined: linked.length > 0,
   };
 }
 
@@ -139,25 +139,33 @@ async function findOrCreateUser(db: Db, identity: GoogleIdentity, now: number) {
   return row.id;
 }
 
+/**
+ * Links the invitations and returns the ones this user actually got. The ownership check sits in the write itself, so
+ * when a second account with the same address signs in at the same moment only one of them takes each membership; the
+ * other gets nothing back, writes no audit row and tells no admin.
+ */
 async function linkMemberships(db: Db, userId: string, toLink: Member[], now: number) {
-  const teamIds = [...new Set(toLink.map((m) => m.teamId))];
-  await db.batch([
-    db
-      .update(members)
-      .set({ userId, status: "active" })
-      .where(
-        and(
-          inArray(
-            members.id,
-            toLink.map((m) => m.id),
-          ),
-          // Checked again in the write itself, so a second account signing in at the same moment can't take it.
-          or(isNull(members.userId), eq(members.userId, userId)),
+  const linked = await db
+    .update(members)
+    .set({ userId, status: "active" })
+    .where(
+      and(
+        inArray(
+          members.id,
+          toLink.map((m) => m.id),
         ),
+        or(isNull(members.userId), eq(members.userId, userId)),
       ),
+    )
+    .returning({ id: members.id });
+  const ids = new Set(linked.map((row) => row.id));
+  const won = toLink.filter((m) => ids.has(m.id));
+  if (won.length === 0) return won;
+  const teamIds = [...new Set(won.map((m) => m.teamId))];
+  await db.batch([
     // Their row on the Team and Members screens just changed.
     db.update(teams).set({ changedAt: now }).where(inArray(teams.id, teamIds)),
-    ...toLink.map((member) =>
+    ...won.map((member) =>
       db.insert(auditLog).values({
         id: ulid(now),
         teamId: member.teamId,
@@ -168,4 +176,5 @@ async function linkMemberships(db: Db, userId: string, toLink: Member[], now: nu
       }),
     ),
   ]);
+  return won;
 }
