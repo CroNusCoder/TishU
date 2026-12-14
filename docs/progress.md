@@ -24,7 +24,7 @@ File: `docs/phases/phase-1-core.md`
 - [x] 1.12 · Guides
 - [x] 1.13 · Submit and review
 - [x] 1.14 · Daily check-ins
-- [ ] 1.15 · The map as the home screen
+- [x] 1.15 · The map as the home screen
 - [ ] 1.16 · Cheap live updates
 - [ ] 1.17 · Notification inbox
 - [ ] 1.18 · Landing page and waitlist
@@ -133,3 +133,4 @@ File: `docs/phases/phase-7-quick-send.md`
 - 1.09: tree nodes carry `ownerMemberId` and `canManage`; "In charge" picker and `GET /api/projects/owners`; leads use the Projects screen for their own branches (other rows read-only, no top level); guests see only their projects; audit rows for project changes; counts still roll up in the Worker (fewer rows than a recursive query). Plan: `docs/plans/1.09.md`.
 - 1.13: statuses `submitted` and `changes_requested`; `submissions` and `reviews` tables (migration 0011, adds only); no reviewer means no loop; only the assignee hands in, the named reviewer (any role but guest) or a manager answers; one shared `canMoveStatus` rule; `accepted_first_time` fixed by the first approval; handed-in work stops reminders; https-only links, never fetched; Home To review; Home rows budget 110. Plan: `docs/plans/1.13.md`.
 - 1.14: team-timezone day; columns `is_blocked`, `resolved_by`, `resolved_at`, `updated_at` (migration 0012, adds only, back-fills flags); text columns keep their names and stay plain text; expected = active leads and members, counted only among people the viewer may see; flags go to owners, admins and branch leads, who can Mark resolved (`resolve_blocked`, audited); unblocked post clears flags; cron uses each team's day; Home rows budget 125. Plan: `docs/plans/1.14.md`.
+- 1.15: `health()` in shared with reasons and roll-up; tree API adds health, owner, next deadline, to-review, one-person-only (migration 0013 index); members see only their projects and the branches above (`see_whole_map` in `can()`, guide over tech-plan §10); owners, admins and leads open on the map via `/?from=start`; map deadlines in the team timezone. Plan: `docs/plans/1.15.md`.

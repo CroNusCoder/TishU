@@ -1,6 +1,11 @@
 import {
+  can,
   type Checkin,
   formatZonedTime,
+  formatZonedWeekdayDay,
+  HEALTH_LABELS,
+  HEALTH_LEVELS,
+  healthText,
   idResponseSchema,
   listTasksResponseSchema,
   type ProjectNode,
@@ -12,25 +17,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { todayQuery } from "@/lib/checkins";
+import { HealthDot } from "@/components/HealthDot";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import {
   ancestors,
+  boxPeopleLine,
   branchIds,
   type BranchSummary,
   flatten,
+  HEALTH_PANEL,
   NEXT_TEXT,
   notOnProjectText,
   openAtFirst,
-  peopleLine,
   siblingsOf,
   STATUS_LABELS,
   STATUS_PILL,
   summarise,
 } from "@/lib/map";
-import { useMe, managesTeam, useTeamTimeZone } from "@/lib/me";
+import { actorOf, useMe, managesTeam, useTeamTimeZone } from "@/lib/me";
 import { DUE_CHIP, DUE_TEXT, dueText, dueTone, STATUS_LABELS as TASK_STATUS } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -58,16 +65,28 @@ const legend = [
 ];
 
 function Legend() {
+  // Worst first, as that's what people scan for.
+  const levels = [...HEALTH_LEVELS].reverse();
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      {legend.map(({ label, color }) => (
-        <span key={label}>
-          <span aria-hidden="true" className={cn("font-bold", color)}>
-            ●
-          </span>{" "}
-          {label}
-        </span>
-      ))}
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Branch health">
+        {levels.map((level) => (
+          <span key={level} className="inline-flex items-center gap-1.5">
+            <HealthDot level={level} labelled={false} />
+            {HEALTH_LABELS[level]}
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Deadlines">
+        {legend.map(({ label, color }) => (
+          <span key={label}>
+            <span aria-hidden="true" className={cn("font-bold", color)}>
+              ●
+            </span>{" "}
+            {label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -158,7 +177,38 @@ function SidePanel({
             {STATUS_LABELS[project.status]}
           </span>
         </div>
+        <div className="text-base text-muted-foreground">
+          {project.ownerName ? (
+            <>
+              In charge: <b className="font-semibold text-foreground">{project.ownerName}</b>
+            </>
+          ) : (
+            "No one is in charge of this yet."
+          )}
+        </div>
       </div>
+
+      <div
+        data-testid="map-health"
+        className={cn("flex flex-col gap-1 rounded-md p-3.5", HEALTH_PANEL[project.health.level])}
+      >
+        <span className="inline-flex items-center gap-2 text-sm font-bold">
+          <HealthDot level={project.health.level} labelled={false} />
+          {HEALTH_LABELS[project.health.level]}
+        </span>
+        <span className="text-base leading-snug">
+          {healthText(project.health, (at) => formatZonedWeekdayDay(at, timeZone))}
+        </span>
+      </div>
+
+      {project.onePersonOnly && (
+        <p
+          data-testid="map-one-person"
+          className="rounded-md bg-warn-soft p-3.5 text-base text-warn"
+        >
+          Only one person works on this. If they're away, nobody else knows it.
+        </p>
+      )}
 
       <div className="grid grid-cols-3 gap-2.5">
         <div className="flex flex-col gap-0.5 rounded-md bg-background p-3">
@@ -196,6 +246,17 @@ function SidePanel({
           </div>
         )}
       </div>
+
+      {project.toReview > 0 && (
+        <p
+          data-testid="map-to-review"
+          className="rounded-md bg-background px-3.5 py-3 text-base font-semibold text-foreground"
+        >
+          {project.toReview === 1
+            ? "1 task handed in, waiting for review"
+            : `${project.toReview} tasks handed in, waiting for review`}
+        </p>
+      )}
 
       {!project.canContribute && (
         <p
@@ -329,9 +390,11 @@ function FoldList({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-1.5">
+              <HealthDot level={node.health.level} labelled={false} />
               <b className={cn("font-bold", depth === 0 ? "text-[17px]" : "text-md")}>
                 {node.name}
               </b>
+              <span className="sr-only">{`, ${HEALTH_LABELS[node.health.level]}`}</span>
               <span
                 className={cn(
                   "rounded-[5px] px-1.5 py-px text-tab font-semibold",
@@ -346,7 +409,7 @@ function FoldList({
               </span>
             </span>
             <span className="text-xs text-muted-foreground">
-              {peopleLine(summary?.people ?? [])}
+              {boxPeopleLine(node.ownerName, summary?.people ?? [])}
             </span>
             <span className={cn("text-xs font-semibold", NEXT_TEXT[summary?.next.tone ?? "none"])}>
               {summary?.next.text ?? "Nothing open"}
@@ -441,6 +504,8 @@ function Guides({ depth }: { depth: number }) {
 
 export function ProjectMap() {
   const me = useMe();
+  const actor = actorOf(me);
+  const timeZone = useTeamTimeZone();
   const queryClient = useQueryClient();
   const isLaptop = useIsLaptop();
   const tree = useQuery({
@@ -457,8 +522,8 @@ export function ProjectMap() {
   const roots = useMemo(() => tree.data?.roots ?? [], [tree.data]);
   const now = tasks.dataUpdatedAt;
   const summaries = useMemo(
-    () => summarise(roots, tasks.data?.tasks ?? [], now),
-    [roots, tasks.data, now],
+    () => summarise(roots, tasks.data?.tasks ?? [], now, timeZone),
+    [roots, tasks.data, now, timeZone],
   );
 
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -496,6 +561,11 @@ export function ProjectMap() {
 
   const failed = tree.isError || tasks.isError;
   const empty = tree.data && roots.length === 0;
+  // Members see only their own projects (step 1.15), so an empty map means they aren't on one yet.
+  const emptyText =
+    actor && !can(actor, "see_whole_map")
+      ? "You aren’t on any project yet. An admin can add you to one."
+      : "There are no projects yet.";
 
   if (!isLaptop) {
     return (
@@ -521,7 +591,7 @@ export function ProjectMap() {
               Couldn&apos;t load the map. Reload to try again.
             </p>
           )}
-          {empty && <p className="text-base text-muted-foreground">There are no projects yet.</p>}
+          {empty && <p className="text-base text-muted-foreground">{emptyText}</p>}
           {tree.isPending && <ListSkeleton rows={5} />}
           {roots.length > 0 && <FoldList roots={roots} summaries={summaries} now={now} />}
         </div>
@@ -554,7 +624,7 @@ export function ProjectMap() {
         </p>
       )}
       {tree.isPending && <ListSkeleton rows={5} />}
-      {empty && <p className="text-base text-muted-foreground">There are no projects yet.</p>}
+      {empty && <p className="text-base text-muted-foreground">{emptyText}</p>}
       {roots.length > 0 && (
         <div className="flex min-h-0 flex-1 gap-5">
           <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">

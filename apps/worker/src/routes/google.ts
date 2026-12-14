@@ -128,7 +128,8 @@ google.get("/callback", async (c) => {
     await giveBackAttempts(db, [rule], now);
     setSessionCookie(c, result.session.token, result.session.expiresAt, now);
     log.info("Google sign-in", { joined: result.joined });
-    return c.redirect(result.joined ? "/welcome" : (flow.returnTo ?? "/"), 302);
+    // With nowhere asked for, the app opens on each person's start page (owners, admins and leads: the map).
+    return c.redirect(result.joined ? "/welcome" : (flow.returnTo ?? "/?from=start"), 302);
   } catch (error) {
     if (!(error instanceof GoogleSignInError)) throw error;
     log.warn("Google sign-in failed", { reason: error.reason });

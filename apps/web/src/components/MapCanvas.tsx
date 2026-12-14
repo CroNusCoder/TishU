@@ -1,5 +1,5 @@
 import "@xyflow/react/dist/style.css";
-import type { ProjectNode } from "@tishu/shared";
+import { HEALTH_LABELS, type ProjectNode } from "@tishu/shared";
 import {
   Background,
   type Node,
@@ -12,15 +12,16 @@ import {
 import { useEffect, useMemo } from "react";
 import {
   BOX,
+  boxPeopleLine,
   type BranchSummary,
   layout,
   NEXT_TEXT,
   orderAfterDrag,
-  peopleLine,
   siblingsOf,
   STATUS_LABELS,
   STATUS_PILL,
 } from "@/lib/map";
+import { HealthDot } from "@/components/HealthDot";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,10 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         )}
       >
         <span className="flex flex-wrap items-center gap-1.5">
+          <HealthDot level={project.health.level} labelled={false} />
           <b className={cn("font-bold", isRoot ? "text-lg" : "text-md")}>{project.name}</b>
+          <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
+          <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
           {!isRoot && (
             <span
               className={cn(
@@ -67,7 +71,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         <span className="truncate text-muted-foreground">
           {isRoot
             ? `${project.open} open · ${project.done} done`
-            : peopleLine(summary?.people ?? [])}
+            : boxPeopleLine(project.ownerName, summary?.people ?? [])}
         </span>
         {isRoot ? (
           <span

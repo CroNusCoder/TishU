@@ -24,7 +24,7 @@ export default defineConfig({
         short_name: "TishU",
         description: "Team space and Quick Send for the Kovaan team.",
         display: "standalone",
-        start_url: "/",
+        start_url: "/?from=start",
         scope: "/",
         background_color: light.background.toUpperCase(),
         theme_color: light.background.toUpperCase(),

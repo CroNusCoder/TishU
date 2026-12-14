@@ -13,6 +13,7 @@ export const ACTIONS = [
   "manage_members",
   "team_settings",
   "see_project",
+  "see_whole_map",
   "manage_projects",
   "create_task",
   "assign_task",
@@ -101,6 +102,9 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     member: (_a, { assigned }) => assigned === true,
     guest: (_a, { assigned }) => assigned === true,
   },
+  // The whole project tree on the map (step 1.15). Members see their own projects and the branches above them;
+  // guests only their own projects.
+  see_whole_map: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
   manage_projects: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
   create_task: {
     owner: yes,
@@ -152,6 +156,13 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
 export function can(actor: Actor, action: Action, resource: Resource = {}): boolean {
   return PERMISSIONS[action][actor.role](actor, resource);
 }
+
+/**
+ * Where the app opens (step 1.15): people who see the whole map look after branches, so they start there; everyone
+ * else starts on their own day. A starting page, not a gate: anyone may open either.
+ */
+export const startPageFor = (actor: Actor): "/map" | "/" =>
+  can(actor, "see_whole_map") ? "/map" : "/";
 
 /**
  * Whether they can create a task somewhere, for showing a "New task" button before a project is chosen: owners and

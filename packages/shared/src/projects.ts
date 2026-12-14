@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type BranchHealth, branchHealthSchema } from "./branch-health";
 import { idSchema, roleSchema } from "./members";
 
 export const PROJECT_STATUSES = ["live", "building", "planned"] as const;
@@ -50,7 +51,19 @@ export type ProjectNode = {
   people: ProjectPerson[];
   /** The member in charge, if any. */
   ownerMemberId: string | null;
-  /** Whether this member can open its tasks and work in it. Everyone but guests sees the whole tree. */
+  ownerName: string | null;
+  /** How the branch is doing (step 1.15), the worst of this project and everything under it. */
+  health: BranchHealth;
+  /** The soonest due date of an open task here or below that isn't overdue yet. */
+  nextDueAt: number | null;
+  /** Tasks here or below handed in and waiting for review. */
+  toReview: number;
+  /** Exactly one person has tasks or access here: if they're away, the branch stops. */
+  onePersonOnly: boolean;
+  /**
+   * Whether this member can open its tasks and work in it. Owners, admins and leads see the whole tree. Members see
+   * their own projects and the branches above them (which they can't open); guests see only their own projects.
+   */
   canContribute: boolean;
   /** Whether this member can rename, move, archive or add under it (`can("manage_projects")`). */
   canManage: boolean;
@@ -69,6 +82,11 @@ export const projectNodeSchema: z.ZodType<ProjectNode> = z.lazy(() =>
     done: z.number(),
     people: z.array(projectPersonSchema),
     ownerMemberId: z.string().nullable(),
+    ownerName: z.string().nullable(),
+    health: branchHealthSchema,
+    nextDueAt: z.number().nullable(),
+    toReview: z.number(),
+    onePersonOnly: z.boolean(),
     canContribute: z.boolean(),
     canManage: z.boolean(),
     children: z.array(projectNodeSchema),

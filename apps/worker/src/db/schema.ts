@@ -336,7 +336,11 @@ export const comments = sqliteTable(
     body: text("body").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("comments_task_idx").on(t.taskId)],
+  (t) => [
+    index("comments_task_idx").on(t.taskId),
+    // The map looks for comments from the last 5 days (step 1.15).
+    index("comments_team_created_idx").on(t.teamId, t.createdAt),
+  ],
 );
 
 export const mentions = sqliteTable(

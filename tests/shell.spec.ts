@@ -101,9 +101,9 @@ test("/signin and /admin have routes; /signin has no navigation", async ({ page,
   await expect(signinPage.getByRole("navigation")).toHaveCount(0);
   await signedOut.close();
 
-  // Signed in already: the sign-in screen sends them into the app.
+  // Signed in already: the sign-in screen sends them into the app, which for an owner opens on the map.
   await page.goto("/signin");
-  await expect(page).toHaveURL(/localhost:5173\/$/);
+  await expect(page).toHaveURL(/localhost:5173\/map$/);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Members");
 });

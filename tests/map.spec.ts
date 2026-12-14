@@ -48,6 +48,11 @@ test.describe("on a laptop", () => {
     const coding = page.getByRole("complementary", { name: "Coding Lab details" });
     await expect(coding.getByText("KovaanOS › Labs")).toBeVisible();
     await expect(coding.getByText("Asha Rao · 1 open")).toBeVisible();
+    // Why it's this colour: the arrays problem set is overdue.
+    await expect(coding.getByTestId("map-health")).toContainText(/overdue|blocked/);
+    await expect(
+      map.getByRole("button", { name: /Coding Lab/ }).locator("[data-health]"),
+    ).toHaveAttribute("data-health", /amber|red/);
     await expect(
       coding.getByTestId("map-task").filter({ hasText: "arrays problem" }),
     ).toBeVisible();
@@ -58,7 +63,22 @@ test.describe("on a laptop", () => {
     await page.screenshot({ path: "tmp/map-1280-dark.png" });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 
+    // A parent shows the worst of its branch, and says where it comes from.
+    await map.getByRole("button", { name: /^Labs/ }).click();
+    const labs = page.getByRole("complementary", { name: "Labs details" });
+    await expect(labs.getByText("In charge: Dev Patel")).toBeVisible();
+    await expect(labs.getByTestId("map-health")).toContainText("Coding Lab: ");
+    await expect(map.getByRole("button", { name: /^Labs/ })).toContainText("Dev leads");
+    // A planned lab with nothing in it yet is grey.
+    await map.getByRole("button", { name: /AI & Data Science Lab/ }).click();
+    await expect(
+      page
+        .getByRole("complementary", { name: "AI & Data Science Lab details" })
+        .getByTestId("map-health"),
+    ).toContainText("Nothing open here.");
+
     // Assign a task here starts from that project.
+    await map.getByRole("button", { name: /Coding Lab/ }).click();
     await coding.getByRole("link", { name: "+ Assign a task in Coding Lab" }).click();
     await expect(page.getByLabel("Project")).toHaveValue(/.+/);
     await expect(page.getByLabel("Project").locator("option:checked")).toHaveText("Coding Lab");
@@ -97,7 +117,7 @@ test.describe("on a laptop", () => {
       .toBe(true);
   });
 
-  test("an intern sees the whole tree, works only in their project, and can't reorder", async ({
+  test("an intern's map holds only their project and the branches above it", async ({
     browser,
     request,
   }) => {
@@ -107,11 +127,15 @@ test.describe("on a laptop", () => {
     });
     await page.getByRole("link", { name: "Project map" }).click();
     const map = page.getByTestId("project-map");
-    for (const name of [/KovaanOS/, /^Labs/, /Coding Lab/, /Contest portal/, /Website & content/]) {
+    for (const name of [/KovaanOS/, /^Labs/, /Coding Lab/]) {
       await expect(map.getByRole("button", { name })).toBeVisible();
     }
-    await expect(map.locator(".react-flow__edge")).toHaveCount(8);
+    for (const name of [/Contest portal/, /Website & content/, /Electronics Lab/]) {
+      await expect(map.getByRole("button", { name })).toHaveCount(0);
+    }
+    await expect(map.locator(".react-flow__edge")).toHaveCount(2);
     await expect(page.getByText("Dashed boxes are projects you aren’t on.")).toBeVisible();
+    await expect(page.getByText("contest timer")).toHaveCount(0);
 
     // It starts on their own project, with everything they can do there.
     const coding = page.getByRole("complementary", { name: "Coding Lab details" });
@@ -120,29 +144,19 @@ test.describe("on a laptop", () => {
     ).toBeVisible();
     await expect(coding.getByRole("link", { name: /Assign a task/ })).toBeVisible();
     await expect(coding.getByTestId("map-not-on")).toHaveCount(0);
+    await expect(coding.getByTestId("map-health")).toContainText(/overdue|blocked/);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: "tmp/map-intern-1280-own.png" });
 
-    // Another project: who and how much, but nothing from inside it.
-    await map.getByRole("button", { name: /Contest portal/ }).click();
-    const contest = page.getByRole("complementary", { name: "Contest portal details" });
-    await expect(contest.getByTestId("map-not-on")).toHaveText(
-      "You’re not on this project. Ask an admin to add you.",
-    );
-    await expect(contest.getByText("People on this")).toBeVisible();
-    await expect(contest.getByText("Open", { exact: true })).toBeVisible();
-    await expect(contest.getByTestId("map-task")).toHaveCount(0);
-    await expect(contest.getByRole("link", { name: /Assign a task/ })).toHaveCount(0);
-    await expect(contest.getByText("Today’s check-ins")).toHaveCount(0);
-    await expect(page.getByText("contest timer")).toHaveCount(0);
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: "tmp/map-intern-1280-other.png" });
-
-    // Above their project: they're on part of it.
+    // Above their project: they're on part of it, and its colour comes from their work only.
     await map.getByRole("button", { name: /^Labs/ }).click();
-    await expect(
-      page.getByRole("complementary", { name: "Labs details" }).getByTestId("map-not-on"),
-    ).toHaveText("You’re on part of this. Open your project to see its tasks.");
+    const labs = page.getByRole("complementary", { name: "Labs details" });
+    await expect(labs.getByTestId("map-not-on")).toHaveText(
+      "You’re on part of this. Open your project to see its tasks.",
+    );
+    await expect(labs.getByTestId("map-health")).toContainText("Coding Lab: ");
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: "tmp/map-intern-1280-above.png" });
 
     await expect(page.getByRole("button", { name: "Move up" })).toHaveCount(0);
     await expect(map.locator(".react-flow__node.draggable")).toHaveCount(0);
@@ -181,6 +195,8 @@ test.describe("on a phone", () => {
     await labs.click();
     const coding = page.getByRole("button", { name: /Coding Lab/ });
     await expect(coding).toBeVisible();
+    // The same health dots as the laptop tree.
+    await expect(coding.locator("[data-health]")).toHaveAttribute("data-health", /amber|red/);
     await coding.click();
     await expect(page.getByTestId("map-task").filter({ hasText: "arrays problem" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -195,7 +211,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/tasks\//);
   });
 
-  test("an intern starts with the way down to their project open, and can't see inside others", async ({
+  test("an intern starts with the way down to their project open, and sees no other project", async ({
     browser,
     request,
   }) => {
@@ -209,16 +225,12 @@ test.describe("on a phone", () => {
     // Coding Lab is two levels down, and already showing.
     const coding = page.getByRole("button", { name: /Coding Lab/ });
     await expect(coding).toBeVisible();
+    await expect(coding.locator("[data-health]")).toHaveAttribute("data-health", /amber|red/);
     await coding.click();
     await expect(page.getByTestId("map-task").filter({ hasText: "arrays problem" })).toBeVisible();
 
-    const contest = page.getByRole("button", { name: /Contest portal/ });
-    await expect(contest).toBeVisible();
-    await expect(page.getByTestId("map-not-on")).toHaveCount(0);
-    await contest.click();
-    await expect(page.getByTestId("map-not-on")).toHaveText(
-      "You’re not on this project. Ask an admin to add you.",
-    );
+    await expect(page.getByRole("button", { name: /Contest portal/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Electronics Lab/ })).toHaveCount(0);
     await expect(page.getByText("contest timer")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: "tmp/map-intern-390.png" });

@@ -12,8 +12,9 @@ async function addTask(
   team: Team,
   projectId: string,
   fields: {
-    status?: "todo" | "doing" | "done";
+    status?: "todo" | "doing" | "submitted" | "done";
     dueAt?: number | null;
+    updatedAt?: number;
     archivedAt?: number;
     assigneeId?: string;
     title?: string;
@@ -136,20 +137,22 @@ describe("GET /api/projects/tree", () => {
   });
 
   describe("who sees what", () => {
-    it("an intern sees the whole tree, with full counts, and can work only in their own project", async () => {
+    it("a member's map holds only their projects and the branches above them, counting only what's theirs", async () => {
       const { team, root, labs, coding, electronics, website } = await makeTree();
       const intern = await team.addMember("Assigned", "member");
       await team.grant(intern, coding);
       await addTask(team, coding, { status: "todo" });
-      await addTask(team, electronics, { status: "todo" });
+      await addTask(team, electronics, { status: "todo", dueAt: Date.now() - 3 * DAY });
+      await addTask(team, labs, { status: "todo", dueAt: Date.now() - 3 * DAY });
 
       const roots = await treeFor(intern);
-      expect(roots.map((r) => r.id)).toContain(root);
-      expect(find(roots, labs)).toMatchObject({ parentId: root, open: 2 });
-      expect(find(roots, coding)).toMatchObject({ parentId: labs, canContribute: true });
-      for (const other of [root, labs, electronics, website]) {
-        expect(find(roots, other)?.canContribute, other).toBe(false);
-      }
+      expect(roots.map((r) => r.id)).toEqual([root]);
+      expect(find(roots, labs)).toMatchObject({ parentId: root, open: 1, overdue: 0 });
+      expect(find(roots, labs)?.health.level).toBe("green");
+      expect(find(roots, coding)).toMatchObject({ parentId: labs, canContribute: true, open: 1 });
+      for (const above of [root, labs])
+        expect(find(roots, above)?.canContribute, above).toBe(false);
+      for (const other of [electronics, website]) expect(find(roots, other), other).toBeUndefined();
     });
 
     it("a member given a branch can work in everything under it, and nothing above or beside it", async () => {
@@ -184,10 +187,12 @@ describe("GET /api/projects/tree", () => {
       expect(find(roots, coding)?.open).toBe(1);
     });
 
-    it("someone with no projects still sees the tree, and can't work anywhere", async () => {
+    it("a member with no projects has an empty map; a lead with none still sees the tree", async () => {
       const { team, root, coding } = await makeTree();
       const nobody = await team.addMember("Nobody", "member");
-      const roots = await treeFor(nobody);
+      expect(await treeFor(nobody)).toEqual([]);
+      const lead = await team.addMember("Lead with nothing", "lead");
+      const roots = await treeFor(lead);
       expect(roots.map((r) => r.id)).toContain(root);
       expect(find(roots, coding)?.canContribute).toBe(false);
     });
@@ -203,7 +208,7 @@ describe("GET /api/projects/tree", () => {
       await addTask(team, website);
       await addTask(team, website, { assigneeId: bilal, archivedAt: Date.now() });
 
-      const roots = await treeFor(team.internId);
+      const roots = await treeFor(team.memberId);
       expect(find(roots, coding)?.people).toEqual([{ id: asha, name: "Asha", open: 1 }]);
       const everyone = [
         { id: asha, name: "Asha", open: 2 },
@@ -228,7 +233,7 @@ describe("GET /api/projects/tree", () => {
 
     it("seeing a project on the tree doesn't let anyone in", async () => {
       const { team, coding, electronics } = await makeTree();
-      const intern = await team.addMember("Assigned", "member");
+      const intern = await team.addMember("Assigned", "lead");
       await team.grant(intern, coding);
       const mine = await addTask(team, coding, { title: "Mine", assigneeId: intern });
       const theirs = await addTask(team, electronics, { title: "Theirs" });
@@ -265,7 +270,8 @@ describe("GET /api/projects/tree", () => {
       const b = await makeTree();
       const theirs = await b.team.addMember("Other team person", "member");
       await addTask(b.team, b.coding, { assigneeId: theirs });
-      for (const who of [a.team.adminId, a.team.internId]) {
+      await a.team.grant(a.team.internId, a.coding);
+      for (const who of [a.team.adminId, a.team.memberId, a.team.internId]) {
         const roots = await treeFor(who);
         const text = JSON.stringify(roots);
         expect(text).not.toContain(b.coding);
@@ -282,7 +288,7 @@ describe("GET /api/projects/tree", () => {
       await addTask(b.team, b.coding);
       const roots = await treeFor(intern);
       expect(JSON.stringify(roots)).not.toContain(b.labs);
-      expect(find(roots, a.labs)?.canContribute).toBe(false);
+      expect(roots).toEqual([]);
     });
 
     it("needs a session", async () => {
@@ -451,9 +457,10 @@ describe("step 1.09: the tree's owners, guests and leads", () => {
     for (const id of [root, labs, coding, website])
       expect(find(forAdmin, id)?.canManage).toBe(true);
 
+    await team.grant(team.internId, coding);
     const forMember = await treeFor(team.internId);
-    for (const id of [root, labs, coding, website])
-      expect(find(forMember, id)?.canManage).toBe(false);
+    for (const id of [root, labs, coding]) expect(find(forMember, id)?.canManage).toBe(false);
+    expect(find(forMember, website)).toBeUndefined();
   });
 
   it("a guest sees only the projects they were given and what's under them, as roots, with their counts", async () => {

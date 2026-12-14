@@ -21,6 +21,7 @@ async function joinNewMember(
   });
   const page = await context.newPage();
   await signIn(page, email);
+  // A first sign-in goes through the welcome screen, whose button opens My day for every role (step 1.15).
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
   return { name, email, context, page };
 }

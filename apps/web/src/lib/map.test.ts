@@ -2,6 +2,7 @@ import type { ProjectNode, TaskSummary } from "@tishu/shared";
 import { describe, expect, it } from "vitest";
 import {
   ancestors,
+  boxPeopleLine,
   branchIds,
   flatten,
   hasAccessBelow,
@@ -27,8 +28,15 @@ const node = (id: string, children: ProjectNode[] = []): ProjectNode => ({
   ownerMemberId: null,
   canContribute: true,
   canManage: false,
+  ownerName: null,
+  health: { level: "grey", reason: { kind: "nothing_open" }, from: null },
+  nextDueAt: null,
+  toReview: 0,
+  onePersonOnly: false,
   children,
 });
+
+const TZ = "Asia/Kolkata";
 
 const tree = [
   node("root", [
@@ -98,6 +106,7 @@ describe("what a box says", () => {
         task({ id: "3", projectId: "elsewhere" }),
       ],
       NOW,
+      TZ,
     );
     expect(summaries.get("labs")?.people).toEqual([asha]);
     expect(summaries.get("labs")?.tasks.map((t) => t.id)).toEqual(["1", "2"]);
@@ -109,6 +118,7 @@ describe("what a box says", () => {
       [notMine],
       [task({ title: "Private", projectId: "coding", dueAt: NOW + 1000 })],
       NOW,
+      TZ,
     );
     expect(summaries.get("labs")).toMatchObject({
       tasks: [],
@@ -119,11 +129,16 @@ describe("what a box says", () => {
     expect(summaries.get("coding")?.next.text).toContain("Private");
 
     const next = (fields: Partial<ProjectNode>) =>
-      summarise([{ ...notMine, ...fields }], [], NOW).get("labs")?.next;
+      summarise([{ ...notMine, ...fields }], [], NOW, TZ).get("labs")?.next;
     expect(next({ open: 0 })).toEqual({ text: "Nothing open", tone: "none" });
     expect(next({ open: 3, overdue: 1 })).toEqual({
       text: "3 open · 1 overdue",
       tone: "overdue",
+    });
+    // The next deadline's day, but not what it is.
+    expect(next({ open: 3, nextDueAt: Date.UTC(2026, 5, 15, 5, 30) })).toEqual({
+      text: "3 open · next Mon 15 Jun",
+      tone: "none",
     });
   });
 
@@ -146,7 +161,7 @@ describe("what a box says", () => {
   });
 
   it("the next line is the soonest open task, in the colour of its deadline", () => {
-    const next = (tasks: TaskSummary[]) => summarise(tree, tasks, NOW).get("coding")?.next;
+    const next = (tasks: TaskSummary[]) => summarise(tree, tasks, NOW, TZ).get("coding")?.next;
     expect(next([])).toEqual({ text: "Nothing open", tone: "none" });
     expect(next([task({ title: "A" })])).toEqual({ text: "1 open", tone: "none" });
     expect(next([task({ title: "Late", dueAt: NOW - 1000 })])).toEqual({
@@ -171,10 +186,23 @@ describe("what a box says", () => {
     ).toContain("Sooner");
   });
 
+  it("reads deadlines in the team's timezone, not the browser's", () => {
+    const due = Date.UTC(2026, 5, 10, 20, 0); // 1:30 AM on the 11th in India, 9 PM on the 10th in London.
+    const nextIn = (timeZone: string) =>
+      summarise(tree, [task({ title: "Q", dueAt: due })], NOW, timeZone).get("coding")?.next;
+    expect(nextIn("Asia/Kolkata")).toEqual({ text: "Next: Q · Thu 11 Jun", tone: "later" });
+    expect(nextIn("Europe/London")).toEqual({ text: "Next: Q · Today, 9:00 PM", tone: "today" });
+  });
+
   it("names people by first name, and counts the rest", () => {
     expect(peopleLine([])).toBe("No one yet");
     expect(peopleLine([{ name: "Asha Rao" }])).toBe("Asha");
     expect(peopleLine(["A B", "C D", "E F", "G H"].map((name) => ({ name })))).toBe("A, C, E +1");
+    expect(boxPeopleLine(null, [{ name: "Asha Rao" }])).toBe("Asha");
+    expect(boxPeopleLine("Asha Rao", [{ name: "Asha Rao" }])).toBe("Asha leads");
+    expect(boxPeopleLine("Asha Rao", [{ name: "Asha Rao" }, { name: "Ravi K" }])).toBe(
+      "Asha leads · Ravi",
+    );
   });
 });
 
