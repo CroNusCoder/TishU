@@ -450,6 +450,22 @@ describe("the 9 AM summary, at 03:30 UTC", () => {
 describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
   const NUDGE = at("19:00");
 
+  it("isn't sent on the team's days off (step 3.05)", async () => {
+    // 13 June 2026 is a Saturday.
+    const saturday = at("19:00", "2026-06-13");
+    const weekend = await makeTeam();
+    await runCron(runtime(), saturday);
+    expect(await inbox(weekend.internId, "nudge")).toEqual([]);
+    // A team that works on Saturdays is asked.
+    const sixDays = await makeTeam();
+    await db()
+      .update(teams)
+      .set({ workingDays: [1, 2, 3, 4, 5, 6] })
+      .where(eq(teams.id, sixDays.teamId));
+    await runCron(runtime(), saturday + 5 * MINUTE);
+    expect(await inbox(sixDays.internId, "nudge")).toHaveLength(1);
+  });
+
   it("is exactly 7 PM IST", () => {
     expect(new Date(NUDGE).toISOString()).toBe("2026-06-10T13:30:00.000Z");
   });

@@ -46,6 +46,13 @@ export const teams = sqliteTable(
     membersCanWriteGuides: integer("members_can_write_guides", { mode: "boolean" })
       .notNull()
       .default(false),
+    /** Step 3.05: the weekdays people check in, Sunday = 0. Days off neither break nor extend a streak. */
+    workingDays: text("working_days", { mode: "json" })
+      .notNull()
+      .$type<number[]>()
+      .default([1, 2, 3, 4, 5]),
+    /** Step 3.05: whether check-in streaks show. */
+    streaksOn: integer("streaks_on", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
@@ -712,8 +719,29 @@ export const reviews = sqliteTable(
     noteMd: text("note_md").notNull().default(""),
     createdAt: createdAt(),
   },
-  // Two reviewers answering at once: the second fails here.
-  (t) => [uniqueIndex("reviews_submission_idx").on(t.submissionId)],
+  // Two reviewers answering at once: the second fails here. The second index finds a team's approvals in a week.
+  (t) => [
+    uniqueIndex("reviews_submission_idx").on(t.submissionId),
+    index("reviews_team_created_idx").on(t.teamId, t.createdAt),
+  ],
+);
+
+/** Step 3.05: one "Nice work" per person on each approval on the shipped wall. */
+export const shippedReactions = sqliteTable(
+  "shipped_reactions",
+  {
+    id: id(),
+    teamId: teamId(),
+    reviewId: text("review_id")
+      .notNull()
+      .references(() => reviews.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  // A double tap can't add two.
+  (t) => [uniqueIndex("shipped_reactions_review_member_idx").on(t.reviewId, t.memberId)],
 );
 
 /**

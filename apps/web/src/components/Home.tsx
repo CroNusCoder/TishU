@@ -1,5 +1,7 @@
 import {
   formatDueIn,
+  formatStreak,
+  type Streak,
   formatZonedTime,
   formatZonedWeekdayDay,
   homeResponseSchema,
@@ -28,6 +30,7 @@ import {
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { WrapUpCards } from "@/components/Handover";
+import { ShippedCardLink } from "@/components/Shipped";
 import { ListSkeleton } from "@/components/Skeleton";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
@@ -123,7 +126,8 @@ const STATS = "flex flex-col gap-0.5 rounded-lg p-3";
 const headerButton =
   "relative flex size-11 flex-none items-center justify-center rounded-md border border-border bg-card text-foreground hover:text-foreground";
 
-function CheckinCard() {
+/** Step 3.05: the streak shows only here and, from 2 days up, on the Team screen. Null when the team has them off. */
+function CheckinCard({ streak }: { streak: Streak | null | undefined }) {
   const today = useQuery(todayQuery).data;
   return (
     <Link
@@ -138,6 +142,19 @@ function CheckinCard() {
         <span className="text-sm text-muted-foreground">
           {today ? checkinSummary(today) : "\u00A0"}
         </span>
+        {streak && (
+          <span
+            data-testid="home-streak"
+            className={cn(
+              "text-sm font-semibold",
+              streak.days > 0 ? "text-ok" : "text-muted-foreground",
+            )}
+          >
+            {streak.days > 0
+              ? `Your streak: ${formatStreak(streak)}`
+              : "Post today's check-in to start a streak"}
+          </span>
+        )}
       </span>
       <span className="flex-none text-muted-foreground">
         <ChevronRightIcon size={16} />
@@ -262,7 +279,8 @@ export function Home() {
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
         {me && managesTeam(me) && me.projects.length === 0 && <FirstProjectCard />}
         <WrapUpCards />
-        <CheckinCard />
+        <CheckinCard streak={data?.streak} />
+        <ShippedCardLink />
         {data && (
           <div className="grid grid-cols-3 gap-2.5">
             <div className={cn(STATS, "bg-danger-soft text-danger")}>

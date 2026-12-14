@@ -1,6 +1,9 @@
 import {
+  readWorkingDays,
+  TEAM_STREAK_MIN,
   type TeamHealthResponse,
   type TeamResponse,
+  updateRhythmRequestSchema,
   updateSettingsRequestSchema,
 } from "@tishu/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -11,6 +14,7 @@ import { lastCronRun } from "../cron";
 import { getDb } from "../db/client";
 import { auditLog, members, teams, pushSubscriptions } from "../db/schema";
 import { parseJson } from "../lib/http";
+import { streaksFor } from "../lib/streaks";
 import type { AppEnv } from "../types";
 
 export const team = new Hono<AppEnv>();
@@ -26,10 +30,22 @@ team.get("/", async (c) => {
     .selectDistinct({ memberId: pushSubscriptions.memberId })
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.teamId, current.id));
+  // Step 3.05: shown beside a name only from 2 days up, and the list keeps its order, so no one is ranked.
+  const streaks = await streaksFor(
+    getDb(c.env),
+    current,
+    rows.filter((m) => m.status === "active"),
+    Date.now(),
+  );
+  const shown = (id: string) => {
+    const streak = streaks.get(id);
+    return streak && streak.days >= TEAM_STREAK_MIN ? streak : null;
+  };
 
   return c.json<TeamResponse>({
     name: current.name,
     settings: settingsOf(current),
+    rhythm: { workingDays: readWorkingDays(current.workingDays), streaksOn: current.streaksOn },
     youId: member.id,
     members: rows.map((m) => ({
       id: m.id,
@@ -38,6 +54,7 @@ team.get("/", async (c) => {
       isOwner: m.role === "owner",
       joined: m.status === "active",
       notificationsOn: subscribed.some((s) => s.memberId === m.id),
+      streak: shown(m.id),
     })),
   });
 });
@@ -69,6 +86,30 @@ team.patch("/settings", requireCan("team_settings"), async (c) => {
       teamId: current.id,
       actorId: member.id,
       action: "settings.changed",
+      target: JSON.stringify(body),
+      at: now,
+    }),
+  ]);
+  return c.json({ ok: true });
+});
+
+/** Step 3.05: the working week and whether streaks show. */
+team.patch("/rhythm", requireCan("team_settings"), async (c) => {
+  const { member, team: current } = c.var.auth;
+  const body = await parseJson(c, updateRhythmRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+
+  await db.batch([
+    db
+      .update(teams)
+      .set({ ...body, changedAt: now })
+      .where(eq(teams.id, current.id)),
+    db.insert(auditLog).values({
+      id: ulid(now),
+      teamId: current.id,
+      actorId: member.id,
+      action: "rhythm.changed",
       target: JSON.stringify(body),
       at: now,
     }),

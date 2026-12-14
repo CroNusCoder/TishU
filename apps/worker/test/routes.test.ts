@@ -55,6 +55,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
   "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
+  "PATCH /api/team/rhythm": {
+    access: "session",
+    rule: 'can("team_settings"); Zod body: working days and the streak switch',
+  },
   "ALL /api/prompts/*": {
     access: "session",
     rule: 'can("see_team_library"): guests get an empty list and 404 for the rest',
@@ -329,6 +333,22 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "PUT /api/decisions/:id": {
     access: "session",
     rule: 'can("record_decision") on its project or 403; 409 after 24 hours',
+  },
+  "ALL /api/shipped/*": {
+    access: "session",
+    rule: 'can("see_shipped") or 404, before any shipped route',
+  },
+  "GET /api/shipped": {
+    access: "session",
+    rule: "this team week's approvals on unarchived tasks in projects the member sees",
+  },
+  "PUT /api/shipped/:id/reaction": {
+    access: "session",
+    rule: "an approval the member can see, or 404; one reaction per person",
+  },
+  "DELETE /api/shipped/:id/reaction": {
+    access: "session",
+    rule: "an approval the member can see, or 404; removes only their own",
   },
   "POST /api/connector/apps/:id/revoke": {
     access: "session",

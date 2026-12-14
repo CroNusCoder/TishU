@@ -2,6 +2,8 @@ import {
   canManageRole,
   type Device,
   devicesResponseSchema,
+  formatStreak,
+  formatWorkingDays,
   isManager,
   type MeResponse,
   okResponseSchema,
@@ -11,7 +13,10 @@ import {
   type TeamResponse,
   teamResponseSchema,
   type UpdatePreferencesRequest,
+  type UpdateRhythmRequest,
   type UpdateSettingsRequest,
+  WEEKDAY_LABELS,
+  WEEKDAY_ORDER,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -25,6 +30,7 @@ import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 import { managesSomeProject, useCan, useMe } from "@/lib/me";
 import { ErrorNote } from "@/components/ErrorNote";
+import { cn } from "@/lib/utils";
 
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
 const card = "flex flex-col rounded-lg border border-border bg-card";
@@ -188,6 +194,97 @@ function MemberSettings({ settings }: { settings: TeamResponse["settings"] }) {
             type="checkbox"
             checked={settings.membersCanWriteGuides}
             onChange={(e) => update.mutate({ membersCanWriteGuides: e.target.checked })}
+            className={box}
+          />
+        </label>
+      </div>
+      {update.isError && (
+        <ErrorNote error={update.error} fallback="Couldn't save that. Try again." />
+      )}
+    </section>
+  );
+}
+
+/** Step 3.05: the days people check in, and whether streaks show. Owners and admins only. */
+function CheckinSettings({ rhythm }: { rhythm: TeamResponse["rhythm"] }) {
+  const queryClient = useQueryClient();
+  const update = useMutation({
+    mutationFn: (change: UpdateRhythmRequest) =>
+      api.patch(okResponseSchema, "/api/team/rhythm", change),
+    // Tick straight away. If the save fails, the refetch below puts the real value back.
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.team });
+      queryClient.setQueryData<TeamResponse>(
+        queryKeys.team,
+        (current) =>
+          current && {
+            ...current,
+            rhythm: {
+              workingDays: change.workingDays ?? current.rhythm.workingDays,
+              streaksOn: change.streaksOn ?? current.rhythm.streaksOn,
+            },
+          },
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.team });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.home });
+    },
+  });
+  const box = "size-[22px] accent-primary";
+  const toggleDay = (day: number, on: boolean) => {
+    const next = on
+      ? [...rhythm.workingDays, day]
+      : rhythm.workingDays.filter((each) => each !== day);
+    if (next.length > 0) update.mutate({ workingDays: next.sort((a, b) => a - b) });
+  };
+
+  return (
+    <section className="flex max-w-md flex-col gap-2.5">
+      <h2 className={sectionTitle}>Check-ins</h2>
+      <div className={card}>
+        <fieldset className="flex flex-col gap-2 px-3.5 py-3">
+          <legend className="float-left mb-1 text-md">
+            Working days{" "}
+            <span className="text-sm text-muted-foreground">
+              · {formatWorkingDays(rhythm.workingDays)}
+            </span>
+          </legend>
+          <div className="clear-both grid grid-cols-7 gap-1">
+            {WEEKDAY_ORDER.map((day) => {
+              const on = rhythm.workingDays.includes(day);
+              return (
+                <label
+                  key={day}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-md border text-sm font-semibold",
+                    on
+                      ? "border-transparent bg-accent text-link"
+                      : "border-border text-muted-foreground",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={on && rhythm.workingDays.length === 1}
+                    onChange={(e) => toggleDay(day, e.target.checked)}
+                    className="sr-only"
+                  />
+                  {WEEKDAY_LABELS[day]}
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-sm leading-normal text-muted-foreground">
+            Nobody is reminded on a day off, and days off don't break a streak.
+          </p>
+        </fieldset>
+        <label className={toggleRow}>
+          Show check-in streaks
+          <input
+            type="checkbox"
+            checked={rhythm.streaksOn}
+            onChange={(e) => update.mutate({ streaksOn: e.target.checked })}
             className={box}
           />
         </label>
@@ -376,6 +473,7 @@ export function Team() {
   const seesReview = useCan("see_weekly_review");
   const seesGoals = useCan("see_goals");
   const seesDecisions = useCan("see_decisions");
+  const seesShipped = useCan("see_shipped");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -423,6 +521,11 @@ export function Team() {
                             ? "Notifications on"
                             : "Notifications off"}
                       </div>
+                      {member.streak && (
+                        <div data-testid="team-streak" className="text-xs font-semibold text-ok">
+                          {formatStreak(member.streak)}
+                        </div>
+                      )}
                       <TopSkills
                         person={skillMap.data?.people.find((p) => p.memberId === member.id)}
                       />
@@ -456,6 +559,14 @@ export function Team() {
                   className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
                 >
                   Goals
+                </Link>
+              )}
+              {seesShipped && (
+                <Link
+                  to="/shipped"
+                  className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
+                >
+                  Shipped this week
                 </Link>
               )}
               {seesDecisions && (
@@ -501,6 +612,7 @@ export function Team() {
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
           {isAdmin && data && <MemberSettings settings={data.settings} />}
+          {isAdmin && data && <CheckinSettings rhythm={data.rhythm} />}
           {usesConnector && <ConnectedApps />}
 
           <section className="flex max-w-md flex-col gap-2.5">

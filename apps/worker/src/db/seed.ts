@@ -1,11 +1,16 @@
 import {
+  addDays,
   DEFAULT_TIME_ZONE,
+  DEFAULT_WORKING_DAYS,
   nextWeeklyIn,
   quarterOf,
   slugFromName,
   zonedDay,
   type TaskStatus,
   taskPrefixFromSlug,
+  thisWeekIn,
+  weekdayOf,
+  zonedDateTime,
 } from "@tishu/shared";
 import { monotonicFactory } from "ulid";
 import { insert, literal } from "./bootstrap";
@@ -191,6 +196,7 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
         insert("task_skills", { team_id: teamId, task_id: id, skill_id: skill(name) }),
       ),
     );
+    return id;
   };
   addTask("Write the arrays problem set", codingLab, interns.asha, now - DAY, "doing", {
     skills: ["Problem setting", "Python"],
@@ -204,9 +210,16 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
   addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing", {
     skills: ["React"],
   });
-  addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done", {
-    skills: ["Writing", "Web pages"],
-  });
+  const overview = addTask(
+    "Publish the lab overview page",
+    website,
+    interns.chitra,
+    now - 2 * DAY,
+    "done",
+    {
+      skills: ["Writing", "Web pages"],
+    },
+  );
   // Finished work from the last few weeks, so the skill map has something to show.
   addTask("Write the loops problem set", codingLab, interns.asha, now - 20 * DAY, "done", {
     skills: ["Problem setting", "Python"],
@@ -215,7 +228,7 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     skills: ["Problem setting", "Python"],
     firstTime: false,
   });
-  addTask("Test the Python judge", codingLab, interns.asha, now - 9 * DAY, "done", {
+  const judge = addTask("Test the Python judge", codingLab, interns.asha, now - 9 * DAY, "done", {
     skills: ["Python"],
   });
   addTask("Solder the LED demo board", electronicsLab, interns.bilal, now - 15 * DAY, "done", {
@@ -229,6 +242,73 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     skills: ["Audio"],
   });
   statements.push(`UPDATE teams SET task_seq = ${taskNumber} WHERE id = ${literal(teamId)};`);
+
+  // Step 3.05: two pieces of work approved this team week, for the shipped wall, with a "Nice work" from Dev on Asha's.
+  const weekStart = thisWeekIn(DEFAULT_TIME_ZONE, now).start;
+  const approve = (taskId: string, memberId: string, note: string, hoursAgo: number) => {
+    const at = Math.max(weekStart, now - hoursAgo * 60 * 60 * 1000);
+    const submissionId = ulid(now);
+    const reviewId = ulid(now);
+    statements.push(
+      insert("submissions", {
+        id: submissionId,
+        team_id: teamId,
+        task_id: taskId,
+        member_id: memberId,
+        note_md: note,
+        links: "[]",
+        round: 1,
+        created_at: Math.max(weekStart, at - 60 * 60 * 1000),
+      }),
+      insert("reviews", {
+        id: reviewId,
+        team_id: teamId,
+        submission_id: submissionId,
+        reviewer_id: owner,
+        decision: "approved",
+        note_md: "",
+        created_at: at,
+      }),
+    );
+    return reviewId;
+  };
+  approve(overview, interns.chitra, "The overview page is live, with the **lab timings**.", 3);
+  const judgeReview = approve(
+    judge,
+    interns.asha,
+    "Ran all 40 sample programs through the judge.\nTwo time limits were too tight.",
+    2,
+  );
+  statements.push(
+    insert("shipped_reactions", {
+      id: ulid(now),
+      team_id: teamId,
+      review_id: judgeReview,
+      member_id: lead,
+      created_at: now,
+    }),
+  );
+
+  // Step 3.05: Asha checked in on each of the last six working days, so her Home shows a streak. Today is left for her.
+  const today = zonedDay(now, DEFAULT_TIME_ZONE);
+  let day = today;
+  for (let posted = 0; posted < 6;) {
+    day = addDays(day, -1);
+    if (!(DEFAULT_WORKING_DAYS as readonly number[]).includes(weekdayOf(day))) continue;
+    statements.push(
+      insert("checkins", {
+        id: ulid(now),
+        team_id: teamId,
+        member_id: interns.asha,
+        project_id: codingLab,
+        day,
+        done: "Worked through the Python judge tests.",
+        next: "Carry on with the practice set.",
+        created_at: zonedDateTime(day, "18:00", DEFAULT_TIME_ZONE),
+      }),
+    );
+    posted += 1;
+  }
 
   const addPrompt = (title: string, tag: string, body: string) => {
     const id = ulid(now);

@@ -1,11 +1,14 @@
 import {
   addDays,
+  DEFAULT_WORKING_DAYS,
   type GoalFact,
   HEALTH_RULES,
   MAX_SLIPPED,
   thisWeekIn,
   quarterOfDay,
   type WeeklyReviewFacts,
+  readWorkingDays,
+  weekdayOf,
   weeklyReviewFactsSchema,
   zonedDay,
   zonedDaySpan,
@@ -252,10 +255,13 @@ async function blockedFacts(db: Db, teamId: string, week: Week) {
   return blockedSpells(rows, week);
 }
 
-/** Monday to Friday of the week. Step 3.05 replaces this with the team's own working days. */
-const weekdaysOf = (week: Week) => [0, 1, 2, 3, 4].map((offset) => addDays(week.weekStart, offset));
+/** The team's working days in the week (step 3.05), from Monday to Sunday. */
+const workingDaysOf = (week: Week, workingDays: number[]) =>
+  [0, 1, 2, 3, 4, 5, 6]
+    .map((offset) => addDays(week.weekStart, offset))
+    .filter((day) => workingDays.includes(weekdayOf(day)));
 
-async function noCheckinFacts(db: Db, teamId: string, week: Week) {
+async function noCheckinFacts(db: Db, teamId: string, week: Week, workingDays: number[]) {
   const people = await db
     .select({ id: members.id })
     .from(members)
@@ -296,7 +302,7 @@ async function noCheckinFacts(db: Db, teamId: string, week: Week) {
       ),
   ]);
   const postedIds = new Set(posted.map((row) => row.memberId));
-  const weekdays = weekdaysOf(week);
+  const weekdays = workingDaysOf(week, workingDays);
   const awayAllWeek = (memberId: string) =>
     weekdays.every((day) =>
       away.some(
@@ -345,13 +351,19 @@ async function goalFacts(db: Db, teamId: string, week: Week, timeZone: string) {
 }
 
 /** Last week's facts for one team. */
-export async function compileFacts(db: Db, teamId: string, week: Week, timeZone: string) {
+export async function compileFacts(
+  db: Db,
+  teamId: string,
+  week: Week,
+  timeZone: string,
+  workingDays: number[] = [...DEFAULT_WORKING_DAYS],
+) {
   const [approved, slipped, red, blocked, noCheckins, goalRows] = await Promise.all([
     approvedFacts(db, teamId, week),
     slippedFacts(db, teamId, week),
     redFacts(db, teamId, week),
     blockedFacts(db, teamId, week),
-    noCheckinFacts(db, teamId, week),
+    noCheckinFacts(db, teamId, week, workingDays),
     goalFacts(db, teamId, week, timeZone),
   ]);
   const facts: WeeklyReviewFacts = {
@@ -373,7 +385,8 @@ export async function compileFacts(db: Db, teamId: string, week: Week, timeZone:
  */
 export async function compileWeeklyReview(
   db: Db,
-  team: { id: string; timezone: string },
+  /** `workingDays` as stored (step 3.05); Monday to Friday when left out. */
+  team: { id: string; timezone: string; workingDays?: unknown },
   now: number,
 ) {
   const week = lastWeekOf(now, team.timezone);
@@ -387,7 +400,13 @@ export async function compileWeeklyReview(
     .from(teams)
     .where(eq(teams.id, team.id));
   if (!row || row.createdAt > week.end) return false;
-  const facts = await compileFacts(db, team.id, week, team.timezone);
+  const facts = await compileFacts(
+    db,
+    team.id,
+    week,
+    team.timezone,
+    readWorkingDays(team.workingDays),
+  );
   const inserted = await db
     .insert(weeklyReviews)
     .values({

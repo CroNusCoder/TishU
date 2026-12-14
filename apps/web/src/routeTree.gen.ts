@@ -20,6 +20,7 @@ import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
+import { Route as AppShippedRouteImport } from './routes/_app/shipped'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
@@ -109,6 +110,11 @@ const AppSearchRoute = AppSearchRouteImport.update({
 const AppSendRoute = AppSendRouteImport.update({
   id: '/send',
   path: '/send',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppShippedRoute = AppShippedRouteImport.update({
+  id: '/shipped',
+  path: '/shipped',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTeamRoute = AppTeamRouteImport.update({
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AppNotificationsRoute
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
+  '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
@@ -350,6 +357,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof AppNotificationsRoute
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
+  '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
@@ -400,6 +408,7 @@ export interface FileRoutesById {
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/send': typeof AppSendRoute
+  '/_app/shipped': typeof AppShippedRoute
   '/_app/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
@@ -451,6 +460,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/search'
     | '/send'
+    | '/shipped'
     | '/team'
     | '/oauth/authorize'
     | '/p/$handle'
@@ -498,6 +508,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/search'
     | '/send'
+    | '/shipped'
     | '/team'
     | '/oauth/authorize'
     | '/p/$handle'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/_app/notifications'
     | '/_app/search'
     | '/_app/send'
+    | '/_app/shipped'
     | '/_app/team'
     | '/oauth/authorize'
     | '/p/$handle'
@@ -672,6 +684,13 @@ declare module '@tanstack/react-router' {
       path: '/send'
       fullPath: '/send'
       preLoaderRoute: typeof AppSendRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/shipped': {
+      id: '/_app/shipped'
+      path: '/shipped'
+      fullPath: '/shipped'
+      preLoaderRoute: typeof AppShippedRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/team': {
@@ -937,6 +956,7 @@ interface AppRouteChildren {
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppSearchRoute: typeof AppSearchRoute
   AppSendRoute: typeof AppSendRoute
+  AppShippedRoute: typeof AppShippedRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminProjectsRoute: typeof AppAdminProjectsRoute
@@ -981,6 +1001,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNotificationsRoute: AppNotificationsRoute,
   AppSearchRoute: AppSearchRoute,
   AppSendRoute: AppSendRoute,
+  AppShippedRoute: AppShippedRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminProjectsRoute: AppAdminProjectsRoute,
