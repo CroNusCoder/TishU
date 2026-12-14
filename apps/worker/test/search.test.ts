@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildSeed } from "../src/db/seed";
 import { members, tasks } from "../src/db/schema";
-import { as, db, makeTeam, signIn } from "./helpers";
+import { as, db, errorBody, makeTeam, signIn } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
 
@@ -371,7 +371,7 @@ describe("rate limit", () => {
     await Promise.all(Array.from({ length: 60 }, () => search(team.internId, "x")));
     const res = await as(team.internId, "/api/search?q=x");
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "too_many_searches" });
+    expect(await res.json()).toEqual(errorBody("too_many_searches"));
     expect((await as(team.adminId, "/api/search?q=x")).status).toBe(200);
   });
 });

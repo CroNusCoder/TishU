@@ -16,7 +16,7 @@ import {
   pushSubscriptions,
   sessions,
 } from "../src/db/schema";
-import { as, call, db, makeTeam, type Options, signIn } from "./helpers";
+import { as, call, db, errorBody, makeTeam, signIn, type Options } from "./helpers";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -195,7 +195,7 @@ describe("revoke", () => {
     const team = await makeTeam();
     const res = await as(team.adminId, `/api/members/${team.adminId}/revoke`, { body: {} });
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "last_admin" });
+    expect(await res.json()).toEqual(errorBody("last_admin"));
   });
 
   it("allows revoking an admin when another remains", async () => {
@@ -343,7 +343,7 @@ describe("add member", () => {
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "bad_json" });
+    expect(await res.json()).toEqual(errorBody("bad_json"));
   });
 
   it("offers leaf projects as options, not the branches above them", async () => {

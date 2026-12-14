@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../src/auth/sessions";
 import app from "../src/index";
-import { call, makeTeam, signIn } from "./helpers";
+import { call, errorBody, makeTeam, signIn } from "./helpers";
 
 const SITE = "https://tishu.test";
 const CLIP = `/api/clip/${"b".repeat(64)}`;
@@ -31,7 +31,7 @@ describe("Origin check on writes", () => {
       headers: { origin },
     });
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "bad_origin" });
+    expect(await res.json()).toEqual(errorBody("bad_origin"));
   });
 
   it("refuses a cross-site write using a session cookie", async () => {
@@ -110,7 +110,7 @@ describe("JSON requirement on writes", () => {
   ])("refuses %s", async (contentType) => {
     const res = await write("/api/join", "POST", contentType);
     expect(res.status).toBe(415);
-    expect(await res.json()).toEqual({ error: "json_required" });
+    expect(await res.json()).toEqual(errorBody("json_required"));
   });
 
   it("refuses a missing content type", async () => {

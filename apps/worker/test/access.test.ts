@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
 import { projects, tasks } from "../src/db/schema";
-import { as, db, makeTeam } from "./helpers";
+import { as, db, errorBody, makeTeam } from "./helpers";
 
 async function addTask(teamId: string, projectId: string, createdBy: string) {
   const id = ulid();
@@ -28,11 +28,11 @@ describe("across teams", () => {
     for (const who of [teamA.adminId, teamA.memberId, teamA.internId]) {
       const task = await as(who, `/api/tasks/${taskB}`);
       expect(task.status).toBe(404);
-      expect(await task.json()).toEqual({ error: "not_found" });
+      expect(await task.json()).toEqual(errorBody("not_found"));
 
       const project = await as(who, `/api/projects/${teamB.projectA}`);
       expect(project.status).toBe(404);
-      expect(await project.json()).toEqual({ error: "not_found" });
+      expect(await project.json()).toEqual(errorBody("not_found"));
     }
   });
 
@@ -60,7 +60,7 @@ describe("within a team", () => {
     for (const path of [`/api/tasks/${task}`, `/api/projects/${team.projectB}`]) {
       const res = await as(team.internId, path);
       expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ error: "not_found" });
+      expect(await res.json()).toEqual(errorBody("not_found"));
     }
     expect((await as(team.internId, "/api/tasks/01NOSUCHTASK")).status).toBe(404);
   });

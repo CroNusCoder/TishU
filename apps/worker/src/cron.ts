@@ -28,6 +28,7 @@ import { describeError } from "./lib/http";
 import { notify, notifyAdmins, type Runtime } from "./notify";
 import { sendPushes } from "./push";
 import { runRepeatingTemplates } from "./templates";
+import { log, newRequestId, withRequestId } from "./lib/log";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -196,7 +197,7 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
           now,
           runtime.fetchFn,
         ).catch((error: Error) =>
-          console.error("Couldn't send a held push:", describeError(error)),
+          log.error("Couldn't send a held push", { cause: describeError(error) }),
         ),
       );
       continue;
@@ -406,11 +407,14 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     keys: env,
     waitUntil: (work) => ctx.waitUntil(work),
   };
+  // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(
-    runCron(runtime, controller.scheduledTime).catch((error: Error) => {
-      // Logs the cause, not Drizzle's message, which holds query parameters. Rethrown so Workers Logs marks the run failed.
-      console.error("Cron run failed:", describeError(error));
-      throw error;
-    }),
+    withRequestId(`cron-${newRequestId()}`, () => runCron(runtime, controller.scheduledTime)).catch(
+      (error: Error) => {
+        // Logs the cause, not Drizzle's message, which holds query parameters. Rethrown so Workers Logs marks the run failed.
+        log.error("Cron run failed", { cause: describeError(error) });
+        throw error;
+      },
+    ),
   );
 }

@@ -2,6 +2,7 @@ import { CLIP_MAX_CHARS } from "@tishu/shared";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import quicksendSource from "../src/routes/quicksend.ts?raw";
+import { errorBody } from "./helpers";
 
 let counter = 0;
 const newId = () => (++counter).toString(16).padStart(64, "0");
@@ -38,7 +39,7 @@ describe("PUT /api/clip/:id", () => {
   it.each([60, 301, 0, -1, "3600", null, undefined])("rejects expiry %s", async (ttl) => {
     const res = await put(newId(), { data: "QUJD", ttl });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "bad_ttl" });
+    expect(await res.json()).toEqual(errorBody("bad_ttl"));
   });
 
   it.each([
@@ -49,26 +50,26 @@ describe("PUT /api/clip/:id", () => {
   ])("rejects data that is %s", async (_label, data) => {
     const res = await put(newId(), { data, ttl: 300 });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "bad_data" });
+    expect(await res.json()).toEqual(errorBody("bad_data"));
   });
 
   it("accepts data at the size limit and rejects one character more", async () => {
     expect((await put(newId(), { data: "A".repeat(CLIP_MAX_CHARS), ttl: 300 })).status).toBe(200);
     const over = await put(newId(), { data: "A".repeat(CLIP_MAX_CHARS + 1), ttl: 300 });
     expect(over.status).toBe(400);
-    expect(await over.json()).toEqual({ error: "bad_data" });
+    expect(await over.json()).toEqual(errorBody("bad_data"));
   });
 
   it("rejects a huge body before parsing it", async () => {
     const res = await put(newId(), `{"data":"${"A".repeat(CLIP_MAX_CHARS + 2000)}","ttl":300}`);
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "bad_data" });
+    expect(await res.json()).toEqual(errorBody("bad_data"));
   });
 
   it("rejects invalid JSON", async () => {
     const res = await put(newId(), "{nope");
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "bad_json" });
+    expect(await res.json()).toEqual(errorBody("bad_json"));
   });
 
   it("refuses to overwrite a clip", async () => {
@@ -76,7 +77,7 @@ describe("PUT /api/clip/:id", () => {
     await put(id, { data: "QUJD", ttl: 300 });
     const res = await put(id, { data: "REVG", ttl: 300 });
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "taken" });
+    expect(await res.json()).toEqual(errorBody("taken"));
     expect(await (await get(id)).json()).toMatchObject({ data: "QUJD" });
   });
 });
@@ -90,7 +91,7 @@ describe("GET /api/clip/:id", () => {
     expect(await first.json()).toEqual({ data: "QUJD", burned: true });
     const second = await get(id);
     expect(second.status).toBe(404);
-    expect(await second.json()).toEqual({ error: "gone" });
+    expect(await second.json()).toEqual(errorBody("gone"));
   });
 
   it("can be read repeatedly when delete-on-open is off", async () => {
@@ -125,7 +126,7 @@ describe("/api/clip routing", () => {
   ])("is 404 for the bad id %s", async (id) => {
     const res = await put(id, { data: "QUJD", ttl: 300 });
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "not_found" });
+    expect(await res.json()).toEqual(errorBody("not_found"));
   });
 
   it("is 405 for other methods", async () => {
@@ -134,7 +135,7 @@ describe("/api/clip routing", () => {
       headers: { "content-type": "application/json" },
     });
     expect(res.status).toBe(405);
-    expect(await res.json()).toEqual({ error: "method" });
+    expect(await res.json()).toEqual(errorBody("method"));
   });
 });
 

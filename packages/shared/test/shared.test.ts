@@ -110,7 +110,36 @@ describe("API client", () => {
     const api = createApiClient(respond(403, { error: "forbidden" }));
     const error = await api.post(healthResponseSchema, "/x").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 403, code: "forbidden" });
+    expect(error).toMatchObject({ status: 403, code: "forbidden", detail: null, requestId: null });
+  });
+
+  it("keeps the server's plain-words message and request id", async () => {
+    const api = createApiClient(
+      respond(404, {
+        error: "not_found",
+        message: "We couldn't find that.",
+        requestId: "ab12cd34",
+      }),
+    );
+    const error = await api.get(healthResponseSchema, "/x").catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      status: 404,
+      code: "not_found",
+      detail: "We couldn't find that.",
+      requestId: "ab12cd34",
+    });
+  });
+
+  it("copes with an error reply that isn't JSON", async () => {
+    const api = createApiClient(async () => ({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new Error("not json");
+      },
+    }));
+    const error = await api.get(healthResponseSchema, "/x").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 502, code: "unknown", detail: null, requestId: null });
   });
 
   it("sends writes as JSON", async () => {

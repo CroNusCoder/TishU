@@ -6,6 +6,7 @@ import { type Db, getDb } from "./db/client";
 import { members, notifications, teams } from "./db/schema";
 import { describeError } from "./lib/http";
 import { type FetchFn, type PushKeys, sendPushes } from "./push";
+import { log } from "./lib/log";
 
 export type Notice = {
   kind: NotificationKind;
@@ -100,11 +101,11 @@ export async function notify(
         },
         now,
         runtime.fetchFn,
-      ).catch((error: Error) => console.error("Couldn't send pushes:", describeError(error))),
+      ).catch((error: Error) => log.error("Couldn't send pushes", { cause: describeError(error) })),
     );
     return recipients;
   } catch (error) {
-    console.error("Couldn't write notifications:", describeError(error as Error));
+    log.error("Couldn't write notifications", { cause: describeError(error as Error) });
     return [];
   }
 }
@@ -130,7 +131,7 @@ export async function notifyAdmins(
       now,
     );
   } catch (error) {
-    console.error("Couldn't find admins to notify:", describeError(error as Error));
+    log.error("Couldn't find admins to notify", { cause: describeError(error as Error) });
     return [];
   }
 }

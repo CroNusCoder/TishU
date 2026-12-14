@@ -1,88 +1,131 @@
 # Deploy setup
 
-Everything here needs your accounts. The workflow is `.github/workflows/deploy.yml`:
-a push to `main` deploys staging, and a `v*` tag deploys production.
+Everything here needs the owner's accounts, so Claude Code never does it. The workflow is
+`.github/workflows/deploy.yml`: a push to `main` deploys staging, and a `v*` tag deploys production. Both run
+install, typecheck, lint, test and build, then check the deploy config, apply D1 migrations and deploy.
 
-## 1. Create the Cloudflare resources
+What's already done: staging's D1, R2 and KV, and production's D1, R2 and `CLIPS` KV, exist and their IDs are in
+`apps/worker/wrangler.jsonc`. What's left is in the checklist at the end.
 
-Already done for this project: `wrangler.jsonc` holds the real IDs. The weekly backups also use a private bucket, `tishu-backups`, which the Worker never touches.
-If Wrangler offers to add a new resource to your config, answer No: that edit also reformats the whole file. For a new environment, in `apps/worker`:
+## 1. Cloudflare resources
 
-```bash
-pnpm exec wrangler login
-
-pnpm exec wrangler d1 create tishu-db-staging
-pnpm exec wrangler r2 bucket create tishu-files-staging
-pnpm exec wrangler kv namespace create tishu-clips-staging
-
-pnpm exec wrangler d1 create tishu-db-production
-pnpm exec wrangler r2 bucket create tishu-files-production
-pnpm exec wrangler kv namespace create tishu-clips-production
-```
-
-Each `d1 create` and `kv namespace create` prints an ID. Paste them over the placeholders under `env.staging` and
-`env.production` in `apps/worker/wrangler.jsonc`, then commit. R2 buckets have no ID. The placeholders are the IDs made
-of zeros.
-
-## 2. Create the Cloudflare API token
-
-Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, with these permissions on your account:
-
-| Scope | Permission | Access |
-| --- | --- | --- |
-| Account | Workers Scripts | Edit |
-| Account | D1 | Edit |
-| Account | Workers KV Storage | Edit |
-| Account | Workers R2 Storage | Edit |
-| Account | Account Settings | Read |
-| User | User Details | Read |
-| User | Memberships | Read |
-
-Copy the token when it's shown: Cloudflare shows it once.
-
-## 3. Create the GitHub repo and add the secrets
-
-Create an empty private repo on GitHub, then in Settings → Secrets and variables → Actions add:
-
-| Kind | Name | Value |
-| --- | --- | --- |
-| Secret | `CLOUDFLARE_API_TOKEN` | The token from step 2 |
-| Secret | `CLOUDFLARE_ACCOUNT_ID` | The Account ID on the Workers & Pages overview page |
-| Variable | `STAGING_URL` | The staging address, e.g. `https://tishu-staging.<your-subdomain>.workers.dev`. Add it after the first deploy prints it. Until then the smoke test is skipped. |
-
-The workflow uses GitHub environments called `staging` and `production`, which GitHub creates on first use. To make
-production wait for your approval, add yourself as a required reviewer on the `production` environment in Settings →
-Environments.
-
-## 4. Add the Worker secrets
-
-From Step 06 on, the Worker needs `CODE_PEPPER`. Generate a separate random value for each environment:
+In `apps/worker`, signed in with `pnpm exec wrangler login`:
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-npx wrangler secret put CODE_PEPPER --env staging
-npx wrangler secret put CODE_PEPPER --env production
+# Production's cache (step 1.02 added CACHE; staging already has one).
+pnpm exec wrangler kv namespace create tishu-cache-production
 ```
 
-Don't change a pepper once members have codes: changing it invalidates every unused code.
+It prints an ID. In `apps/worker/wrangler.jsonc`, under `env.production.kv_namespaces`, add
+`{ "binding": "CACHE", "id": "<that id>" }`, then commit. If Wrangler offers to edit the config for you, answer No:
+that edit reformats the whole file.
 
-From Step 16 on, push also needs the VAPID private key. The value is the one after `VAPID_PRIVATE_KEY=` in `apps/worker/.dev.vars`, and it goes with the public
-key already in `wrangler.jsonc`. Until it's set, the app works and the Allow button stays hidden:
+Until this is done, a production deploy stops at "Check the deploy config" with the message
+`KV binding CACHE is missing`. You can run the same check yourself:
+`node scripts/check-deploy-config.mjs production`.
 
-```bash
-pnpm exec wrangler secret put VAPID_PRIVATE_KEY --env staging
-pnpm exec wrangler secret put VAPID_PRIVATE_KEY --env production
+For a brand-new environment the full list is `wrangler d1 create`, `wrangler r2 bucket create` and
+`wrangler kv namespace create` for `DB`, `FILES`, `CLIPS` and `CACHE`. The weekly backups also use a private bucket,
+`tishu-backups`, which the Worker never touches.
+
+## 2. The domain
+
+1. Cloudflare dashboard → **Domain Registration** → **Register Domains**, search for the name and buy it. (If you
+   buy it somewhere else: dashboard → **Add a domain** → enter it → **Free** plan → copy the two nameservers to your
+   registrar, and wait for Cloudflare to say the domain is active.)
+2. Tell Claude Code the domain. It adds these to `wrangler.jsonc`, and the next deploys attach them:
+   - production: `"routes": [{ "pattern": "<domain>", "custom_domain": true }]`
+   - staging: `"routes": [{ "pattern": "staging.<domain>", "custom_domain": true }]`
+
+   To do it by hand instead: **Workers & Pages** → `tishu-production` → **Settings** → **Domains & Routes** →
+   **Add** → **Custom domain** → type the domain → **Add domain**. Then the same on `tishu-staging` with
+   `staging.<domain>`.
+
+3. Don't add anything for `files.<domain>` or `files-staging.<domain>` yet. They're kept for uploaded files, which
+   step 2.06 serves from their own hostname so a file can never run as part of the app.
+4. Change the `STAGING_URL` variable (step 4) to `https://staging.<domain>`.
+
+Do this before anyone else joins: sign-in, installed apps and push permission all belong to one web address.
+
+## 3. The Cloudflare API token
+
+Dashboard → **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**. Name it
+`tishu-github-deploy` and give it:
+
+| Scope   | Permission         | Access |
+| ------- | ------------------ | ------ |
+| Account | Workers Scripts    | Edit   |
+| Account | D1                 | Edit   |
+| Account | Workers KV Storage | Edit   |
+| Account | Workers R2 Storage | Edit   |
+| Account | Account Settings   | Read   |
+| User    | User Details       | Read   |
+| User    | Memberships        | Read   |
+| Zone    | Zone               | Read   |
+| Zone    | DNS                | Edit   |
+| Zone    | Workers Routes     | Edit   |
+
+Under **Account Resources** pick your account only, and under **Zone Resources** pick **Specific zone** → your
+domain. The three Zone rows are for the custom domains; add them once the domain exists. Copy the token when it's
+shown: Cloudflare shows it once.
+
+## 4. GitHub secrets and variables
+
+Repo → **Settings** → **Secrets and variables** → **Actions**:
+
+| Kind     | Name                    | Value                                                                     |
+| -------- | ----------------------- | ------------------------------------------------------------------------- |
+| Secret   | `CLOUDFLARE_API_TOKEN`  | The token from step 3                                                     |
+| Secret   | `CLOUDFLARE_ACCOUNT_ID` | The Account ID on the **Workers & Pages** overview page                   |
+| Variable | `STAGING_URL`           | `https://staging.<domain>` (or the workers.dev address until there's one) |
+
+Until `STAGING_URL` is set, the smoke test after a staging deploy is skipped.
+
+**Settings** → **Environments** → **production** → **Required reviewers** → add yourself, so a production deploy
+waits for your click.
+
+## 5. Worker secrets
+
+Set each one per environment with `pnpm exec wrangler secret put <NAME> --env staging` and again with
+`--env production`, from `apps/worker`. Never commit them, and use a different value for each environment.
+
+| Name                | Needed from     | Value                                                                          |
+| ------------------- | --------------- | ------------------------------------------------------------------------------ |
+| `CODE_PEPPER`       | now, until 1.06 | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `VAPID_PRIVATE_KEY` | now             | The private half of the VAPID key pair (see the push step)                     |
+
+Step 1.06 replaces `CODE_PEPPER` with the Google sign-in secrets, and later steps add their own; each step's
+"You do first" says which.
+
+Each deployed environment runs a cron trigger every 5 minutes, which sends real reminders and summaries to whoever
+is on that environment.
+
+## 6. Logs
+
+Workers Logs are on for every environment (`observability` in `wrangler.jsonc`). To read them: **Workers & Pages**
+→ the Worker → **Observability** → **Logs**.
+
+Every API response has an `x-request-id` header, and every error reply carries the same id as `requestId`, with the
+error in plain words:
+
+```json
+{ "error": "not_found", "message": "We couldn't find that.", "requestId": "7f3k9q2a" }
 ```
 
-From Step 17 on, each deployed environment runs a cron trigger every 5 minutes, which sends real reminders, summaries and nudges to whoever is on that environment.
+Every log line is one JSON object with that `requestId`, so searching the logs for the id someone quotes shows what
+happened to their request. Cron runs get an id starting `cron-`. Log lines never hold tokens, full email addresses or
+anything a person wrote: emails are masked, long token-like strings are removed, and the code logs only through
+`src/lib/log.ts`, which a test enforces.
 
-## 5. Push
+## 7. Deploying
 
-```bash
-git remote add origin git@github.com:<you>/tishu.git
-git push -u origin main
-```
+- Staging: merge to `main`. Watch the **Deploy** action, then open the staging address.
+- Production: `git tag v0.1.0 && git push origin v0.1.0`, then approve the run in **Actions**.
 
-Watch the Action, open the staging address, and try Quick Send there.
+## Owner checklist
 
-To deploy production: `git tag v0.1.0 && git push origin v0.1.0`.
+- [ ] Create production's `CACHE` KV namespace and add its ID (step 1)
+- [ ] Buy the domain and tell Claude Code what it is (step 2)
+- [ ] Create the API token, with the Zone rows once the domain exists (step 3)
+- [ ] Add the two secrets and `STAGING_URL`; add yourself as production reviewer (step 4)
+- [ ] Set the Worker secrets for staging and production (step 5)

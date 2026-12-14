@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
 import { projects, tasks, teams } from "../src/db/schema";
-import { as, call, db, makeTeam } from "./helpers";
+import { as, call, db, errorBody, makeTeam } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
 type Team = Awaited<ReturnType<typeof makeTeam>>;
@@ -361,7 +361,7 @@ describe("admin project changes", () => {
     for (const parentId of [team.projectA, child, grandchild]) {
       const res = await patch(team.projectA, { parentId });
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: "bad_move" });
+      expect(await res.json()).toEqual(errorBody("bad_move"));
     }
     expect((await stored(team.projectA))?.parentId).toBeNull();
   });

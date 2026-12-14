@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { monotonicFactory } from "ulid";
@@ -104,4 +105,9 @@ export async function as(memberId: string, path: string, options: Options = {}) 
     ...options,
     headers: { ...options.headers, authorization: `Bearer ${token}` },
   });
+}
+
+/** An error reply as step 1.04 shapes it: the code, a plain-words message and the request id. */
+export function errorBody(error: string) {
+  return { error, message: expect.any(String), requestId: expect.stringMatching(/^[a-z0-9]{8}$/) };
 }

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../src/auth/sessions";
 import { members, sessions } from "../src/db/schema";
-import { as, call, db, makeTeam, signIn } from "./helpers";
+import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 const HOUR = 60 * 60 * 1000;
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -35,7 +35,7 @@ describe("signing in with a session", () => {
   ])("refuses %s", async (_label, headers) => {
     const res = await call("/api/me", { headers });
     expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: "unauthorized" });
+    expect(await res.json()).toEqual(errorBody("unauthorized"));
   });
 
   it("refuses the stored hash used as a token", async () => {
@@ -154,7 +154,7 @@ describe("auth middleware", () => {
       }),
     });
     expect(res.status).toBe(status);
-    expect((await res.json()) as object).not.toEqual({ error: "unauthorized" });
+    expect((await res.json()) as object).not.toEqual(errorBody("unauthorized"));
   });
 
   it("the old dev sign-in header no longer signs anyone in", async () => {
@@ -167,7 +167,7 @@ describe("auth middleware", () => {
     const team = await makeTeam();
     const res = await as(team.adminId, "/api/nope");
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "not_found" });
+    expect(await res.json()).toEqual(errorBody("not_found"));
   });
 });
 

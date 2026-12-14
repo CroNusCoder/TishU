@@ -3,6 +3,8 @@
   "name": "tishu-local",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
+  // AsyncLocalStorage only, so every log line and error reply knows its request id (step 1.04).
+  "compatibility_flags": ["nodejs_als"],
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
@@ -52,7 +54,10 @@
         { "binding": "CACHE", "id": "606f5c0c15244b6f90d2cebd059c04da" },
       ],
     },
-    // CACHE arrives here in step 1.04, which creates production's resources.
+    // Production still needs its CACHE KV namespace: the owner creates it (docs/deploy-setup.md, step 1) and adds
+    // { "binding": "CACHE", "id": "<id>" } to kv_namespaces below. Until then the deploy check stops production deploys.
+    // Once the domain is bought, add here: "routes": [{ "pattern": "<domain>", "custom_domain": true }]
+    // and under staging: "routes": [{ "pattern": "staging.<domain>", "custom_domain": true }]
     "production": {
       "name": "tishu-production",
       "triggers": { "crons": ["*/5 * * * *"] },

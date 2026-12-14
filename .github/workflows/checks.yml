@@ -41,6 +41,18 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # Step 1.04: the workflow files themselves are checked, so a typo can't break deploys.
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check workflow files
+        uses: docker://rhysd/actionlint:1.7.7
+        with:
+          args: -color
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
