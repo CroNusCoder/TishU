@@ -14,6 +14,13 @@ export default defineConfig({
     cloudflareTest(async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
+        // Staging and production numbers for the public and session limits, so the tests show the real limits
+        // trip (wrangler.jsonc). The per-address cap is higher here so a session test can run from one address.
+        ratelimits: {
+          IP_LIMIT: { namespace_id: "1001", simple: { limit: 5000, period: 60 } },
+          PUBLIC_LIMIT: { namespace_id: "1002", simple: { limit: 30, period: 60 } },
+          SESSION_LIMIT: { namespace_id: "1003", simple: { limit: 300, period: 60 } },
+        },
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           // Fixed so tests don't depend on .dev.vars, which CI doesn't have.

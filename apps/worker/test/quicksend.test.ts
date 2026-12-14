@@ -1,19 +1,19 @@
 import { CLIP_MAX_CHARS } from "@tishu/shared";
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import quicksendSource from "../src/routes/quicksend.ts?raw";
-import { errorBody } from "./helpers";
+import { errorBody, fetchWorker } from "./helpers";
 
 let counter = 0;
 const newId = () => (++counter).toString(16).padStart(64, "0");
 const url = (id: string) => `https://tishu.test/api/clip/${id}`;
 const put = (id: string, body: unknown) =>
-  exports.default.fetch(url(id), {
+  fetchWorker(url(id), {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
-const get = (id: string) => exports.default.fetch(url(id));
+const get = (id: string) => fetchWorker(url(id));
 
 describe("PUT /api/clip/:id", () => {
   it("saves a clip that can be read back", async () => {
@@ -110,7 +110,7 @@ describe("DELETE /api/clip/:id", () => {
   it("deletes the clip", async () => {
     const id = newId();
     await put(id, { data: "QUJD", ttl: 300 });
-    const res = await exports.default.fetch(url(id), { method: "DELETE" });
+    const res = await fetchWorker(url(id), { method: "DELETE" });
     expect(res.status).toBe(200);
     expect((await get(id)).status).toBe(404);
   });
@@ -130,7 +130,7 @@ describe("/api/clip routing", () => {
   });
 
   it("is 405 for other methods", async () => {
-    const res = await exports.default.fetch(url(newId()), {
+    const res = await fetchWorker(url(newId()), {
       method: "POST",
       headers: { "content-type": "application/json" },
     });

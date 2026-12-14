@@ -24,6 +24,10 @@ Until this is done, a production deploy stops at "Check the deploy config" with 
 `KV binding CACHE is missing`. You can run the same check yourself:
 `node scripts/check-deploy-config.mjs production`.
 
+The rate limits (step 1.08) use Cloudflare's rate-limiting binding, set up by the deploy itself from
+`wrangler.jsonc`; there is nothing to create. If the first deploy says the binding isn't available on your plan,
+tell Claude Code, which will move the limits to a small Durable Object instead.
+
 For a brand-new environment the full list is `wrangler d1 create`, `wrangler r2 bucket create` and
 `wrangler kv namespace create` for `DB`, `FILES`, `CLIPS` and `CACHE`. The weekly backups also use a private bucket,
 `tishu-backups`, which the Worker never touches.
@@ -160,3 +164,4 @@ anything a person wrote: emails are masked, long token-like strings are removed,
 - [ ] Create the API token, with the Zone rows once the domain exists (step 3)
 - [ ] Add the two secrets and `STAGING_URL`; add yourself as production reviewer (step 4)
 - [ ] Set the Worker secrets for staging and production (step 5)
+- [ ] Check the first deploy accepts the rate-limiting binding (step 1)

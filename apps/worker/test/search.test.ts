@@ -1,10 +1,10 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import type { SearchResponse } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildSeed } from "../src/db/seed";
 import { members, tasks } from "../src/db/schema";
-import { as, db, errorBody, makeTeam, signIn } from "./helpers";
+import { as, db, errorBody, fetchWorker, makeTeam, signIn } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
 
@@ -30,7 +30,7 @@ async function addTask(team: Team, title: string, fields: Record<string, unknown
 
 async function addFile(who: string, taskId: string, name: string) {
   const { token } = await signIn(who);
-  const res = await exports.default.fetch(`https://tishu.test/api/tasks/${taskId}/files`, {
+  const res = await fetchWorker(`https://tishu.test/api/tasks/${taskId}/files`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
@@ -247,7 +247,7 @@ describe("limited to what the member may see", () => {
   });
 
   it("needs a session", async () => {
-    const res = await exports.default.fetch("https://tishu.test/api/search?q=x");
+    const res = await fetchWorker("https://tishu.test/api/search?q=x");
     expect(res.status).toBe(401);
   });
 });
