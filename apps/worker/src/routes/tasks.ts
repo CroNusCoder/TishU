@@ -8,6 +8,8 @@ import {
   type ListTasksResponse,
   listTasksQuerySchema,
   type TaskDetail,
+  taskKey,
+  taskKeySchema,
   updateChecklistItemRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
@@ -19,6 +21,7 @@ import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   attachments,
+  auditLog,
   checklistItems,
   comments,
   members,
@@ -30,6 +33,7 @@ import {
   teams,
 } from "../db/schema";
 import { apiError, describeError, parseJson, parseQuery } from "../lib/http";
+import { nextTaskNumber } from "../lib/task-numbers";
 import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
@@ -48,14 +52,12 @@ const MAX_COMMENTS = 500;
 
 /** The task, only if this member may see it. "Doesn't exist" and "not yours" are the same 404, so ids can't be probed. */
 async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
-  const id = idSchema.safeParse(rawId);
-  if (!id.success) throw apiError(404, "not_found");
   const [task] = await db
     .select()
     .from(tasksTable)
     .where(
       and(
-        eq(tasksTable.id, id.data),
+        taskIdentity(auth, rawId),
         eq(tasksTable.teamId, auth.team.id),
         isNull(tasksTable.archivedAt),
       ),
@@ -65,6 +67,51 @@ async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
   }
   return task;
 }
+
+/**
+ * A task by its id, or by its key such as KOV-42 when the prefix is this team's. Anything else is the same 404 as a task
+ * that doesn't exist.
+ */
+function taskIdentity(auth: AuthContext, raw: string) {
+  // Checked first: ids allow dashes too, but no id looks like a key (ids are 26-character ULIDs).
+  const key = taskKeySchema.safeParse(raw);
+  if (key.success) {
+    if (key.data.prefix !== (auth.team.taskPrefix ?? "TSK")) throw apiError(404, "not_found");
+    return eq(tasksTable.number, key.data.number);
+  }
+  const id = idSchema.safeParse(raw);
+  if (id.success) return eq(tasksTable.id, id.data);
+  throw apiError(404, "not_found");
+}
+
+type TaskAction =
+  | "task.created"
+  | "task.updated"
+  | "task.archived"
+  | "checklist.added"
+  | "checklist.updated"
+  | "checklist.removed"
+  | "comment.added";
+
+/** One audit row for a change to a task or something on it. Goes in the same batch as the change. */
+const audit = (
+  db: Db,
+  auth: AuthContext,
+  action: TaskAction,
+  taskId: string,
+  at: number,
+  detail?: Record<string, unknown>,
+) =>
+  db.insert(auditLog).values({
+    id: ulid(at),
+    teamId: auth.team.id,
+    actorId: auth.member.id,
+    action,
+    targetKind: "task",
+    targetId: taskId,
+    detail,
+    at,
+  });
 
 /** What `can("edit_task")` reads about a task, and which part of it changes. */
 const taskResource = (
@@ -170,6 +217,8 @@ tasks.post("/", async (c) => {
   const assigneeId = body.assigneeId ?? (auth.member.role === "member" ? auth.member.id : null);
   await ensure(auth, "create_task", { projectId: body.projectId, assigneeId });
   if (assigneeId !== null) await checkAssignee(db, auth, assigneeId, body.projectId);
+  const reviewerId = body.reviewerId === undefined ? auth.member.id : body.reviewerId;
+  if (reviewerId !== null) await checkAssignee(db, auth, reviewerId, body.projectId);
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
 
   const id = ulid(now);
@@ -180,14 +229,19 @@ tasks.post("/", async (c) => {
     { id, teamId: auth.team.id, assigneeId, dueAt, status: "todo", remindBefore, remindAtDeadline },
     now,
   );
+  const numbering = nextTaskNumber(db, auth.team.id);
   await db.batch([
+    numbering.bump,
     db.insert(tasksTable).values({
       id,
       teamId: auth.team.id,
+      number: numbering.number,
       projectId: body.projectId,
       title: body.title,
       details: body.details || null,
+      doneExampleMd: body.doneExample || null,
       assigneeId,
+      reviewerId,
       createdBy: auth.member.id,
       priority: body.priority ?? "normal",
       dueAt,
@@ -211,7 +265,13 @@ tasks.post("/", async (c) => {
         .values({ id: ulid(now), teamId: auth.team.id, taskId: id, label, sort }),
     ),
     touchTeam(db, auth.team.id, now),
+    audit(db, auth, "task.created", id, now),
   ]);
+  const [saved] = await db
+    .select({ number: tasksTable.number })
+    .from(tasksTable)
+    .where(and(eq(tasksTable.id, id), eq(tasksTable.teamId, auth.team.id)));
+  const key = taskKey(auth.team.taskPrefix, saved?.number ?? 0);
   if (body.notifyAssignee !== false) {
     await notifyAboutTask(runtimeFor(c), auth, { id, projectId: body.projectId }, [assigneeId], {
       kind: "assigned",
@@ -219,7 +279,7 @@ tasks.post("/", async (c) => {
       body: `assigned you "${body.title}"`,
     });
   }
-  return c.json({ id, assigneeId }, 201);
+  return c.json({ id, key, assigneeId }, 201);
 });
 
 tasks.get("/:id", async (c) => {
@@ -235,62 +295,70 @@ tasks.get("/:id", async (c) => {
     projectIds: [task.projectId],
     where: eq(tasksTable.id, task.id),
   });
-  const [items, commentRows, mentionRows, [creator], [prompt], fileRows] = await db.batch([
-    db
-      .select()
-      .from(checklistItems)
-      .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, teamId)))
-      .orderBy(asc(checklistItems.sort), asc(checklistItems.id)),
-    db
-      .select({
-        id: comments.id,
-        authorId: comments.authorId,
-        authorName: members.name,
-        body: comments.body,
-        createdAt: comments.createdAt,
-      })
-      .from(comments)
-      .innerJoin(members, eq(members.id, comments.authorId))
-      .where(and(eq(comments.taskId, task.id), eq(comments.teamId, teamId)))
-      .orderBy(desc(comments.id))
-      .limit(MAX_COMMENTS),
-    db
-      .select({ commentId: mentions.commentId, id: members.id, name: members.name })
-      .from(mentions)
-      .innerJoin(comments, eq(comments.id, mentions.commentId))
-      .innerJoin(members, eq(members.id, mentions.memberId))
-      .where(and(eq(comments.taskId, task.id), eq(mentions.teamId, teamId))),
-    db
-      .select({ name: members.name })
-      .from(members)
-      .where(and(eq(members.id, task.createdBy), eq(members.teamId, teamId))),
-    db
-      .select({ version: promptVersions.version, promptId: prompts.id })
-      .from(promptVersions)
-      .innerJoin(prompts, eq(prompts.id, promptVersions.promptId))
-      .where(
-        and(eq(promptVersions.id, task.promptVersionId ?? ""), eq(promptVersions.teamId, teamId)),
-      ),
-    db
-      .select({
-        id: attachments.id,
-        filename: attachments.filename,
-        size: attachments.size,
-        type: attachments.type,
-        uploadedBy: attachments.uploadedBy,
-        uploadedByName: members.name,
-        createdAt: attachments.createdAt,
-      })
-      .from(attachments)
-      .innerJoin(members, eq(members.id, attachments.uploadedBy))
-      .where(and(eq(attachments.taskId, task.id), eq(attachments.teamId, teamId)))
-      .orderBy(asc(attachments.id)),
-  ]);
+  const [items, commentRows, mentionRows, [creator], [prompt], fileRows, [reviewer]] =
+    await db.batch([
+      db
+        .select()
+        .from(checklistItems)
+        .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, teamId)))
+        .orderBy(asc(checklistItems.sort), asc(checklistItems.id)),
+      db
+        .select({
+          id: comments.id,
+          authorId: comments.authorId,
+          authorName: members.name,
+          body: comments.body,
+          createdAt: comments.createdAt,
+        })
+        .from(comments)
+        .innerJoin(members, eq(members.id, comments.authorId))
+        .where(and(eq(comments.taskId, task.id), eq(comments.teamId, teamId)))
+        .orderBy(desc(comments.id))
+        .limit(MAX_COMMENTS),
+      db
+        .select({ commentId: mentions.commentId, id: members.id, name: members.name })
+        .from(mentions)
+        .innerJoin(comments, eq(comments.id, mentions.commentId))
+        .innerJoin(members, eq(members.id, mentions.memberId))
+        .where(and(eq(comments.taskId, task.id), eq(mentions.teamId, teamId))),
+      db
+        .select({ name: members.name })
+        .from(members)
+        .where(and(eq(members.id, task.createdBy), eq(members.teamId, teamId))),
+      db
+        .select({ version: promptVersions.version, promptId: prompts.id })
+        .from(promptVersions)
+        .innerJoin(prompts, eq(prompts.id, promptVersions.promptId))
+        .where(
+          and(eq(promptVersions.id, task.promptVersionId ?? ""), eq(promptVersions.teamId, teamId)),
+        ),
+      db
+        .select({
+          id: attachments.id,
+          filename: attachments.filename,
+          size: attachments.size,
+          type: attachments.type,
+          uploadedBy: attachments.uploadedBy,
+          uploadedByName: members.name,
+          createdAt: attachments.createdAt,
+        })
+        .from(attachments)
+        .innerJoin(members, eq(members.id, attachments.uploadedBy))
+        .where(and(eq(attachments.taskId, task.id), eq(attachments.teamId, teamId)))
+        .orderBy(asc(attachments.id)),
+      db
+        .select({ name: members.name })
+        .from(members)
+        .where(and(eq(members.id, task.reviewerId ?? ""), eq(members.teamId, teamId))),
+    ]);
   if (!summary) throw apiError(404, "not_found");
 
   return c.json<TaskDetail>({
     ...summary,
     details: task.details,
+    doneExample: task.doneExampleMd,
+    reviewerId: task.reviewerId,
+    reviewerName: reviewer?.name ?? null,
     createdByName: creator?.name ?? "",
     projectPath: await loadProjectPath(db, auth, task.projectId),
     promptVersionId: task.promptVersionId,
@@ -327,9 +395,9 @@ tasks.patch("/:id", async (c) => {
   const now = Date.now();
   const task = await findVisibleTask(db, auth, c.req.param("id"));
 
-  const { status, ...fields } = body;
+  const { status, doneExample, ...fields } = body;
   if (status !== undefined) await ensure(auth, "edit_task", taskResource(task, "status"));
-  if (Object.keys(fields).length > 0)
+  if (Object.keys(fields).length > 0 || doneExample !== undefined)
     await ensure(auth, "edit_task", taskResource(task, "details"));
   if (fields.assigneeId !== undefined && fields.assigneeId !== task.assigneeId) {
     const projectId = fields.projectId ?? task.projectId;
@@ -357,6 +425,11 @@ tasks.patch("/:id", async (c) => {
   if (assigneeId !== null && (fields.assigneeId !== undefined || fields.projectId !== undefined)) {
     await checkAssignee(db, auth, assigneeId, projectId);
   }
+  // The same for whoever checks the work.
+  const reviewerId = fields.reviewerId === undefined ? task.reviewerId : fields.reviewerId;
+  if (reviewerId !== null && (fields.reviewerId !== undefined || fields.projectId !== undefined)) {
+    await checkAssignee(db, auth, reviewerId, projectId);
+  }
   if (fields.promptVersionId) await checkPromptVersion(db, auth.team.id, fields.promptVersionId);
 
   const statusChange =
@@ -366,7 +439,12 @@ tasks.patch("/:id", async (c) => {
 
   const updateTask = db
     .update(tasksTable)
-    .set({ ...fields, ...statusChange, updatedAt: now })
+    .set({
+      ...fields,
+      ...(doneExample === undefined ? {} : { doneExampleMd: doneExample || null }),
+      ...statusChange,
+      updatedAt: now,
+    })
     .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id)));
   const textChanged = fields.title !== undefined || fields.details !== undefined;
   const moved = fields.projectId !== undefined && fields.projectId !== task.projectId;
@@ -377,9 +455,16 @@ tasks.patch("/:id", async (c) => {
     fields.remindBefore !== undefined ||
     fields.remindAtDeadline !== undefined ||
     statusChange.status !== undefined;
+  const changed = Object.keys(body).filter(
+    (field) => field !== "status" || statusChange.status !== undefined,
+  );
   await db.batch([
     updateTask,
     touchTeam(db, auth.team.id, now),
+    audit(db, auth, "task.updated", task.id, now, {
+      fields: changed,
+      ...(statusChange.status === undefined ? {} : { status: statusChange.status }),
+    }),
     ...(textChanged || moved
       ? [
           removeFromSearch(db, task.id),
@@ -455,6 +540,7 @@ tasks.post("/:id/archive", async (c) => {
     removeFromSearch(db, task.id),
     ...childRemovals,
     touchTeam(db, auth.team.id, now),
+    audit(db, auth, "task.archived", task.id, now),
   ]);
   return c.json({ ok: true });
 });
@@ -483,6 +569,7 @@ tasks.post("/:id/checklist", async (c) => {
       sort: (last?.sort ?? -1) + 1,
     }),
     touchTeam(db, auth.team.id, now),
+    audit(db, auth, "checklist.added", task.id, now, { item: id }),
   ]);
   return c.json({ id }, 201);
 });
@@ -512,13 +599,18 @@ tasks.patch("/:id/checklist/:itemId", async (c) => {
   const part = body.label === undefined ? "checklist" : "details";
   await ensure(auth, "edit_task", taskResource(task, part));
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
+  const now = Date.now();
 
   await db.batch([
     db
       .update(checklistItems)
       .set(body)
       .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
-    touchTeam(db, auth.team.id, Date.now()),
+    touchTeam(db, auth.team.id, now),
+    audit(db, auth, "checklist.updated", task.id, now, {
+      item: item.id,
+      fields: Object.keys(body),
+    }),
   ]);
   return c.json({ ok: true });
 });
@@ -529,12 +621,14 @@ tasks.delete("/:id/checklist/:itemId", async (c) => {
   const task = await findVisibleTask(db, auth, c.req.param("id"));
   await ensure(auth, "edit_task", taskResource(task, "details"));
   const item = await findChecklistItem(db, auth, task.id, c.req.param("itemId"));
+  const now = Date.now();
 
   await db.batch([
     db
       .delete(checklistItems)
       .where(and(eq(checklistItems.id, item.id), eq(checklistItems.teamId, auth.team.id))),
-    touchTeam(db, auth.team.id, Date.now()),
+    touchTeam(db, auth.team.id, now),
+    audit(db, auth, "checklist.removed", task.id, now, { item: item.id }),
   ]);
   return c.json({ ok: true });
 });
@@ -571,6 +665,7 @@ tasks.post("/:id/comments", async (c) => {
       text: body.body,
     }),
     touchTeam(db, auth.team.id, now),
+    audit(db, auth, "comment.added", task.id, now, { comment: id, mentions: mentioned.length }),
   ]);
 
   // Someone mentioned hears about it once, as a mention.

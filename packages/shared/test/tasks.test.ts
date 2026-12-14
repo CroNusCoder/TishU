@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  taskKey,
+  taskKeySchema,
   addIstDays,
   dueBucket,
   endOfIstDay,
@@ -181,5 +183,27 @@ describe("how long ago", () => {
     [30 * 24 * 60, "1 Oct 2026"],
   ])("%i minutes back is %s", (back, words) => {
     expect(formatTimeAgo(minutes(back), now)).toBe(words);
+  });
+});
+
+describe("task keys (step 1.10)", () => {
+  it("joins a prefix and number, with TSK for a team that has none", () => {
+    expect(taskKey("KOV", 42)).toBe("KOV-42");
+    expect(taskKey(null, 7)).toBe("TSK-7");
+  });
+
+  it("reads a key in either case and refuses anything else", () => {
+    expect(taskKeySchema.parse("kov-42")).toEqual({ prefix: "KOV", number: 42 });
+    for (const bad of [
+      "KOV-0",
+      "KOV-042",
+      "K-1",
+      "KOVAN-1",
+      "KOV-1x",
+      "KOV42",
+      "01J0000000000000000000000",
+    ]) {
+      expect(taskKeySchema.safeParse(bad).success).toBe(false);
+    }
   });
 });

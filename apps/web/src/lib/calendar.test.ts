@@ -4,6 +4,8 @@ import { dayTitle, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDay } from
 
 const task = (title: string, dueAt: number | null): TaskSummary => ({
   id: title,
+  number: 1,
+  key: "TSK-1",
   title,
   status: "todo",
   priority: "normal",

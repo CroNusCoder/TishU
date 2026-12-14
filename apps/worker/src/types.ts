@@ -18,6 +18,8 @@ export type AuthContext = {
     id: string;
     name: string;
     timezone: string;
+    /** Shown before a task's number, as in KOV-42. Null only on a team made before migration 0005; read as TSK. */
+    taskPrefix: string | null;
     membersCanEditPrompts: boolean;
     membersCanAssign: boolean;
     membersCanWriteGuides: boolean;

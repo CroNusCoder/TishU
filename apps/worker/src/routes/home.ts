@@ -1,4 +1,4 @@
-import { addIstDays, endOfIstDay, type HomeResponse, dueBucket, istDay } from "@tishu/shared";
+import { dueBucketIn, type HomeResponse, homeWeekEnd } from "@tishu/shared";
 import { and, eq, isNotNull, lte, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db/client";
@@ -11,7 +11,8 @@ export const home = new Hono<AppEnv>();
 home.get("/", async (c) => {
   const { member, team, allowedProjectIds } = c.var.auth;
   const now = Date.now();
-  const lastDay = endOfIstDay(addIstDays(istDay(now), 7));
+  // Days are the team's own (step 1.10), so a task due 23:30 team time is "today" wherever UTC is.
+  const lastDay = homeWeekEnd(now, team.timezone);
 
   const rows = await selectTaskSummaries(getDb(c.env), {
     teamId: team.id,
@@ -29,7 +30,7 @@ home.get("/", async (c) => {
   rows.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0) || a.id.localeCompare(b.id));
   for (const row of rows) {
     // The query only returns tasks with a deadline no later than the end of the week.
-    const bucket = row.dueAt === null ? "later" : dueBucket(row.dueAt, now);
+    const bucket = row.dueAt === null ? "later" : dueBucketIn(row.dueAt, now, team.timezone);
     if (bucket !== "later") body[bucket].push(row);
   }
   return c.json(body);

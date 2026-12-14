@@ -115,3 +115,27 @@ export function thisWeekIn(timeZone: string, now: number): Span {
     end: startOfWallDay(monday + 7 * DAY_MS, timeZone) - 1,
   };
 }
+
+/** The calendar day `count` days after `day` (or before, when negative). */
+export function addDays(day: string, count: number) {
+  return new Date(dayParts(day) + count * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The last millisecond Home looks at: the end of the 7th day after today in `timeZone`. */
+export function homeWeekEnd(now: number, timeZone: string) {
+  return zonedDaySpan(addDays(zonedDay(now, timeZone), 7), timeZone).end;
+}
+
+/**
+ * Where a deadline falls on Home, in the team's timezone: overdue, today, the 7 days after today, or later. A task due
+ * 23:30 team time belongs to that day, whatever the date is in UTC.
+ */
+export function dueBucketIn(
+  dueAt: number,
+  now: number,
+  timeZone: string,
+): "overdue" | "today" | "week" | "later" {
+  if (dueAt < now) return "overdue";
+  if (dueAt <= todayIn(timeZone, now).end) return "today";
+  return dueAt <= homeWeekEnd(now, timeZone) ? "week" : "later";
+}
