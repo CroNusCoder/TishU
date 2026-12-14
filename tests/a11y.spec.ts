@@ -34,6 +34,8 @@ async function smallTargets(page: Page) {
     const small: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>("a, button, select, input, textarea")) {
       if (el.closest(".react-flow__attribution")) continue;
+      // Hidden from people and out of the tab order, like the landing page's honeypot field.
+      if (el.closest('[aria-hidden="true"]') && el.tabIndex < 0) continue;
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0 || el.classList.contains("sr-only")) continue;
       const style = getComputedStyle(el);
@@ -106,10 +108,16 @@ async function json<T>(res: Promise<{ json(): Promise<unknown> }>) {
   return (await (await res).json()) as T;
 }
 
+// The data is made once for the whole file, in a project of its own, and archived afterwards. Made per test in Coding
+// Lab, it piled up there and broke the guide and home specs that run later.
 async function testData(request: APIRequestContext): Promise<Ids> {
-  const options = await request.get("/api/members/options");
-  const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
-  const projectId = projects.find((p) => p.name === "Coding Lab")?.id;
+  const made = await request.post("/api/projects", {
+    headers: ORIGIN,
+    data: { name: `A11y desk ${Date.now()}`, status: "live" },
+  });
+  expect(made.status()).toBe(201);
+  const { id: projectId } = (await made.json()) as { id: string };
+  cleanUp.projectId = projectId;
   const madeTask = await request.post("/api/tasks", {
     headers: ORIGIN,
     data: {
@@ -158,6 +166,7 @@ async function testData(request: APIRequestContext): Promise<Ids> {
       },
     }),
   );
+  cleanUp.certificateId = certificate.id;
   return {
     taskId,
     promptId: list.find((p) => p.title === "MCQ generator")?.id ?? "",
@@ -169,6 +178,30 @@ async function testData(request: APIRequestContext): Promise<Ids> {
     ashaId,
   };
 }
+
+const cleanUp: { projectId?: string; certificateId?: string } = {};
+let ids: Ids;
+
+test.beforeAll(async ({ request }) => {
+  ids = await testData(request);
+});
+
+test.afterAll(async ({ request }) => {
+  // The API takes JSON bodies only, so even an empty one says so.
+  if (cleanUp.certificateId) {
+    await request.post(`/api/certificates/${cleanUp.certificateId}/revoke`, {
+      headers: ORIGIN,
+      data: {},
+    });
+  }
+  if (cleanUp.projectId) {
+    const archived = await request.post(`/api/projects/${cleanUp.projectId}/archive`, {
+      headers: ORIGIN,
+      data: {},
+    });
+    expect(archived.ok()).toBe(true);
+  }
+});
 
 const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ["home", () => ({ path: "/", ready: "Due soon" })],
@@ -219,12 +252,9 @@ const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
 ];
 
 for (const [name, make] of signedIn) {
-  test(`${name}: no serious issues, big enough to tap, no sideways scroll`, async ({
-    page,
-    request,
-  }) => {
+  test(`${name}: no serious issues, big enough to tap, no sideways scroll`, async ({ page }) => {
     test.setTimeout(60_000);
-    const screen = { name, ...make(await testData(request)) };
+    const screen = { name, ...make(ids) };
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(screen.path);
     await check(page, screen);
@@ -243,9 +273,9 @@ const signedOutScreens: [string, (ids: Ids) => Omit<Screen, "name">][] = [
 ];
 
 for (const [name, make] of signedOutScreens) {
-  test(`${name}, signed out: the same`, async ({ browser, request }) => {
+  test(`${name}, signed out: the same`, async ({ browser }) => {
     test.setTimeout(60_000);
-    const screen = { name, ...make(await testData(request)) };
+    const screen = { name, ...make(ids) };
     const context = await browser.newContext({
       storageState: { cookies: [], origins: [] },
       baseURL: "http://localhost:5173",

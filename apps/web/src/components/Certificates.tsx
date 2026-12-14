@@ -915,7 +915,7 @@ function PublicFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center bg-background px-5 py-10 text-foreground">
       <main className="flex w-full max-w-md flex-1 flex-col gap-5">{children}</main>
-      <a href="/" className="mt-10 text-sm text-muted-foreground">
+      <a href="/" className="mt-10 flex min-h-11 items-center text-sm text-muted-foreground">
         Made with TishU
       </a>
     </div>

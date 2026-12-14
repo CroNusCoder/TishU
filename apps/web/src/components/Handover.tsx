@@ -66,11 +66,11 @@ function heldSummary(work: HandoverWork) {
 
 function TaskLine({ task }: { task: HandoverTask }) {
   return (
-    <li className="flex min-h-11 items-center justify-between gap-3 border-t border-muted py-2 first:border-t-0">
+    <li className="flex min-h-11 items-center justify-between gap-3 border-t border-muted first:border-t-0">
       <Link
         to="/tasks/$id"
         params={{ id: task.id }}
-        className="min-w-0 truncate text-base font-semibold text-foreground no-underline hover:underline"
+        className="block min-h-11 min-w-0 truncate py-2.5 text-base leading-6 font-semibold text-foreground no-underline hover:underline"
       >
         {task.title}
       </Link>
