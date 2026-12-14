@@ -12,6 +12,7 @@ import "@fontsource/jetbrains-mono/700.css";
 import "./index.css";
 import "@/lib/install";
 import { ErrorScreen, NotFound } from "@/components/ErrorScreens";
+import { registerServiceWorker } from "@/lib/update";
 import { routeTree } from "./routeTree.gen";
 
 const queryClient: QueryClient = new QueryClient({
@@ -46,11 +47,17 @@ declare module "@tanstack/react-router" {
   }
 }
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js");
-  });
-}
+registerServiceWorker();
+
+// After a release, an old tab can ask for a lazy screen that is no longer on the server. Reload into the new version
+// once; if that happens again within a minute, the error screen shows instead of a reload loop.
+window.addEventListener("vite:preloadError", (event) => {
+  const last = Number(sessionStorage.getItem("tishu.preloadReload") ?? 0);
+  if (Date.now() - last < 60_000) return;
+  event.preventDefault();
+  sessionStorage.setItem("tishu.preloadReload", String(Date.now()));
+  location.reload();
+});
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

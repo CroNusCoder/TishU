@@ -22,7 +22,7 @@ export default defineConfig({
       manifest: {
         name: "TishU",
         short_name: "TishU",
-        description: "Team space and Quick Send for the Kovaan team.",
+        description: "Know what your team is doing, in one screen.",
         display: "standalone",
         start_url: "/?from=start",
         scope: "/",

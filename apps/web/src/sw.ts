@@ -11,7 +11,11 @@ declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: { url: string; revision: string | null }[];
 };
 
-void self.skipWaiting();
+// A new version waits until the page says so ("Update available", step 2.01), so an open tab never runs old scripts
+// under a new service worker. The very first install takes over at once: there is nothing older to clash with.
+self.addEventListener("message", (event) => {
+  if ((event.data as { type?: string } | null)?.type === "SKIP_WAITING") void self.skipWaiting();
+});
 clientsClaim();
 
 // The app shell only: scripts, styles, fonts and icons. Nothing here touches /api, so API answers, which can hold private
