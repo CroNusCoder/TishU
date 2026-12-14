@@ -2,6 +2,8 @@ import {
   can,
   createProjectRequestSchema,
   idSchema,
+  type MapHistoryResponse,
+  mapHistoryQuerySchema,
   type MapOverlaysResponse,
   type ProjectOwnerOptionsResponse,
   type ProjectTreeResponse,
@@ -15,7 +17,8 @@ import { loadPeopleWhoCanSee } from "../auth/access";
 import { actorFor, ensure, requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import { auditLog, members, projects as projectsTable, teams, unavailableDays } from "../db/schema";
-import { apiError, parseJson } from "../lib/http";
+import { apiError, parseJson, parseQuery } from "../lib/http";
+import { loadMapHistory } from "../lib/map-history";
 import { loadMapOverlays } from "../lib/map-overlays";
 import { buildTree, loadTreeData } from "../lib/tree";
 import type { AppEnv } from "../types";
@@ -102,6 +105,15 @@ projects.get("/overlays", requireCan("see_map_overlays"), async (c) => {
   const { team, allowedProjectIds } = c.var.auth;
   const overlays = await loadMapOverlays(getDb(c.env), team, await allowedProjectIds(), Date.now());
   return c.json<MapOverlaysResponse>(overlays);
+});
+
+/** Step 3.07: one past day of the map, on today's tree and limited to what this member sees today. */
+projects.get("/history", requireCan("see_map_history"), async (c) => {
+  const { team, allowedProjectIds } = c.var.auth;
+  const { day } = parseQuery(c, mapHistoryQuerySchema);
+  const [allowedIds, actor] = await Promise.all([allowedProjectIds(), actorFor(c.var.auth)]);
+  const history = await loadMapHistory(getDb(c.env), team.id, day, new Set(allowedIds), actor);
+  return c.json<MapHistoryResponse>(history);
 });
 
 /** Who can be put in charge, for anyone who can manage at least one project. Everyone else gets a 404. */

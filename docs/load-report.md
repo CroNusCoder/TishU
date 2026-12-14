@@ -19,6 +19,7 @@
 | `/api/devices` | 25 | 25 |  |
 | `/api/projects/tree` | 70 | 66 | Every project, open and overdue counts per project and person, and who has access. One pass over each; grows with projects and people. |
 | `/api/projects/overlays` | 58 | 54 | Step 3.06, read only while an overlay is on. Every project, open-task counts per project and person, members, guides, this quarter's goals and their links. One pass over each; grows with projects and people. |
+| `/api/projects/history?day=<day>` | 42 | 38 |  |
 | `/api/shipped` | 35 | 20 |  |
 | `/api/projects/:id` | 14 | 10 |  |
 | `/api/projects/:id/people` | 46 | 42 |  |
@@ -44,6 +45,8 @@
 | `/api/certificates` | 5 | – |  |
 | `/api/certificates/settings` | 5 | – |  |
 | `/api/certificates/facts?memberId=:id` | 74 | – | Counts and highlights from one person's finished tasks, for the certificate form. |
+
+**Step 3.07: the map's history, written once a day.** The cron run stores one row per project per team day, and D1 counts each row and its primary-key entry: 18 rows written and 61 read for the seeded team's 9 projects (`map-history.test.ts` measures it). A 200-project team writes about 400 rows a day, and about as many again once the oldest day starts being deleted after 180 days (deletes count as writes): under 1% of the 100,000 the free plan allows. Its 180 days of history is about 36,000 rows. The deletes happen in the same run, 1,000 at most at a time.
 
 **Against the daily limit.** The heaviest screen, a task's page, reads under 100 rows. Even 15 people opening 300 task pages each in a day would read about 450,000 rows, under a tenth of the 5 million.
 

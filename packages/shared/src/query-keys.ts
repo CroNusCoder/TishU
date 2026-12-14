@@ -40,6 +40,7 @@ export const queryKeys = {
   decision: (id: string) => ["decisions", "one", id] as const,
   shipped: ["shipped"] as const,
   mapOverlays: ["projects", "overlays"] as const,
+  mapHistory: (day: string) => ["projects", "history", day] as const,
   certificates: ["certificates"] as const,
   certificate: (id: string) => ["certificates", id] as const,
   certificateFacts: (memberId: string, fromDay: string, toDay: string) =>

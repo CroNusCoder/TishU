@@ -58,7 +58,7 @@ File: `docs/phases/phase-3-connector-rhythm-map.md`
 - [x] 3.04 · Decision log
 - [x] 3.05 · Shipped wall and streaks
 - [x] 3.06 · Map overlays
-- [ ] 3.07 · Map time travel
+- [x] 3.07 · Map time travel
 - [ ] 3.08 · Real-time updates
 - [ ] 3.09 · Quick capture and share-to-TishU
 - [ ] 3.10 · Shortcuts, command palette and saved views

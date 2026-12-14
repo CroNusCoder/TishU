@@ -35,6 +35,7 @@ export * from "./goals";
 export * from "./decisions";
 export * from "./rhythm";
 export * from "./map-overlays";
+export * from "./map-history";
 
 import { z } from "zod";
 

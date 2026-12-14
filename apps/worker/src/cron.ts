@@ -38,6 +38,7 @@ import { sendPushes } from "./push";
 import { runRepeatingTemplates } from "./templates";
 import { log, newRequestId, withRequestId } from "./lib/log";
 import { compileWeeklyReview } from "./lib/weekly-review";
+import { snapshotMap } from "./lib/map-history";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -517,6 +518,10 @@ export async function runCron(runtime: Runtime, now: number) {
     if (!(await doneToday(db, team, "review", now))) {
       await compileWeeklyReview(db, team, now);
       await saveRun(db, jobName(team, "review"), now);
+    }
+    // Step 3.07: how each project stood when yesterday ended, for the map's history. A big team carries on next run.
+    if (!(await doneToday(db, team, "snapshot", now)) && (await snapshotMap(db, team, now))) {
+      await saveRun(db, jobName(team, "snapshot"), now);
     }
   }
   budget.left -= await runRepeatingTemplates(runtime, now, budget.left);

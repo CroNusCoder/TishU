@@ -85,6 +85,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("manage_members", targetRole)',
   },
+  "GET /api/projects/history": {
+    access: "session",
+    rule: 'can("see_map_history"); today\'s visible tree only, counts cut down to allowed projects',
+  },
   "GET /api/projects/overlays": {
     access: "session",
     rule: 'can("see_map_overlays"); every fact cut down to allowed projects',

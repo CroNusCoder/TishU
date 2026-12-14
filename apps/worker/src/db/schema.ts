@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { HEALTH_LEVELS } from "@tishu/shared";
 import {
   type AnySQLiteColumn,
   index,
@@ -938,4 +939,25 @@ export const decisions = sqliteTable(
     index("decisions_task_idx").on(t.taskId),
     uniqueIndex("decisions_supersedes_idx").on(t.supersedesId),
   ],
+);
+
+/**
+ * Step 3.07: how each project stood at the end of a team day, written once a day by the cron run and kept 180 days.
+ * The counts and health are the project's own, not its branch's, so a member's view can roll up only what they see.
+ */
+export const mapSnapshots = sqliteTable(
+  "map_snapshots",
+  {
+    teamId: teamId(),
+    /** `YYYY-MM-DD` on the team's clock. */
+    day: text("day").notNull(),
+    // No foreign key: projects are archived, never deleted, and a team's rows go together.
+    projectId: text("project_id").notNull(),
+    open: integer("open").notNull(),
+    overdue: integer("overdue").notNull(),
+    done: integer("done").notNull(),
+    health: text("health", { enum: HEALTH_LEVELS }).notNull(),
+    reason: text("reason", { mode: "json" }).notNull().$type<unknown>(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.day, t.projectId] })],
 );

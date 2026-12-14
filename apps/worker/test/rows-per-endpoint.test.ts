@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import app from "../src/index";
-import { members, projects, tasks } from "../src/db/schema";
+import { members, projects, tasks, teams } from "../src/db/schema";
+import { snapshotDay, snapshotMap } from "../src/lib/map-history";
 import { buildSeed, SEED_OWNER_EMAIL } from "../src/db/seed";
 import { db, signIn } from "./helpers";
 import { meter } from "./meter";
@@ -50,7 +51,13 @@ async function seededTeam() {
   const task = (await db().select().from(tasks).where(eq(tasks.assigneeId, asha.id)))[0];
   const project = (await db().select().from(projects).where(eq(projects.name, "Coding Lab")))[0];
   if (!task || !project) throw new Error("The seed has changed");
-  return { owner: owner.id, intern: asha.id, taskId: task.id, projectId: project.id };
+  // Step 3.07: a day of the map's history to read back. A run "tomorrow" records today.
+  const [team] = await db().select().from(teams).where(eq(teams.id, owner.teamId));
+  if (!team) throw new Error("The seed has changed");
+  const later = Date.now() + 86_400_000;
+  await snapshotMap(db(), team, later);
+  const historyDay = snapshotDay(team, later);
+  return { owner: owner.id, intern: asha.id, taskId: task.id, projectId: project.id, historyDay };
 }
 
 async function rowsFor(memberId: string, path: string) {
@@ -81,6 +88,7 @@ describe("D1 rows read per request, seeded team", () => {
       "/api/devices",
       "/api/projects/tree",
       "/api/projects/overlays",
+      `/api/projects/history?day=${ids.historyDay}`,
       "/api/shipped",
       `/api/projects/${ids.projectId}`,
       `/api/projects/${ids.projectId}/people`,
