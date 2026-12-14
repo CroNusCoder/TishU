@@ -153,8 +153,7 @@ async function detailFor(
       title: fact.title,
       status: fact.status,
       percent: fact.percent,
-      change:
-        fact.percent === null || fact.previous === null ? null : fact.percent - fact.previous,
+      change: fact.percent === null || fact.previous === null ? null : fact.percent - fact.previous,
     })),
   };
 }

@@ -335,15 +335,13 @@ async function goalFacts(db: Db, teamId: string, week: Week, timeZone: string) {
   const previous = new Map(
     (before?.success ? before.data.goals : []).map((goal) => [goal.goalId, goal.percent]),
   );
-  return rows.map(
-    (row): GoalFact => ({
-      goalId: row.id,
-      title: row.title,
-      status: row.status,
-      percent: progress.get(row.id)?.percent ?? null,
-      previous: previous.get(row.id) ?? null,
-    }),
-  );
+  return rows.map((row): GoalFact => ({
+    goalId: row.id,
+    title: row.title,
+    status: row.status,
+    percent: progress.get(row.id)?.percent ?? null,
+    previous: previous.get(row.id) ?? null,
+  }));
 }
 
 /** Last week's facts for one team. */
