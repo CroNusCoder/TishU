@@ -176,6 +176,45 @@ describe("remembered answers", () => {
   });
 });
 
+describe("the team setting for who may edit prompts", () => {
+  const setEditing = (team: Awaited<ReturnType<typeof makeTeam>>, on: boolean) =>
+    db().update(teams).set({ membersCanEditPrompts: on }).where(eq(teams.id, team.teamId));
+
+  it("off: members can read, fill in and remember answers, but not add, edit, restore or archive", async () => {
+    const team = await makeTeam();
+    const id = await addPrompt(team.adminId);
+    await edit(team.adminId, id, { body: "Two {topic}" });
+    await setEditing(team, false);
+
+    const blocked: [string, string, unknown][] = [
+      ["POST", "/api/prompts", { title: "Mine", body: "B" }],
+      ["PATCH", `/api/prompts/${id}`, { body: "Three" }],
+      ["POST", `/api/prompts/${id}/restore`, { version: 1 }],
+      ["POST", `/api/prompts/${id}/archive`, {}],
+    ];
+    for (const [method, path, body] of blocked) {
+      const res = await as(team.internId, path, { method, body });
+      expect(res.status, `${method} ${path}`).toBe(403);
+    }
+    expect((await detail(team.internId, id)).currentVersion).toBe(2);
+    const saved = await as(team.internId, `/api/prompts/${id}/answers`, {
+      method: "PUT",
+      body: { values: { topic: "Cells" } },
+    });
+    expect(saved.status).toBe(200);
+    // Owners and admins can always edit.
+    expect((await edit(team.adminId, id, { body: "Three" })).status).toBe(200);
+  });
+
+  it("on: members can add and edit again", async () => {
+    const team = await makeTeam();
+    await setEditing(team, false);
+    await setEditing(team, true);
+    const id = await addPrompt(team.internId);
+    expect((await edit(team.internId, id, { body: "Mine, v2" })).status).toBe(200);
+  });
+});
+
 describe("other teams", () => {
   it("can't read or change any of it", async () => {
     const team = await makeTeam();
