@@ -23,6 +23,7 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { templatesQuery } from "@/components/Templates";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const ROLE_HINTS: Record<Role, string> = {
   owner: "Runs the team, including owners and admins",
@@ -375,9 +376,11 @@ function AddMemberForm({
         />
       </label>
       {add.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(add.error, "Couldn't add them. Check the details and try again.")}
-        </p>
+        <ErrorNote
+          error={add.error}
+          fallback=""
+          text={errorText(add.error, "Couldn't add them. Check the details and try again.")}
+        />
       )}
       <button type="submit" disabled={add.isPending} className={primaryButton}>
         Add member
@@ -472,9 +475,11 @@ function EditMemberForm({
         />
       </label>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(save.error, "Couldn't save. Check the details and try again.")}
-        </p>
+        <ErrorNote
+          error={save.error}
+          fallback=""
+          text={errorText(save.error, "Couldn't save. Check the details and try again.")}
+        />
       )}
       <div className="grid grid-cols-2 gap-2.5">
         <button type="submit" disabled={save.isPending} className={primaryButton}>
@@ -629,9 +634,7 @@ export function Members() {
         )}
         {list.isPending && <ListSkeleton />}
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load members. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load members. Reload to try again." />
         )}
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full min-w-[720px] border-collapse text-base">

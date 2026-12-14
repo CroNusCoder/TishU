@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { firstTimeLabel, type PromptSort, sortPrompts } from "@/lib/prompt-results";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 export const promptsQuery = {
   queryKey: queryKeys.prompts,
@@ -187,9 +188,7 @@ export function Prompts() {
       </header>
       <div className="flex flex-col gap-3 px-5 pt-1 pb-6 md:px-8 md:pb-10">
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load prompts. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load prompts. Reload to try again." />
         )}
         {list.isPending && <ListSkeleton />}
         {list.data && prompts.length === 0 && (

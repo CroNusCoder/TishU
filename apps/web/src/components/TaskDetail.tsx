@@ -42,6 +42,7 @@ import { guideProse } from "@/lib/guides";
 import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const STATUS_TONE: Record<TaskStatus, string> = {
   todo: "bg-muted text-secondary-foreground",
@@ -351,9 +352,11 @@ function CommentBox({ task, upload }: { task: Task; upload: ReturnType<typeof us
         </div>
       )}
       {send.isError && (
-        <p role="alert" className="mb-2 text-sm text-danger">
-          That comment didn&apos;t send. Try again.
-        </p>
+        <ErrorNote
+          error={send.error}
+          fallback="That comment didn't send. Try again."
+          className="mb-2"
+        />
       )}
       <div className="focus-box flex min-h-[46px] items-center gap-2 rounded-md border border-border bg-background pr-1.5 pl-3">
         <label className="min-w-0 flex-1">
@@ -437,9 +440,11 @@ function MoreMenu({ task }: { task: Task }) {
         </div>
       )}
       {archive.isError && (
-        <p role="alert" className="absolute right-0 w-[200px] text-sm text-danger">
-          Couldn&apos;t archive that. Try again.
-        </p>
+        <ErrorNote
+          error={archive.error}
+          fallback="Couldn't archive that. Try again."
+          className="absolute right-0 w-[200px]"
+        />
       )}
     </div>
   );
@@ -556,9 +561,7 @@ function Properties({ task, now, timeZone }: { task: Task; now: number; timeZone
         </span>
       </div>
       {setStatus.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t save that. Try again.
-        </p>
+        <ErrorNote error={setStatus.error} fallback="Couldn't save that. Try again." />
       )}
     </div>
   );
@@ -664,9 +667,7 @@ function FilesBlock({
         </p>
       )}
       {remove.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t delete that. Try again.
-        </p>
+        <ErrorNote error={remove.error} fallback="Couldn't delete that. Try again." />
       )}
     </section>
   );
@@ -695,9 +696,11 @@ export function TaskDetail({ id }: { id: string }) {
 
       {query.isPending && <ListSkeleton className="px-5 pt-2" rows={4} />}
       {query.isError && (
-        <p role="alert" className="px-5 text-base text-danger">
-          We couldn&apos;t find that task. It may have been archived, or you may not have access.
-        </p>
+        <ErrorNote
+          error={query.error}
+          fallback="We couldn't find that task. It may have been archived, or you may not have access."
+          className="px-5 text-base"
+        />
       )}
 
       {task && (

@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { canCreateAnyTask, useCan, useMe } from "@/lib/me";
 import { resultsLine } from "@/lib/prompt-results";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 export const promptQuery = (id: string) => ({
   queryKey: queryKeys.prompt(id),
@@ -79,9 +80,11 @@ export function PromptDetail({ id }: { id: string }) {
 
       {query.isPending && <ListSkeleton className="px-5 pt-2" rows={3} />}
       {query.isError && (
-        <p role="alert" className="px-5 text-base text-danger">
-          We couldn&apos;t find that prompt. It may have been archived.
-        </p>
+        <ErrorNote
+          error={query.error}
+          fallback="We couldn't find that prompt. It may have been archived."
+          className="px-5 text-base"
+        />
       )}
 
       {prompt && (
@@ -228,9 +231,10 @@ export function PromptDetail({ id }: { id: string }) {
             </button>
           )}
           {(restore.isError || archive.isError) && (
-            <p role="alert" className="text-sm text-danger">
-              Couldn&apos;t save that. Try again.
-            </p>
+            <ErrorNote
+              error={restore.error ?? archive.error}
+              fallback="Couldn't save that. Try again."
+            />
           )}
         </div>
       )}

@@ -76,7 +76,7 @@ test("the person leaving writes a note, and the owner hands their work on and en
 test("one by one, anything left for now stays with them", async ({ browser, request, page }) => {
   const person = await leaver(browser, request);
   await page.goto(`/admin/handover/${person.id}?action=revoke`);
-  await page.getByRole("radio", { name: "One by one" }).click();
+  await page.getByRole("button", { name: "One by one" }).click();
   await expect(page.getByTestId("handover-item")).toHaveCount(2);
   await page.getByLabel("Who takes Finish the arrays problem set").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Revoke access" }).click();
@@ -108,7 +108,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/admin/handover/${person.id}?action=end`);
-      await page.getByRole("radio", { name: "One by one" }).click();
+      await page.getByRole("button", { name: "One by one" }).click();
       await expect(page.getByTestId("handover-item")).toHaveCount(2);
       for (const control of await page.locator("main button, main select, main a").all()) {
         if (await control.isVisible()) {

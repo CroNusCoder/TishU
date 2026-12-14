@@ -91,7 +91,22 @@ async function check(page: Page, screen: Screen) {
   expect(problems).toEqual({});
 }
 
-async function testData(request: APIRequestContext) {
+type Ids = {
+  taskId: string;
+  promptId: string;
+  guideId: string;
+  templateId: string;
+  certificateId: string;
+  publicId: string;
+  youId: string;
+  ashaId: string;
+};
+
+async function json<T>(res: Promise<{ json(): Promise<unknown> }>) {
+  return (await (await res).json()) as T;
+}
+
+async function testData(request: APIRequestContext): Promise<Ids> {
   const options = await request.get("/api/members/options");
   const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
   const projectId = projects.find((p) => p.name === "Coding Lab")?.id;
@@ -111,85 +126,126 @@ async function testData(request: APIRequestContext) {
     headers: ORIGIN,
     data: { body: "@Owner is the mix right?" },
   });
-  const prompts = await request.get("/api/prompts");
-  const { prompts: list } = (await prompts.json()) as { prompts: { id: string; title: string }[] };
-  return { taskId, promptId: list.find((p) => p.title === "MCQ generator")?.id ?? "" };
+  const { prompts: list } = await json<{ prompts: { id: string; title: string }[] }>(
+    request.get("/api/prompts"),
+  );
+  const guide = await json<{ id: string }>(
+    request.post("/api/guides", {
+      headers: ORIGIN,
+      data: { projectId, title: `Practice questions ${Date.now()}`, body: "Easiest **first**." },
+    }),
+  );
+  const { templates } = await json<{ templates: { id: string }[] }>(request.get("/api/templates"));
+  const me = await json<{ member: { id: string } }>(request.get("/api/me"));
+  const { members } = await json<{ members: { id: string; name: string }[] }>(
+    request.get("/api/members"),
+  );
+  const ashaId = members.find((m) => m.name === "Asha Rao")?.id ?? "";
+  const facts = await json<{ fromDay: string; toDay: string }>(
+    request.get(`/api/certificates/facts?memberId=${ashaId}`),
+  );
+  const certificate = await json<{ id: string; publicId: string }>(
+    request.post("/api/certificates", {
+      headers: ORIGIN,
+      data: {
+        memberId: ashaId,
+        kind: "certificate",
+        roleTitle: "Programming intern",
+        fromDay: facts.fromDay,
+        toDay: facts.toDay,
+        summaryMd: "Wrote problem sets for the coding lab.",
+        taskIds: [],
+      },
+    }),
+  );
+  return {
+    taskId,
+    promptId: list.find((p) => p.title === "MCQ generator")?.id ?? "",
+    guideId: guide.id,
+    templateId: templates[0]?.id ?? "",
+    certificateId: certificate.id,
+    publicId: certificate.publicId,
+    youId: me.member.id,
+    ashaId,
+  };
 }
 
-const signedIn: ((ids: { taskId: string; promptId: string }) => Screen)[] = [
-  () => ({ name: "home", path: "/", ready: "Due soon" }),
-  () => ({ name: "tasks", path: "/tasks", ready: "Tasks" }),
-  () => ({ name: "newtask", path: "/tasks/new", ready: "New task" }),
-  ({ taskId }) => ({ name: "taskdetail", path: `/tasks/${taskId}`, ready: "Draft 20 MCQs" }),
-  () => ({ name: "calendar", path: "/tasks/calendar", ready: /\d{4}/ }),
-  () => ({ name: "prompts", path: "/prompts", ready: "Prompts" }),
-  () => ({ name: "newprompt", path: "/prompts/new", ready: "New prompt" }),
-  ({ promptId }) => ({
-    name: "promptdetail",
-    path: `/prompts/${promptId}`,
-    ready: "MCQ generator",
-  }),
-  ({ promptId }) => ({
-    name: "promptfill",
-    path: `/prompts/${promptId}/fill`,
-    ready: "Fill in & copy",
-  }),
-  () => ({ name: "notifications", path: "/notifications", ready: "Notifications" }),
-  () => ({ name: "team", path: "/team", ready: "Team" }),
-  () => ({ name: "checkin", path: "/checkin", ready: "Daily check-in" }),
-  () => ({ name: "guides", path: "/guides", ready: "Guides" }),
-  () => ({ name: "newguide", path: "/guides/new", ready: "New guide" }),
-  () => ({ name: "templates", path: "/templates", ready: "Templates" }),
-  () => ({ name: "newtemplate", path: "/templates/new", ready: "New template" }),
-  () => ({ name: "map", path: "/map", ready: /map/i }),
-  () => ({ name: "search", path: "/search", ready: "Search" }),
-  () => ({ name: "send", path: "/send", ready: "Quick Send" }),
-  () => ({ name: "admin", path: "/admin", ready: "Members" }),
-  () => ({ name: "projects", path: "/admin/projects", ready: "Projects" }),
-  () => ({ name: "notfound", path: "/no/such/page", ready: "We can’t find that page" }),
+const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
+  ["home", () => ({ path: "/", ready: "Due soon" })],
+  ["tasks", () => ({ path: "/tasks", ready: "Tasks" })],
+  ["newtask", () => ({ path: "/tasks/new", ready: "New task" })],
+  ["taskdetail", ({ taskId }) => ({ path: `/tasks/${taskId}`, ready: "Draft 20 MCQs" })],
+  ["edittask", ({ taskId }) => ({ path: `/tasks/${taskId}/edit`, ready: "Edit task" })],
+  ["calendar", () => ({ path: "/tasks/calendar", ready: /\d{4}/ })],
+  ["library", () => ({ path: "/library", ready: "Library" })],
+  ["prompts", () => ({ path: "/prompts", ready: "Prompts" })],
+  ["newprompt", () => ({ path: "/prompts/new", ready: "New prompt" })],
+  ["promptdetail", ({ promptId }) => ({ path: `/prompts/${promptId}`, ready: "MCQ generator" })],
+  ["editprompt", ({ promptId }) => ({ path: `/prompts/${promptId}/edit`, ready: "Edit prompt" })],
+  [
+    "promptfill",
+    ({ promptId }) => ({ path: `/prompts/${promptId}/fill`, ready: "Fill in & copy" }),
+  ],
+  ["notifications", () => ({ path: "/notifications", ready: "Notifications" })],
+  ["team", () => ({ path: "/team", ready: "Team" })],
+  ["checkin", () => ({ path: "/checkin", ready: "Daily check-in" })],
+  ["guides", () => ({ path: "/guides", ready: "Guides" })],
+  ["newguide", () => ({ path: "/guides/new", ready: "New guide" })],
+  ["guidedetail", ({ guideId }) => ({ path: `/guides/${guideId}`, ready: "Practice questions" })],
+  ["editguide", ({ guideId }) => ({ path: `/guides/${guideId}/edit`, ready: "Edit guide" })],
+  ["templates", () => ({ path: "/templates", ready: "Templates" })],
+  ["newtemplate", () => ({ path: "/templates/new", ready: "New template" })],
+  [
+    "edittemplate",
+    ({ templateId }) => ({ path: `/templates/${templateId}/edit`, ready: "Edit template" }),
+  ],
+  ["map", () => ({ path: "/map", ready: /map/i })],
+  ["search", () => ({ path: "/search", ready: "Search" })],
+  ["send", () => ({ path: "/send", ready: "Quick Send" })],
+  ["admin", () => ({ path: "/admin", ready: "Members" })],
+  ["projects", () => ({ path: "/admin/projects", ready: "Projects" })],
+  ["certificates", () => ({ path: "/certificates", ready: "Certificates" })],
+  ["newcertificate", () => ({ path: "/certificates/new", ready: "Issue a certificate" })],
+  [
+    "certificate",
+    ({ certificateId }) => ({ path: `/certificates/${certificateId}`, ready: /Certificate for/ }),
+  ],
+  ["handover", ({ youId }) => ({ path: `/handover/${youId}`, ready: /handover/ })],
+  [
+    "handoverwizard",
+    ({ ashaId }) => ({ path: `/admin/handover/${ashaId}?action=end`, ready: "End Asha Rao" }),
+  ],
+  ["notfound", () => ({ path: "/no/such/page", ready: "We can’t find that page" })],
 ];
 
-const NAMES = [
-  "home",
-  "tasks",
-  "newtask",
-  "taskdetail",
-  "calendar",
-  "prompts",
-  "newprompt",
-  "promptdetail",
-  "promptfill",
-  "notifications",
-  "team",
-  "checkin",
-  "guides",
-  "newguide",
-  "templates",
-  "newtemplate",
-  "map",
-  "search",
-  "send",
-  "admin",
-  "projects",
-  "notfound",
-];
-
-signedIn.forEach((make, index) => {
-  test(`${NAMES[index]}: no serious issues, big enough to tap, no sideways scroll`, async ({
+for (const [name, make] of signedIn) {
+  test(`${name}: no serious issues, big enough to tap, no sideways scroll`, async ({
     page,
     request,
   }) => {
     test.setTimeout(60_000);
-    const screen = make(await testData(request));
+    const screen = { name, ...make(await testData(request)) };
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(screen.path);
     await check(page, screen);
   });
-});
+}
 
-for (const screen of [{ name: "signin", path: "/signin", ready: "Join your team" }]) {
-  test(`${screen.name}, signed out: the same`, async ({ browser }) => {
+const signedOutScreens: [string, (ids: Ids) => Omit<Screen, "name">][] = [
+  ["signin", () => ({ path: "/signin", ready: "Join your team" })],
+  ["landing", () => ({ path: "/", ready: "Know what your team is doing" })],
+  ["verify", ({ publicId }) => ({ path: `/verify/${publicId}`, ready: "Check a certificate" })],
+  ["portfolio-missing", () => ({ path: "/p/nobody-here", ready: "Page not found" })],
+  [
+    "notfound-signedout",
+    () => ({ path: "/no/such/page", ready: /We can’t find that page|Sign in/ }),
+  ],
+];
+
+for (const [name, make] of signedOutScreens) {
+  test(`${name}, signed out: the same`, async ({ browser, request }) => {
     test.setTimeout(60_000);
+    const screen = { name, ...make(await testData(request)) };
     const context = await browser.newContext({
       storageState: { cookies: [], origins: [] },
       baseURL: "http://localhost:5173",

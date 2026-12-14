@@ -33,6 +33,7 @@ import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
 import { type CardAction, homeAction, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 export const homeQuery = {
   queryKey: queryKeys.home,
@@ -281,14 +282,10 @@ export function Home() {
 
         {home.isPending && <ListSkeleton />}
         {home.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load your tasks. Reload to try again.
-          </p>
+          <ErrorNote error={home.error} fallback="Couldn't load your tasks. Reload to try again." />
         )}
         {setStatus.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t save that. Try again.
-          </p>
+          <ErrorNote error={setStatus.error} fallback="Couldn't save that. Try again." />
         )}
         {nothingDue && (
           <p className="text-base text-muted-foreground">Nothing due in the next 7 days.</p>

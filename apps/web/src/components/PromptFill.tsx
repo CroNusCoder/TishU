@@ -14,6 +14,7 @@ import { promptQuery } from "@/components/PromptDetail";
 import { useCopy } from "@/components/Prompts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const labelFor = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
@@ -156,9 +157,11 @@ export function PromptFill({ id, version }: { id: string; version?: number | und
         </Link>
       </header>
       {query.isError && (
-        <p role="alert" className="px-5 text-base text-danger">
-          We couldn&apos;t find that prompt. It may have been archived.
-        </p>
+        <ErrorNote
+          error={query.error}
+          fallback="We couldn't find that prompt. It may have been archived."
+          className="px-5 text-base"
+        />
       )}
       {/* The form starts from saved answers, so it waits for them. */}
       {prompt && <FillForm prompt={prompt} version={version} />}

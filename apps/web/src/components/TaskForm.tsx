@@ -35,6 +35,7 @@ import { guidesQuery } from "@/lib/guides";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: "Low",
@@ -580,9 +581,11 @@ export function TaskForm({
                 <p className="px-2.5 py-2 text-sm text-muted-foreground">Loading guides…</p>
               )}
               {guides.isError && (
-                <p role="alert" className="px-2.5 py-2 text-sm text-danger">
-                  Couldn&apos;t load guides.
-                </p>
+                <ErrorNote
+                  error={guides.error}
+                  fallback="Couldn't load guides."
+                  className="px-2.5 py-2"
+                />
               )}
               {/* Picked by someone else from a project you can't open: shown so you can keep or drop it. */}
               {guideIds
@@ -697,9 +700,7 @@ export function TaskForm({
           </div>
         )}
         {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {errorMessage(save.error)}
-          </p>
+          <ErrorNote error={save.error} fallback="" text={errorMessage(save.error)} />
         )}
       </div>
 

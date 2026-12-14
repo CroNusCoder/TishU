@@ -8,6 +8,7 @@ import { stretchedLink } from "@/components/TaskBits";
 import { groupGuides, guidesQuery } from "@/lib/guides";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 /** Library › Guides. No design for this: it follows Prompts.dc.html's list, grouped by project. */
 export function Guides() {
@@ -65,9 +66,7 @@ export function Guides() {
       </header>
       <div className="flex flex-col gap-5 px-5 pt-1 pb-6 md:px-8 md:pb-10">
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load guides. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load guides. Reload to try again." />
         )}
         {list.isPending && <ListSkeleton />}
         {list.data && guides.length === 0 && (

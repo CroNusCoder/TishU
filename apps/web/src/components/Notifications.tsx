@@ -16,6 +16,7 @@ import { timeLabel, unreadQuery } from "@/lib/notifications";
 import { useTeamTimeZone } from "@/lib/me";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const DUE = { glyph: "!", tone: "bg-danger-soft text-danger" };
 const SOON = { glyph: "◷", tone: "bg-warn-soft text-warn" };
@@ -199,14 +200,18 @@ export function Notifications() {
       <div className="flex flex-col gap-3.5 px-4 pt-1 pb-6">
         {list.isPending && <ListSkeleton />}
         {list.isError && (
-          <p role="alert" className="px-1 text-sm text-danger">
-            Couldn&apos;t load your notifications. Reload to try again.
-          </p>
+          <ErrorNote
+            error={list.error}
+            fallback="Couldn't load your notifications. Reload to try again."
+            className="px-1"
+          />
         )}
         {(markRead.isError || markAll.isError) && (
-          <p role="alert" className="px-1 text-sm text-danger">
-            Couldn&apos;t save that. Try again.
-          </p>
+          <ErrorNote
+            error={markRead.error ?? markAll.error}
+            fallback="Couldn't save that. Try again."
+            className="px-1"
+          />
         )}
         {empty && (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">

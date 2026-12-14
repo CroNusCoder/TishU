@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { type ErrorComponentProps, Link } from "@tanstack/react-router";
+import { errorReference } from "@/lib/errors";
 
 const page =
   "flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center";
@@ -20,8 +21,12 @@ export function NotFound() {
   );
 }
 
-/** For anything unexpected while loading a screen. Says nothing technical, as there's nothing to do with it but try again. */
-export function ErrorScreen() {
+/**
+ * For anything unexpected while loading a screen. Says nothing technical, as there's nothing to do with it but try
+ * again, except the request id to quote when the server gave one (step 2.13).
+ */
+export function ErrorScreen({ error }: Partial<ErrorComponentProps>) {
+  const reference = errorReference(error);
   return (
     <main className={page}>
       <img src="/logo-mark.png" alt="" className="size-14 rounded-xl" />
@@ -29,6 +34,7 @@ export function ErrorScreen() {
       <p role="alert" className="max-w-sm text-md leading-normal text-muted-foreground">
         That didn’t load. Check your connection, then try again.
       </p>
+      {reference && <p className="text-sm text-muted-foreground">Reference {reference}</p>}
       <button
         type="button"
         onClick={() => location.reload()}

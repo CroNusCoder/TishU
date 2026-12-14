@@ -22,6 +22,7 @@ import { dayTitle, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDay } from
 import { useMe, useTeamTimeZone } from "@/lib/me";
 import { dueTone, type DueTone } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TONE_BG: Record<DueTone, string> = {
@@ -213,9 +214,7 @@ export function Calendar() {
         )}
         {list.isPending && <ListSkeleton rows={2} />}
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load this month. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load this month. Reload to try again." />
         )}
         {shown.map((task) => {
           const tone = dueTone(task, now);

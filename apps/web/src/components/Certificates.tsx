@@ -1,5 +1,4 @@
 import {
-  ApiError,
   type Certificate,
   type CertificateDetailResponse,
   certificateDetailResponseSchema,
@@ -31,6 +30,7 @@ import { api } from "@/lib/api";
 import { qrPath, suggestHandle } from "@/lib/certificates";
 import { useCan, useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 // Step 2.11: certificates and experience letters, their printable sheets, the verify page and portfolios.
 
@@ -58,9 +58,6 @@ const portfolioQuery = {
   queryKey: queryKeys.portfolio,
   queryFn: () => api.get(portfolioSettingsSchema, "/api/portfolio"),
 };
-
-const errorText = (error: unknown) =>
-  error instanceof ApiError && error.message ? error.message : "That didn't work. Try again.";
 
 const verifyUrl = (publicId: string) => `${window.location.origin}/verify/${publicId}`;
 
@@ -96,9 +93,10 @@ export function CertificatesScreen() {
       </div>
       {list.isPending && <ListSkeleton className="max-w-xl" />}
       {list.isError && (
-        <p role="alert" className="text-sm text-danger">
-          We couldn&apos;t load certificates. Reload to try again.
-        </p>
+        <ErrorNote
+          error={list.error}
+          fallback="We couldn't load certificates. Reload to try again."
+        />
       )}
       <div className="flex flex-col gap-[22px] lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
         <div className="flex min-w-0 flex-col gap-[22px]">
@@ -265,11 +263,7 @@ function PortfolioForm({
             You have no certificates yet, so the page will say so until one is issued.
           </p>
         )}
-        {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {errorText(save.error)}
-          </p>
-        )}
+        {save.isError && <ErrorNote error={save.error} fallback={"That didn't work. Try again."} />}
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className={primary} disabled={!changed || save.isPending}>
             Save portfolio
@@ -357,11 +351,7 @@ function WordingForm({
         <p className="text-xs leading-normal text-muted-foreground">
           {"{name}, {role}, {team}, {from} and {to} are filled in on each one. **Bold** works."}
         </p>
-        {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {errorText(save.error)}
-          </p>
-        )}
+        {save.isError && <ErrorNote error={save.error} fallback={"That didn't work. Try again."} />}
         <button type="submit" className={cn(primary, "self-start")} disabled={save.isPending}>
           Save wording
         </button>
@@ -539,9 +529,7 @@ export function IssueCertificate({ initialMemberId }: { initialMemberId?: string
           </p>
           <CertificateSheet detail={preview} preview />
           {issue.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {errorText(issue.error)}
-            </p>
+            <ErrorNote error={issue.error} fallback={"That didn't work. Try again."} />
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={secondary} onClick={() => setPreviewing(false)}>
@@ -611,9 +599,7 @@ export function IssueCertificate({ initialMemberId }: { initialMemberId?: string
           <TextField label="Role" value={roleTitle} onChange={setRoleTitle} />
           {memberId && facts.isPending && <ListSkeleton />}
           {facts.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {errorText(facts.error)}
-            </p>
+            <ErrorNote error={facts.error} fallback={"That didn't work. Try again."} />
           )}
           {shownDays && facts.data && (
             <>
@@ -798,9 +784,11 @@ export function CertificateView({ id }: { id: string }) {
         )}
       </div>
       {(revoke.isError || hide.isError) && (
-        <p role="alert" className="text-sm text-danger print:hidden">
-          {errorText(revoke.error ?? hide.error)}
-        </p>
+        <ErrorNote
+          error={revoke.error ?? hide.error}
+          fallback={"That didn't work. Try again."}
+          className="print:hidden"
+        />
       )}
       <CertificateSheet detail={detail.data} />
     </div>
@@ -944,9 +932,11 @@ export function VerifyPage({ publicId }: { publicId: string }) {
       <h1 className="text-title font-bold tracking-[-0.02em]">Check a certificate</h1>
       {result.isPending && <ListSkeleton />}
       {result.isError && (
-        <p role="alert" className="text-base text-danger">
-          We couldn&apos;t check it just now. Try again in a minute.
-        </p>
+        <ErrorNote
+          error={result.error}
+          fallback="We couldn't check it just now. Try again in a minute."
+          className="text-base"
+        />
       )}
       {result.data === null && (
         <p role="alert" data-testid="verify-result" className="text-base leading-normal">
@@ -1002,9 +992,11 @@ export function PortfolioPage({ handle }: { handle: string }) {
       {result.data?.indexable !== true && <meta name="robots" content="noindex" />}
       {result.isPending && <ListSkeleton />}
       {result.isError && (
-        <p role="alert" className="text-base text-danger">
-          We couldn&apos;t load this page just now. Try again in a minute.
-        </p>
+        <ErrorNote
+          error={result.error}
+          fallback="We couldn't load this page just now. Try again in a minute."
+          className="text-base"
+        />
       )}
       {result.data === null && (
         <>
