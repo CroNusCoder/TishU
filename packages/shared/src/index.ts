@@ -10,6 +10,7 @@ export * from "./codes";
 export * from "./dates";
 export * from "./files";
 export * from "./guides";
+export * from "./handover";
 export * from "./members";
 export * from "./mentions";
 export * from "./notifications";

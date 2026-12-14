@@ -44,7 +44,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.09 · Templates and playbooks
 - [x] 2.10 · Skill map and assignee suggestions
 - [x] 2.11 · Certificates, letters and portfolios
-- [ ] 2.12 · Handover on exit
+- [x] 2.12 · Handover on exit
 - [ ] 2.13 · Polish and accessibility
 - [ ] 2.14 · Load test, backups and runbook
 - [ ] Gate C · Ready for outside teams

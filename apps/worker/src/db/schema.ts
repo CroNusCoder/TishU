@@ -98,6 +98,9 @@ export const members = sqliteTable(
     portfolioHandle: text("portfolio_handle"),
     portfolioOn: integer("portfolio_on", { mode: "boolean" }),
     portfolioIndexable: integer("portfolio_indexable", { mode: "boolean" }),
+    /** Step 2.12: their handover note, markdown. Read by owners, admins and the leads of their branches. */
+    handoverMd: text("handover_md"),
+    handoverUpdatedAt: integer("handover_updated_at"),
     createdAt: createdAt(),
   },
   (t) => [

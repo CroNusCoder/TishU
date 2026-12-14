@@ -37,4 +37,7 @@ export const queryKeys = {
     ["certificates", "facts", memberId, fromDay, toDay] as const,
   certificateSettings: ["certificates", "settings"] as const,
   portfolio: ["portfolio"] as const,
+  wrapUp: ["handover", "wrap-up"] as const,
+  handover: (memberId: string) => ["handover", memberId] as const,
+  handoverPlan: (memberId: string) => ["members", memberId, "handover"] as const,
 } as const;

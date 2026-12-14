@@ -199,7 +199,10 @@ test("an admin revokes someone from the Team screen", async ({ browser, page, re
 
   await page.goto("/team");
   const row = page.getByTestId("team-member").filter({ hasText: member.name });
-  await row.getByRole("button", { name: "Revoke" }).click();
+  await row.getByRole("link", { name: "Revoke" }).click();
+  await page.getByRole("button", { name: "Revoke access" }).click();
+  await expect(page.getByTestId("handover-done")).toBeVisible();
+  await page.goto("/team");
   // Revoked people leave the team list. Members, for owners and admins, still shows them with Restore.
   await expect(row).toHaveCount(0);
 

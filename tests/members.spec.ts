@@ -37,7 +37,12 @@ test("an owner adds someone by Google email, copies the invite, edits, revokes a
   await page.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("Lead");
 
-  await row.getByRole("button", { name: "Revoke" }).click();
+  // Revoke opens the handover wizard (step 2.12); they hold nothing, so it's one press.
+  await row.getByRole("link", { name: "Revoke" }).click();
+  await expect(page.getByText("They hold no open work.")).toBeVisible();
+  await page.getByRole("button", { name: "Revoke access" }).click();
+  await expect(page.getByTestId("handover-done")).toBeVisible();
+  await page.getByRole("link", { name: "Back to members" }).click();
   await expect(row).toContainText("Access off");
   await row.getByRole("button", { name: "Restore" }).click();
   await expect(row).toContainText("Invited · not signed in yet");
