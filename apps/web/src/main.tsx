@@ -27,6 +27,8 @@ const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+      // The change poll refetches on focus instead, and only what changed (step 1.16, lib/changes.ts).
+      refetchOnWindowFocus: false,
     },
   },
 });
