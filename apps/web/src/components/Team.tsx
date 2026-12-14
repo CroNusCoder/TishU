@@ -1,14 +1,15 @@
 import {
   ApiError,
   canManageRole,
+  type Device,
+  devicesResponseSchema,
   isManager,
   type MeResponse,
   memberResponseSchema,
   okResponseSchema,
-  type PairingCodeResponse,
-  pairingCodeResponseSchema,
   queryKeys,
   ROLE_LABELS,
+  signOutOthersResponseSchema,
   type TeamResponse,
   teamResponseSchema,
   type UpdatePreferencesRequest,
@@ -16,8 +17,7 @@ import {
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import qrcode from "qrcode-generator";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -30,128 +30,110 @@ const card = "flex flex-col rounded-lg border border-border bg-card";
 const toggleRow =
   "flex min-h-[50px] items-center justify-between gap-3 px-3.5 text-md [&:not(:first-child)]:border-t [&:not(:first-child)]:border-muted";
 
-function qrDataUrl(text: string) {
-  const qr = qrcode(0, "M");
-  qr.addData(text);
-  qr.make();
-  return qr.createDataURL(5, 2);
-}
-
-function PairingPanel({ pairing, onClose }: { pairing: PairingCodeResponse; onClose: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    panel.current?.scrollIntoView({ block: "center" });
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const left = Math.max(0, Math.ceil((pairing.expiresAt - now) / 1000));
-  const link = `${location.origin}/pair#${pairing.code}`;
-
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <div data-testid="pairing-code" className="font-mono text-[38px] font-bold tracking-[0.16em]">
-        {pairing.code}
-      </div>
-      <img
-        src={qrDataUrl(link)}
-        alt="QR code that opens the pairing page"
-        className="rounded-md bg-white p-1"
-      />
-      <p className="text-center text-sm leading-normal text-muted-foreground">
-        On the new device, scan this or open {location.host}/pair and type the code.
-      </p>
-      <div className="rounded-lg bg-warn-soft px-2.5 py-1 text-sm font-semibold text-warn">
-        {left > 0
-          ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
-          : "Expired"}
-      </div>
-      <button
-        type="button"
-        onClick={onClose}
-        className="min-h-11 w-full cursor-pointer rounded-md border border-border bg-card text-md font-semibold text-foreground"
-      >
-        Done
-      </button>
-    </div>
-  );
+/** "Chrome on Android · this device", "Safari on iPhone · seen 3 days ago". */
+function seen(device: Device, now: number) {
+  if (device.current) return "This device";
+  const minutes = Math.floor((now - device.lastSeenAt) / 60_000);
+  if (minutes < 2) return "Active now";
+  if (minutes < 60) return `Seen ${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Seen ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `Seen ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
 function DevicesSection() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [pairing, setPairing] = useState<PairingCodeResponse | null>(null);
-
-  const makeCode = useMutation({
-    mutationFn: () => api.post(pairingCodeResponseSchema, "/api/devices/pairing-code"),
-    onSuccess: setPairing,
+  const [now] = useState(() => Date.now());
+  const devices = useQuery({
+    queryKey: queryKeys.devices,
+    queryFn: () => api.get(devicesResponseSchema, "/api/devices"),
   });
-  const signedOut = async () => {
+  const signedOutHere = async () => {
     queryClient.clear();
     await navigate({ to: "/signin", replace: true });
   };
-  const signOut = useMutation({
-    mutationFn: () => api.post(okResponseSchema, "/api/auth/signout", {}),
-    onSuccess: signedOut,
+  const signOutDevice = useMutation({
+    mutationFn: (device: Device) => api.delete(okResponseSchema, `/api/devices/${device.id}`),
+    onSuccess: (_, device) =>
+      device.current
+        ? signedOutHere()
+        : queryClient.invalidateQueries({ queryKey: queryKeys.devices }),
   });
-  const signOutAll = useMutation({
-    mutationFn: () => api.post(okResponseSchema, "/api/logout/all"),
-    onSuccess: signedOut,
+  const signOutOthers = useMutation({
+    mutationFn: () => api.post(signOutOthersResponseSchema, "/api/devices/sign-out-others", {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.devices }),
   });
+  // This device first, then the rest as the server orders them: most recently seen first.
+  const list = [...(devices.data?.devices ?? [])].sort(
+    (a, b) => Number(b.current) - Number(a.current),
+  );
+  const others = list.filter((device) => !device.current).length;
+  const teams = new Set(list.map((device) => device.teamName)).size;
 
   return (
     <section className="flex max-w-md flex-col gap-2.5">
       <h2 className={sectionTitle}>Your devices</h2>
-      <div className={`${card} gap-3 p-3.5`}>
-        {pairing ? (
-          <PairingPanel pairing={pairing} onClose={() => setPairing(null)} />
-        ) : (
-          <>
+      <div className={card}>
+        {devices.isPending && <ListSkeleton className="p-3.5" />}
+        {list.map((device, index) => (
+          <div
+            key={device.id}
+            data-testid="device"
+            className={`flex items-center gap-3 px-3.5 py-3 ${index > 0 ? "border-t border-muted" : ""}`}
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="text-md font-semibold">{device.label ?? "Unknown browser"}</div>
+              <div className="text-xs text-muted-foreground">
+                {seen(device, now)}
+                {teams > 1 ? ` · ${device.teamName}` : ""}
+              </div>
+            </div>
             <button
               type="button"
-              disabled={makeCode.isPending}
-              onClick={() => makeCode.mutate()}
-              className="min-h-[46px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50"
-            >
-              Add a device
-            </button>
-            <button
-              type="button"
-              disabled={signOut.isPending}
-              onClick={() => signOut.mutate()}
-              className="min-h-11 cursor-pointer rounded-md border border-border bg-card text-md font-semibold disabled:opacity-50"
+              disabled={signOutDevice.isPending}
+              onClick={() => signOutDevice.mutate(device)}
+              aria-label={`Sign out ${device.current ? "this device" : (device.label ?? "this browser")}`}
+              className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold disabled:opacity-50"
             >
               Sign out
             </button>
+          </div>
+        ))}
+        <div
+          className={`flex flex-col gap-3 p-3.5 ${list.length > 0 ? "border-t border-muted" : ""}`}
+        >
+          {others > 0 && (
             <button
               type="button"
+              disabled={signOutOthers.isPending}
               onClick={() => {
                 const sure = window.confirm(
-                  "Sign out on every device, including this one? You can sign in again with Google.",
+                  `Sign out ${others} other ${others === 1 ? "device" : "devices"}? This one stays signed in.`,
                 );
-                if (sure) signOutAll.mutate();
+                if (sure) signOutOthers.mutate();
               }}
-              className="min-h-11 cursor-pointer rounded-md border border-border bg-card text-md font-semibold text-danger"
+              className="min-h-11 cursor-pointer rounded-md border border-border bg-card text-md font-semibold text-danger disabled:opacity-50"
             >
-              Sign out all my devices
+              Sign out everywhere else
             </button>
-          </>
-        )}
-        {(makeCode.isError || signOut.isError || signOutAll.isError) && (
-          <p role="alert" className="text-sm text-danger">
-            That didn&apos;t work. Check your connection and try again.
+          )}
+          <p className="text-sm leading-normal text-muted-foreground">
+            To add a device, sign in with Google on it.
           </p>
-        )}
+          {(devices.isError || signOutDevice.isError || signOutOthers.isError) && (
+            <p role="alert" className="text-sm text-danger">
+              That didn&apos;t work. Check your connection and try again.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
-function MemberSettings({
-  settings,
-}: {
-  settings: { internsCanEditPrompts: boolean; internsCanAssign: boolean };
-}) {
+function MemberSettings({ settings }: { settings: TeamResponse["settings"] }) {
   const queryClient = useQueryClient();
   const update = useMutation({
     mutationFn: (change: UpdateSettingsRequest) =>
@@ -180,8 +162,8 @@ function MemberSettings({
           Add and edit prompts
           <input
             type="checkbox"
-            checked={settings.internsCanEditPrompts}
-            onChange={(e) => update.mutate({ internsCanEditPrompts: e.target.checked })}
+            checked={settings.membersCanEditPrompts}
+            onChange={(e) => update.mutate({ membersCanEditPrompts: e.target.checked })}
             className={box}
           />
         </label>
@@ -193,8 +175,17 @@ function MemberSettings({
           Create tasks for others
           <input
             type="checkbox"
-            checked={settings.internsCanAssign}
-            onChange={(e) => update.mutate({ internsCanAssign: e.target.checked })}
+            checked={settings.membersCanAssign}
+            onChange={(e) => update.mutate({ membersCanAssign: e.target.checked })}
+            className={box}
+          />
+        </label>
+        <label className={toggleRow}>
+          Write and link guides
+          <input
+            type="checkbox"
+            checked={settings.membersCanWriteGuides}
+            onChange={(e) => update.mutate({ membersCanWriteGuides: e.target.checked })}
             className={box}
           />
         </label>
@@ -459,6 +450,8 @@ export function Team() {
               </div>
             </section>
           )}
+          {/* Where Team.dc.html shows the team code: codes are gone, so this is how you see your devices. */}
+          <DevicesSection />
           {isAdmin && <AdminLinks />}
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
@@ -471,7 +464,6 @@ export function Team() {
             <PreferencesCard />
           </section>
           <InstallCard />
-          <DevicesSection />
           <ThemeSwitch />
         </div>
       </div>

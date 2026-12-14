@@ -13,7 +13,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BackIcon, PencilIcon, TasksIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { canCreateAnyTask, useCan, useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
 export const promptQuery = (id: string) => ({
@@ -37,7 +37,7 @@ export function PromptDetail({ id }: { id: string }) {
   const navigate = useNavigate();
   const query = useQuery(promptQuery(id));
   const prompt = query.data;
-  const canEdit = me?.can.editPrompts ?? false;
+  const canEdit = useCan("edit_prompts");
 
   const restore = useMutation({
     mutationFn: (version: number) =>
@@ -138,7 +138,7 @@ export function PromptDetail({ id }: { id: string }) {
               <PencilIcon size={17} />
               Fill in &amp; copy
             </Link>
-            {me?.can.createTasks && (
+            {canCreateAnyTask(me) && (
               <Link
                 to="/tasks/new"
                 search={{ prompt: id }}

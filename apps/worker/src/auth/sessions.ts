@@ -8,7 +8,7 @@ import { members, sessions, teams } from "../db/schema";
 import { sha256Hex } from "../lib/crypto";
 import { apiError } from "../lib/http";
 import type { AppEnv } from "../types";
-import { loadAllowedProjectIds } from "./access";
+import { loadAllowedProjectIds, loadOwnBranchIds } from "./access";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const SESSION_DAYS = 90;
@@ -107,12 +107,14 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   let allowed: Promise<string[]> | undefined;
+  let ownBranches: Promise<string[]> | undefined;
   c.set("auth", {
     sessionId: row.session.id,
     userId: row.session.userId,
     member: row.member,
     team: row.team,
     allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, row.member, row.team.id)),
+    ownBranchIds: () => (ownBranches ??= loadOwnBranchIds(db, row.member, row.team.id)),
   });
   await next();
 });

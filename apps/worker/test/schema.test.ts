@@ -36,7 +36,6 @@ describe("schema", () => {
       "users",
       "members",
       "sessions",
-      "pairing_codes",
       "join_attempts",
       "projects",
       "project_access",

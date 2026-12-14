@@ -11,7 +11,7 @@ import { CopyIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { aboveStretch, stretchedLink } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useCan, useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
 export const promptsQuery = {
@@ -89,6 +89,7 @@ function PromptCard({
 
 export function Prompts() {
   const me = useMe();
+  const canEditPrompts = useCan("edit_prompts");
   const list = useQuery(promptsQuery);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState<string | null>(null);
@@ -122,7 +123,7 @@ export function Prompts() {
             )}
             <h1 className="text-title font-bold tracking-[-0.02em]">Prompts</h1>
           </div>
-          {me?.can.editPrompts && (
+          {canEditPrompts && (
             <Link
               to="/prompts/new"
               className="flex h-11 items-center gap-1.5 rounded-sm bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground no-underline hover:text-button-foreground"
@@ -176,7 +177,7 @@ export function Prompts() {
         {list.isPending && <ListSkeleton />}
         {list.data && prompts.length === 0 && (
           <p className="text-base text-muted-foreground">
-            No prompts yet.{me?.can.editPrompts ? " Add one you use often." : ""}
+            No prompts yet.{canEditPrompts ? " Add one you use often." : ""}
           </p>
         )}
         {list.data && prompts.length > 0 && shown.length === 0 && (

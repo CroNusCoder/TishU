@@ -12,7 +12,7 @@ import { createMiddleware } from "hono/factory";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { inIds } from "../auth/access";
-import { canEditPrompts } from "../auth/permissions";
+import { ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   members,
@@ -30,7 +30,7 @@ const MAX_PROMPTS = 200;
 const MAX_VERSIONS = 100;
 
 const requirePromptEditor = createMiddleware<AppEnv>(async (c, next) => {
-  if (!canEditPrompts(c.var.auth)) throw apiError(403, "forbidden");
+  await ensure(c.var.auth, "edit_prompts");
   await next();
 });
 

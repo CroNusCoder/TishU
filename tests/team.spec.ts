@@ -22,51 +22,65 @@ async function joinNewMember(
   const page = await context.newPage();
   await signIn(page, email);
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
-  return { name, context, page };
+  return { name, email, context, page };
 }
 
-test("pair a second browser with a code, then sign out of both", async ({ browser, request }) => {
+test("sign in on a second browser, sign it out from the first, then everywhere else", async ({
+  browser,
+  request,
+}) => {
   const first = await joinNewMember(browser, request, "member");
   first.page.on("dialog", (dialog) => void dialog.accept());
 
+  const open = async () => {
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      baseURL: "http://localhost:5173",
+    });
+    const page = await context.newPage();
+    return { context, page };
+  };
+  const second = await open();
+  const third = await open();
+
+  for (const other of [second, third]) {
+    await signIn(other.page, first.email);
+    await other.page.getByRole("heading", { name: "Due soon" }).waitFor();
+  }
+
   await first.page.goto("/team");
-  await first.page.getByRole("button", { name: "Add a device" }).click();
-  const code = await first.page.getByTestId("pairing-code").textContent();
-  expect(code).toMatch(/^\d{6}$/);
-  await expect(first.page.getByAltText(/QR code/)).toBeVisible();
-  await expect(first.page.getByText(/Expires in 4:5\d|Expires in 5:00/)).toBeVisible();
-  await first.page.screenshot({ path: "tmp/team-390-pairing.png" });
+  const devices = first.page.getByTestId("device");
+  await expect(devices).toHaveCount(3);
+  await expect(devices.first()).toContainText("This device");
+  await first.page.screenshot({ path: "tmp/team-390-devices.png" });
 
-  const secondContext = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-    baseURL: "http://localhost:5173",
-  });
-  const second = await secondContext.newPage();
-  await second.goto("/pair");
-  await second.getByLabel("Pairing code").fill(code ?? "");
-  await second.getByRole("button", { name: "Add this device" }).click();
-  await expect(second.getByRole("heading", { name: "Due soon" })).toBeVisible();
+  // Sign out one other device: that one goes back to sign-in, the other stays in.
+  await devices
+    .nth(1)
+    .getByRole("button", { name: /^Sign out/ })
+    .click();
+  await expect(devices).toHaveCount(2);
+  const signedOut = async () => {
+    let count = 0;
+    for (const other of [second, third]) {
+      await other.page.goto("/");
+      const home = other.page.getByRole("heading", { name: "Due soon" });
+      await expect(home.or(other.page.getByText("Join your team"))).toBeVisible();
+      if (new URL(other.page.url()).pathname === "/signin") count += 1;
+    }
+    return count;
+  };
+  expect(await signedOut()).toBe(1);
 
-  // The code only works once.
-  const thirdContext = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-    baseURL: "http://localhost:5173",
-  });
-  const third = await thirdContext.newPage();
-  await third.goto(`/pair#${code}`);
-  await expect(third.getByLabel("Pairing code")).toHaveValue(code ?? "");
-  await third.getByRole("button", { name: "Add this device" }).click();
-  await expect(third.getByRole("alert")).toContainText("That code didn't work");
-
-  await first.page.getByRole("button", { name: "Done" }).click();
-  await first.page.getByRole("button", { name: "Sign out all my devices" }).click();
-  await expect(first.page).toHaveURL(/\/signin(\?.*)?$/);
-  await second.reload();
-  await expect(second).toHaveURL(/\/signin(\?.*)?$/);
+  await first.page.getByRole("button", { name: "Sign out everywhere else" }).click();
+  await expect(devices).toHaveCount(1);
+  expect(await signedOut()).toBe(2);
+  await first.page.reload();
+  await expect(first.page.getByRole("heading", { name: "Team" })).toBeVisible();
 
   await first.context.close();
-  await secondContext.close();
-  await thirdContext.close();
+  await second.context.close();
+  await third.context.close();
 });
 
 test("a member sees the team but no admin controls", async ({ browser, request }) => {
@@ -76,7 +90,7 @@ test("a member sees the team but no admin controls", async ({ browser, request }
   await expect(intern.page.getByRole("button", { name: "Revoke" })).toHaveCount(0);
   await expect(intern.page.getByText("Members can")).toHaveCount(0);
   await expect(intern.page.getByRole("link", { name: /Add member/ })).toHaveCount(0);
-  await expect(intern.page.getByRole("button", { name: "Add a device" })).toBeVisible();
+  await expect(intern.page.getByText("To add a device, sign in with Google on it.")).toBeVisible();
   await expect(intern.page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
 
   await intern.page.setViewportSize({ width: 1280, height: 800 });
@@ -111,6 +125,14 @@ test("an owner changes what members can do, and it sticks", async ({ page }) => 
   await assign.click();
   await expect(assign).not.toBeChecked();
   await expect(assign).toBeEnabled();
+
+  const guides = page.getByLabel("Write and link guides");
+  await expect(guides).not.toBeChecked();
+  await guides.click();
+  await page.reload();
+  await expect(guides).toBeChecked();
+  await guides.click();
+  await expect(guides).not.toBeChecked();
 });
 
 test("people and settings sit side by side on a laptop, in one column on a phone", async ({

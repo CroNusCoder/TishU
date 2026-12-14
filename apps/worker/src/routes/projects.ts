@@ -11,9 +11,9 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { requireManager } from "../auth/require";
+import { ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
-import { projects as projectsTable, teams } from "../db/schema";
+import { members, projects as projectsTable, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -161,6 +161,22 @@ export async function loadSubtreeIds(db: Db, teamId: string, id: string) {
   return rows.map((r) => r.id);
 }
 
+/** The person put in charge must be someone invited to or active in this team. */
+async function checkOwner(db: Db, teamId: string, memberId: string | null | undefined) {
+  if (!memberId) return;
+  const [row] = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(
+      and(
+        eq(members.id, memberId),
+        eq(members.teamId, teamId),
+        inArray(members.status, ["invited", "active"]),
+      ),
+    );
+  if (!row) throw apiError(400, "bad_request");
+}
+
 export const projects = new Hono<AppEnv>();
 
 projects.get("/tree", async (c) => {
@@ -199,11 +215,16 @@ projects.get("/:id/people", async (c) => {
   return c.json({ people: await loadPeopleWhoCanSee(getDb(c.env), team.id, id.data) });
 });
 
-projects.post("/", requireManager, async (c) => {
+// Creating, editing and archiving follow `can("manage_projects")`: owners and admins anywhere, a lead inside their own
+// branches. Anyone else gets a 404, as if the route weren't there.
+
+projects.post("/", async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, createProjectRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
+  await ensure(c.var.auth, "manage_projects", { projectId: body.parentId ?? null }, 404);
+  await checkOwner(db, team.id, body.ownerMemberId);
 
   if (body.parentId) {
     await findTeamProject(db, team.id, body.parentId).catch(() => {
@@ -222,6 +243,7 @@ projects.post("/", requireManager, async (c) => {
       id,
       teamId: team.id,
       parentId: body.parentId ?? null,
+      ownerMemberId: body.ownerMemberId ?? null,
       name: body.name,
       status: body.status,
       sort: body.sort ?? (last?.sort ?? -1) + 1,
@@ -232,12 +254,18 @@ projects.post("/", requireManager, async (c) => {
   return c.json({ id }, 201);
 });
 
-projects.patch("/:id", requireManager, async (c) => {
+projects.patch("/:id", async (c) => {
   const { team } = c.var.auth;
   const body = await parseJson(c, updateProjectRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
+  await ensure(c.var.auth, "manage_projects", { projectId: c.req.param("id") }, 404);
   const project = await findTeamProject(db, team.id, c.req.param("id"));
+  // Moving it needs the same right where it lands.
+  if (body.parentId !== undefined) {
+    await ensure(c.var.auth, "manage_projects", { projectId: body.parentId }, 404);
+  }
+  await checkOwner(db, team.id, body.ownerMemberId);
 
   if (body.parentId) {
     await findTeamProject(db, team.id, body.parentId).catch(() => {
@@ -259,10 +287,11 @@ projects.patch("/:id", requireManager, async (c) => {
   return c.json({ id: project.id });
 });
 
-projects.post("/:id/archive", requireManager, async (c) => {
+projects.post("/:id/archive", async (c) => {
   const { team } = c.var.auth;
   const db = getDb(c.env);
   const now = Date.now();
+  await ensure(c.var.auth, "manage_projects", { projectId: c.req.param("id") }, 404);
   const project = await findTeamProject(db, team.id, c.req.param("id"));
   const ids = await loadSubtreeIds(db, team.id, project.id);
 

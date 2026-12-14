@@ -6,14 +6,3 @@ const toHex = (buffer: ArrayBuffer) =>
 export async function sha256Hex(value: string) {
   return toHex(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
 }
-
-export async function hmacSha256Hex(secret: string, value: string) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return toHex(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
-}

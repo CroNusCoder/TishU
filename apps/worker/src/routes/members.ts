@@ -13,12 +13,11 @@ import {
 import { and, asc, count, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { requireManager } from "../auth/require";
+import { requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
   members as membersTable,
-  pairingCodes,
   projectAccess,
   projects,
   pushSubscriptions,
@@ -144,7 +143,6 @@ function endsOnFrom(endsOn: string | null | undefined, timeZone: string, now: nu
 /** Everything that keeps someone signed in or reachable: sessions, devices waiting to pair, push. */
 const signOutEverywhere = (db: Db, memberId: string) =>
   [
-    db.delete(pairingCodes).where(eq(pairingCodes.memberId, memberId)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
     db.delete(sessions).where(eq(sessions.memberId, memberId)),
   ] as const;
@@ -161,7 +159,7 @@ const touchTeam = (db: Db, teamId: string, now: number) =>
 
 export const members = new Hono<AppEnv>();
 
-members.use("*", requireManager);
+members.use("*", requireCan("manage_members"));
 
 members.get("/", async (c) => {
   const { member, team } = c.var.auth;

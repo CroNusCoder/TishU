@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { roleSchema } from "./members";
+import { teamSettingsSchema } from "./permissions";
 
 const signedInSchema = z.object({
   member: z.object({
@@ -11,10 +12,6 @@ const signedInSchema = z.object({
   team: z.object({ name: z.string() }),
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
 });
-
-/** What pairing a device answers with (step 1.07 moves pairing to accounts too). */
-export const signInResponseSchema = signedInSchema;
-export type SignInResponse = z.infer<typeof signInResponseSchema>;
 
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const quietHoursSchema = z.object({ start: timeSchema, end: timeSchema });
@@ -34,8 +31,11 @@ export const updatePreferencesRequestSchema = preferencesSchema
 export type UpdatePreferencesRequest = z.input<typeof updatePreferencesRequestSchema>;
 
 export const meResponseSchema = signedInSchema.extend({
-  /** What the "Who can" table allows them, so screens can hide what would be refused. */
-  can: z.object({ createTasks: z.boolean(), assignOthers: z.boolean(), editPrompts: z.boolean() }),
+  /**
+   * What `can()` needs besides their id and role, so screens hide what would be refused: the team's switches and a
+   * lead's own branches.
+   */
+  actor: z.object({ settings: teamSettingsSchema, ownBranchIds: z.array(z.string()) }),
   preferences: preferencesSchema,
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

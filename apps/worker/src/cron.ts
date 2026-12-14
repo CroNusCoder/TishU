@@ -16,7 +16,6 @@ import {
   checkins,
   cronRuns,
   members,
-  pairingCodes,
   pushSubscriptions,
   reminders,
   sessions,
@@ -74,7 +73,6 @@ export async function endInternships(db: Db, now: number) {
   const ids = ended.map((m) => m.id);
   await db.batch([
     db.update(members).set({ status: "ended" }).where(inArray(members.id, ids)),
-    db.delete(pairingCodes).where(inArray(pairingCodes.memberId, ids)),
     db.delete(pushSubscriptions).where(inArray(pushSubscriptions.memberId, ids)),
     db.delete(sessions).where(inArray(sessions.memberId, ids)),
     db

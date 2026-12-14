@@ -1,3 +1,4 @@
+import { deviceLabel } from "../lib/device-label";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
@@ -100,7 +101,12 @@ google.get("/callback", async (c) => {
       fake: config.fake,
     });
 
-    const result = await signInWithGoogle(runtimeFor(c), identity, now);
+    const result = await signInWithGoogle(
+      runtimeFor(c),
+      identity,
+      now,
+      deviceLabel(c.req.header("user-agent")),
+    );
     if (result.kind === "not_invited") {
       log.info("Google sign-in: not invited");
       return c.redirect(signInPage({ error: "not_invited", account: result.email }), 302);

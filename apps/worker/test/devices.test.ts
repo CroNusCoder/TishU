@@ -1,177 +1,196 @@
-import { signInResponseSchema, pairingCodeResponseSchema, teamResponseSchema } from "@tishu/shared";
+import { devicesResponseSchema, teamResponseSchema } from "@tishu/shared";
 import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../src/auth/sessions";
 import { endInternships } from "../src/cron";
-import {
-  auditLog,
-  joinAttempts,
-  members,
-  pairingCodes,
-  pushSubscriptions,
-  sessions,
-  teams,
-} from "../src/db/schema";
+import { deviceLabel } from "../src/lib/device-label";
+import { auditLog, members, pushSubscriptions, sessions, teams } from "../src/db/schema";
+import { googleSessionToken, googleSignIn } from "./google";
 import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 const MINUTE = 60 * 1000;
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-let lastIp = 0;
-let ip: string;
-beforeEach(async () => {
-  ip = `203.0.113.${++lastIp}`;
-  // The shared limit isn't what most of these tests are about.
-  await db().delete(joinAttempts).where(eq(joinAttempts.ipOrTeamKey, "pair:all"));
-});
+const listDevices = async (token: string) => {
+  const res = await call("/api/devices", { headers: bearer(token) });
+  expect(res.status).toBe(200);
+  return devicesResponseSchema.parse(await res.json()).devices;
+};
 
-const pair = (code: string, fromIp = ip) =>
-  call("/api/pair", { body: { code }, headers: { "cf-connecting-ip": fromIp } });
-
-async function newCode(memberId: string) {
-  const res = await as(memberId, "/api/devices/pairing-code", { body: {} });
-  expect(res.status).toBe(201);
-  return pairingCodeResponseSchema.parse(await res.json());
-}
-
-describe("pairing codes", () => {
-  it("are 6 digits, valid for 5 minutes", async () => {
+describe("devices", () => {
+  it("are the person's own sessions, newest first, with this one marked", async () => {
     const team = await makeTeam();
-    const before = Date.now();
-    const { code, expiresAt } = await newCode(team.internId);
-    expect(code).toMatch(/^\d{6}$/);
-    expect(expiresAt).toBeGreaterThanOrEqual(before + 5 * MINUTE);
-    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 5 * MINUTE);
+    const phone = await signIn(team.internId);
+    const laptop = await signIn(team.internId);
+    await signIn(team.memberId); // someone else's
+    await db().update(sessions).set({ lastSeenAt: 1 }).where(eq(sessions.id, phone.row.id));
+
+    const devices = await listDevices(laptop.token);
+    expect(devices.map((d) => d.id)).toEqual([laptop.row.id, phone.row.id]);
+    expect(devices.map((d) => d.current)).toEqual([true, false]);
+    expect(devices[0]?.teamName).toBe("Team");
   });
 
-  it("are stored only as a hash", async () => {
+  it("leave out sessions that have expired", async () => {
     const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    const rows = await db()
+    const old = await signIn(team.internId);
+    const now = await signIn(team.internId);
+    await db().update(sessions).set({ expiresAt: 1 }).where(eq(sessions.id, old.row.id));
+    expect((await listDevices(now.token)).map((d) => d.id)).toEqual([now.row.id]);
+  });
+
+  it("get a label from the browser that signed in with Google", async () => {
+    const team = await makeTeam();
+    await team.addMember("Asha", "member", "invited", null, "asha@example.com");
+    const result = await googleSignIn("asha@example.com", {
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+      },
+    });
+    expect(result.session).toBeTruthy();
+    const [device] = await listDevices(result.session ?? "");
+    expect(device?.label).toBe("Chrome on Android");
+  });
+
+  it("signing out one device leaves the others signed in", async () => {
+    const team = await makeTeam();
+    const phone = await signIn(team.internId);
+    const laptop = await signIn(team.internId);
+    const res = await call(`/api/devices/${phone.row.id}`, {
+      method: "DELETE",
+      headers: bearer(laptop.token),
+    });
+    expect(res.status).toBe(200);
+    expect((await call("/api/me", { headers: bearer(phone.token) })).status).toBe(401);
+    expect((await call("/api/me", { headers: bearer(laptop.token) })).status).toBe(200);
+    const [audit] = await db()
       .select()
-      .from(pairingCodes)
-      .where(eq(pairingCodes.memberId, team.internId));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.codeHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(rows)).not.toContain(code);
+      .from(auditLog)
+      .where(and(eq(auditLog.teamId, team.teamId), eq(auditLog.action, "device.signed_out")));
+    expect(audit?.actorId).toBe(team.internId);
+  });
+
+  it("signing out a device also stops its notifications", async () => {
+    const team = await makeTeam();
+    const phone = await signIn(team.internId);
+    const laptop = await signIn(team.internId);
+    await db()
+      .insert(pushSubscriptions)
+      .values({
+        id: `p-${phone.row.id}`,
+        teamId: team.teamId,
+        memberId: team.internId,
+        sessionId: phone.row.id,
+        platform: "web",
+        createdAt: Date.now(),
+      });
+    await call(`/api/devices/${phone.row.id}`, { method: "DELETE", headers: bearer(laptop.token) });
+    expect(
+      await db()
+        .select()
+        .from(pushSubscriptions)
+        .where(eq(pushSubscriptions.sessionId, phone.row.id)),
+    ).toEqual([]);
+  });
+
+  it("signing out this device clears its cookie", async () => {
+    const team = await makeTeam();
+    const laptop = await signIn(team.internId);
+    const res = await call(`/api/devices/${laptop.row.id}`, {
+      method: "DELETE",
+      headers: bearer(laptop.token),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=;`));
+  });
+
+  it("someone else's device is a 404, and stays signed in", async () => {
+    const team = await makeTeam();
+    const mine = await signIn(team.internId);
+    const theirs = await signIn(team.memberId);
+    const res = await call(`/api/devices/${theirs.row.id}`, {
+      method: "DELETE",
+      headers: bearer(mine.token),
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject(errorBody("not_found"));
+    expect((await call("/api/me", { headers: bearer(theirs.token) })).status).toBe(200);
+  });
+
+  it("sign out everywhere else keeps only this device", async () => {
+    const team = await makeTeam();
+    const phone = await signIn(team.internId);
+    const tablet = await signIn(team.internId);
+    const laptop = await signIn(team.internId);
+    const someoneElse = await signIn(team.memberId);
+    const res = await call("/api/devices/sign-out-others", {
+      body: {},
+      headers: bearer(laptop.token),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, signedOut: 2 });
+    for (const gone of [phone, tablet]) {
+      expect((await call("/api/me", { headers: bearer(gone.token) })).status).toBe(401);
+    }
+    expect((await call("/api/me", { headers: bearer(laptop.token) })).status).toBe(200);
+    expect((await call("/api/me", { headers: bearer(someoneElse.token) })).status).toBe(200);
   });
 
   it("need a signed-in device", async () => {
-    expect((await call("/api/devices/pairing-code", { body: {} })).status).toBe(401);
+    expect((await call("/api/devices")).status).toBe(401);
+    expect((await call("/api/devices/sign-out-others", { body: {} })).status).toBe(401);
   });
 
-  it("start a separate session for the same member on the new device", async () => {
+  it("the old pairing routes are gone", async () => {
     const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    const res = await pair(code);
-    expect(res.status).toBe(200);
-    expect(signInResponseSchema.parse(await res.json()).member.id).toBe(team.internId);
-    const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toContain(`${SESSION_COOKIE}=`);
-    expect(cookie).toContain("HttpOnly");
-    expect(cookie).toContain("Secure");
-    expect(cookie).toContain("SameSite=Lax");
-    // Plus the one `as` used to ask for the code.
-    expect(
-      await db().select().from(sessions).where(eq(sessions.memberId, team.internId)),
-    ).toHaveLength(2);
-  });
-
-  it("are single use", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    expect((await pair(code)).status).toBe(200);
-    const again = await pair(code);
-    expect(again.status).toBe(401);
-    expect(await again.json()).toEqual(errorBody("invalid_code"));
-  });
-
-  it("can't be used twice at the same moment", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    const results = await Promise.all([pair(code), pair(code), pair(code)]);
-    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
-  });
-
-  it("stop working after 5 minutes", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    await db()
-      .update(pairingCodes)
-      .set({ expiresAt: Date.now() - 1 })
-      .where(eq(pairingCodes.memberId, team.internId));
-    expect((await pair(code)).status).toBe(401);
-  });
-
-  it("are replaced by a newer code", async () => {
-    const team = await makeTeam();
-    const first = await newCode(team.internId);
-    const second = await newCode(team.internId);
-    if (first.code !== second.code) expect((await pair(first.code)).status).toBe(401);
-    expect((await pair(second.code)).status).toBe(200);
-  });
-
-  it("don't work once the member is revoked", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    await db().update(members).set({ status: "revoked" }).where(eq(members.id, team.internId));
-    expect((await pair(code)).status).toBe(401);
-  });
-
-  it("don't work past the member's end date", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    await db()
-      .update(members)
-      .set({ endsOn: Date.now() - 1 })
-      .where(eq(members.id, team.internId));
-    expect((await pair(code)).status).toBe(401);
-  });
-
-  it.each(["12345", "1234567", "abcdef", "12 456", ""])("reject %j as bad input", async (code) => {
-    expect((await pair(code)).status).toBe(400);
-  });
-
-  it("are refused cross-site", async () => {
-    const res = await call("/api/pair", {
-      body: { code: "123456" },
-      headers: { origin: "https://evil.test", "cf-connecting-ip": ip },
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it("write an audit row", async () => {
-    const team = await makeTeam();
-    await pair((await newCode(team.internId)).code);
-    const rows = await db()
-      .select()
-      .from(auditLog)
-      .where(and(eq(auditLog.teamId, team.teamId), eq(auditLog.action, "device.paired")));
-    expect(rows).toHaveLength(1);
+    expect((await call("/api/pair", { body: { code: "123456" } })).status).toBe(401);
+    expect((await as(team.internId, "/api/devices/pairing-code", { body: {} })).status).toBe(404);
   });
 });
 
-describe("pairing throttle", () => {
-  it("blocks an IP after 5 failures, even with the right code", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    for (let i = 0; i < 5; i++) expect((await pair("000000")).status).toBe(401);
-    const blocked = await pair(code);
-    expect(blocked.status).toBe(429);
-    expect((await pair(code, "198.51.100.50")).status).toBe(200);
-  });
-
-  it("blocks everyone after 50 failures in total, so many addresses can't guess a code", async () => {
-    const team = await makeTeam();
-    const { code } = await newCode(team.internId);
-    for (let i = 0; i < 50; i++) {
-      expect((await pair("000000", `192.0.2.${i}`)).status).toBe(401);
-    }
-    expect((await pair(code, "192.0.2.100")).status).toBe(429);
+describe("deviceLabel", () => {
+  it.each([
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      "Safari on iPhone",
+    ],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+      "Edge on Windows",
+    ],
+    [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:133.0) Gecko/20100101 Firefox/133.0",
+      "Firefox on Mac",
+    ],
+    ["curl/8.5.0", null],
+    [undefined, null],
+  ])("%s → %s", (ua, label) => {
+    expect(deviceLabel(ua)).toBe(label);
   });
 });
 
 describe("revoke", () => {
+  it("ends every session and blocks a fresh Google sign-in until Restore", async () => {
+    const team = await makeTeam();
+    const id = await team.addMember("Ravi", "member", "invited", null, "ravi@example.com");
+    const phone = await googleSessionToken("ravi@example.com");
+    const laptop = await googleSessionToken("ravi@example.com");
+
+    expect((await as(team.adminId, `/api/members/${id}/revoke`, { body: {} })).status).toBe(200);
+    expect((await call("/api/me", { headers: bearer(phone) })).status).toBe(401);
+    expect((await call("/api/me", { headers: bearer(laptop) })).status).toBe(401);
+    expect(await db().select().from(sessions).where(eq(sessions.memberId, id))).toEqual([]);
+
+    const refused = await googleSignIn("ravi@example.com");
+    expect(refused.session || null).toBeNull();
+    expect(refused.location).toMatch(/error=not_invited/);
+
+    await as(team.adminId, `/api/members/${id}/restore`, { body: {} });
+    const back = await googleSignIn("ravi@example.com");
+    expect(back.session).toBeTruthy();
+  });
+
   it("signs out every device at once", async () => {
     const team = await makeTeam();
     const phone = await signIn(team.internId);
@@ -264,8 +283,8 @@ describe("PATCH /api/team/settings", () => {
   it("starts with prompts on and assigning off", async () => {
     const team = await makeTeam();
     expect(await settings(team.teamId)).toMatchObject({
-      internsCanEditPrompts: true,
-      internsCanAssign: false,
+      membersCanEditPrompts: true,
+      membersCanAssign: false,
     });
   });
 
@@ -273,12 +292,12 @@ describe("PATCH /api/team/settings", () => {
     const team = await makeTeam();
     const res = await as(team.adminId, "/api/team/settings", {
       method: "PATCH",
-      body: { internsCanAssign: true },
+      body: { membersCanAssign: true },
     });
     expect(res.status).toBe(200);
     expect(await settings(team.teamId)).toMatchObject({
-      internsCanEditPrompts: true,
-      internsCanAssign: true,
+      membersCanEditPrompts: true,
+      membersCanAssign: true,
     });
     const rows = await db()
       .select()
@@ -292,12 +311,12 @@ describe("PATCH /api/team/settings", () => {
     const other = await makeTeam();
     await as(team.adminId, "/api/team/settings", {
       method: "PATCH",
-      body: { internsCanAssign: true },
+      body: { membersCanAssign: true },
     });
-    expect((await settings(other.teamId))?.internsCanAssign).toBe(false);
+    expect((await settings(other.teamId))?.membersCanAssign).toBe(false);
   });
 
-  it.each([[{}], [{ internsCanAssign: "yes" }], [{ teamCode: "HACKED-1" }], [{ name: "Hacked" }]])(
+  it.each([[{}], [{ membersCanAssign: "yes" }], [{ teamCode: "HACKED-1" }], [{ name: "Hacked" }]])(
     "rejects %j",
     async (body) => {
       const team = await makeTeam();

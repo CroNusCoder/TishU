@@ -43,8 +43,9 @@ export function buildBootstrap(input: {
       task_prefix: taskPrefixFromSlug(slug),
       timezone: input.timeZone,
       changed_at: now,
-      interns_can_edit_prompts: 1,
-      interns_can_assign: 0,
+      members_can_edit_prompts: 1,
+      members_can_assign: 0,
+      members_can_write_guides: 0,
       created_at: now,
     }),
     insert("members", {
@@ -79,7 +80,6 @@ export function ownerEmailStatements(
   return [
     `UPDATE members SET email = ${literal(normalizeEmail(email))}, user_id = NULL, status = 'invited', status_before_revoke = NULL WHERE id = ${owner};`,
     `DELETE FROM sessions WHERE member_id = ${owner};`,
-    `DELETE FROM pairing_codes WHERE member_id = ${owner};`,
     `DELETE FROM push_subscriptions WHERE member_id = ${owner};`,
     insert("audit_log", {
       id: ulid(now),

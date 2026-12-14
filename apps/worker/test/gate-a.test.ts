@@ -1,89 +1,17 @@
-import { pairingCodeResponseSchema } from "@tishu/shared";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import gitignore from "../../../.gitignore?raw";
 import wranglerConfig from "../wrangler.jsonc?raw";
 import { SESSION_COOKIE } from "../src/auth/sessions";
-import { endInternships } from "../src/cron";
-import { joinAttempts, members, pairingCodes, sessions } from "../src/db/schema";
+import { members, sessions } from "../src/db/schema";
 import app from "../src/index";
 import { describeError } from "../src/lib/http";
 import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 // Gate A: attempts to break sign-in, sessions and access. Each of these started from a suspicion in the code review.
 
-let lastIp = 0;
-let ip: string;
-beforeEach(async () => {
-  ip = `203.0.113.${++lastIp}`;
-  await db().delete(joinAttempts).where(eq(joinAttempts.ipOrTeamKey, "pair:all"));
-});
-
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
-
-const newPairingCode = async (token: string) =>
-  pairingCodeResponseSchema.parse(
-    await (await call("/api/devices/pairing-code", { body: {}, headers: bearer(token) })).json(),
-  ).code;
-
-const pair = (code: string, fromIp = ip) =>
-  call("/api/pair", { body: { code }, headers: { "cf-connecting-ip": fromIp } });
-
-describe("throttles hold under simultaneous requests", () => {
-  it("20 wrong pairing guesses at once from one IP get at most 5 real tries", async () => {
-    const results = await Promise.all(Array.from({ length: 20 }, () => pair("000000")));
-    expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(5);
-  });
-
-  it("80 wrong pairing guesses at once from many IPs get at most 50 real tries", async () => {
-    const results = await Promise.all(
-      Array.from({ length: 80 }, (_, i) => pair("000000", `192.0.2.${i}`)),
-    );
-    expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(50);
-  });
-});
-
-describe("a stolen device can't come back", () => {
-  it("signing out everywhere kills a pairing code made beforehand", async () => {
-    const team = await makeTeam();
-    const stolen = await signIn(team.internId);
-    const code = await newPairingCode(stolen.token);
-    const owner = await signIn(team.internId);
-    await call("/api/logout/all", { body: {}, headers: bearer(owner.token) });
-    expect((await pair(code)).status).toBe(401);
-    expect(await db().select().from(sessions).where(eq(sessions.memberId, team.internId))).toEqual(
-      [],
-    );
-  });
-
-  it("revoking kills a pairing code, even after the member is brought back", async () => {
-    const team = await makeTeam();
-    const stolen = await signIn(team.internId);
-    const code = await newPairingCode(stolen.token);
-    await as(team.adminId, `/api/members/${team.internId}/revoke`, { body: {} });
-
-    const res = await as(team.adminId, `/api/members/${team.internId}/restore`, { body: {} });
-    expect(res.status).toBe(200);
-    await signIn(team.internId);
-
-    expect((await pair(code)).status).toBe(401);
-  });
-
-  it("an ended internship removes unused pairing codes", async () => {
-    const team = await makeTeam();
-    const stolen = await signIn(team.internId);
-    await newPairingCode(stolen.token);
-    await db()
-      .update(members)
-      .set({ endsOn: Date.now() - 1 })
-      .where(eq(members.id, team.internId));
-    await endInternships(db(), Date.now());
-    expect(
-      await db().select().from(pairingCodes).where(eq(pairingCodes.memberId, team.internId)),
-    ).toEqual([]);
-  });
-});
 
 describe("Quick Send's read-once rule", () => {
   const url = (id: string) => `/api/clip/${id}`;
@@ -147,7 +75,7 @@ describe("responses are safe on a shared computer", () => {
 describe("huge bodies", () => {
   const big = "x".repeat(300 * 1024);
 
-  it.each(["/api/auth/signout", "/api/pair", "/api/members", "/api/tasks"])(
+  it.each(["/api/auth/signout", "/api/devices/sign-out-others", "/api/members", "/api/tasks"])(
     "%s refuses one before reading it",
     async (path) => {
       const team = await makeTeam();
@@ -186,7 +114,7 @@ describe("errors say nothing useful", () => {
       }),
     };
     const res = await app.fetch(
-      new Request("https://tishu.test/api/devices/pairing-code", {
+      new Request("https://tishu.test/api/devices/sign-out-others", {
         method: "POST",
         headers: { ...bearer(token), "content-type": "application/json" },
         body: "{}",
@@ -195,31 +123,6 @@ describe("errors say nothing useful", () => {
     );
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual(errorBody("server_error"));
-  });
-
-  it("with no pepper set, pairing codes can't be made or used: it fails closed", async () => {
-    const team = await makeTeam();
-    const { token } = await signIn(team.adminId);
-    const noPepper = { ...env, CODE_PEPPER: "" };
-    const made = await app.fetch(
-      new Request("https://tishu.test/api/devices/pairing-code", {
-        method: "POST",
-        headers: { ...bearer(token), "content-type": "application/json" },
-        body: "{}",
-      }),
-      noPepper,
-    );
-    expect(made.status).toBe(500);
-    const paired = await app.fetch(
-      new Request("https://tishu.test/api/pair", {
-        method: "POST",
-        headers: { "content-type": "application/json", "cf-connecting-ip": ip },
-        body: JSON.stringify({ code: "123456" }),
-      }),
-      noPepper,
-    );
-    expect(paired.status).toBe(500);
-    expect(paired.headers.get("set-cookie")).toBeNull();
   });
 });
 

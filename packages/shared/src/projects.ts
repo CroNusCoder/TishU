@@ -10,6 +10,8 @@ const projectName = z.string().trim().min(1).max(80);
 export const createProjectRequestSchema = z.object({
   name: projectName,
   parentId: idSchema.nullable().optional(),
+  /** The member in charge. A lead in charge can manage this project and everything under it (step 1.07). */
+  ownerMemberId: idSchema.nullable().optional(),
   status: projectStatusSchema.default("planned"),
   sort: z.number().int().min(0).max(1_000_000).optional(),
 });
@@ -19,6 +21,7 @@ export const updateProjectRequestSchema = z
   .object({
     name: projectName.optional(),
     parentId: idSchema.nullable().optional(),
+    ownerMemberId: idSchema.nullable().optional(),
     status: projectStatusSchema.optional(),
     sort: z.number().int().min(0).max(1_000_000).optional(),
   })

@@ -46,7 +46,7 @@ describe("the library", () => {
   it("an intern can still read and fill in when they can't edit", async () => {
     const team = await makeTeam();
     const id = await addPrompt(team.adminId);
-    await db().update(teams).set({ internsCanEditPrompts: false }).where(eq(teams.id, team.teamId));
+    await db().update(teams).set({ membersCanEditPrompts: false }).where(eq(teams.id, team.teamId));
     expect((await detail(team.internId, id)).title).toBe("P");
     const saved = await as(team.internId, `/api/prompts/${id}/answers`, {
       method: "PUT",

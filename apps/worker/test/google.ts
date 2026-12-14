@@ -52,6 +52,7 @@ export async function googleSignIn(
     returnTo?: string;
     state?: (real: string) => string;
     tokenStatus?: number;
+    headers?: Record<string, string>;
   } = {},
 ) {
   const flow = await startGoogle(options.returnTo);
@@ -81,7 +82,7 @@ export async function googleSignIn(
     const state = options.state ? options.state(flow.state) : flow.state;
     const res = await call(
       `/api/auth/google/callback?state=${encodeURIComponent(state)}&code=one-time-code`,
-      { headers: { cookie: `tishu_google=${flow.flowCookie}` } },
+      { headers: { ...options.headers, cookie: `tishu_google=${flow.flowCookie}` } },
     );
     return {
       res,

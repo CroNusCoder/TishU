@@ -1,7 +1,7 @@
 // Creates the local-only secrets file on first run, and adds any local secret it's missing. It is gitignored, and
 // its values are never printed.
 /* global console */
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -9,8 +9,6 @@ const path = fileURLToPath(import.meta.resolve("../.dev.vars"));
 const current = existsSync(path) ? readFileSync(path, "utf8") : "";
 const has = (name) => new RegExp(`^${name}=`, "m").test(current);
 const lines = [];
-
-if (!has("CODE_PEPPER")) lines.push(`CODE_PEPPER=${randomBytes(32).toString("base64")}`);
 
 // With no Google client of your own, sign-in uses a local stand-in for Google that accepts any address. It only works
 // with ENVIRONMENT=local. Put a real Google client's id and secret here to sign in with Google itself (docs/deploy-setup.md).

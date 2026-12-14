@@ -1,4 +1,11 @@
-import { addIstDays, endOfIstDay, istDay, startOfIstDay, type TaskDetail } from "@tishu/shared";
+import {
+  addIstDays,
+  DEFAULT_TEAM_SETTINGS,
+  endOfIstDay,
+  istDay,
+  startOfIstDay,
+  type TaskDetail,
+} from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mentions, tasks, teams } from "../src/db/schema";
@@ -197,9 +204,9 @@ describe("who can change a task", () => {
     expect((await detail(team.internId, id)).status).toBe("doing");
   });
 
-  it("the creator can do both, even when someone else has the task", async () => {
+  it("a lead can do both in their own branch, even when someone else has the task", async () => {
     const team = await makeTeam();
-    await team.grant(team.memberId, team.projectA);
+    await team.own(team.memberId, team.projectA);
     const id = await create(team.memberId, {
       projectId: team.projectA,
       title: "T",
@@ -208,8 +215,13 @@ describe("who can change a task", () => {
     expect((await patch(team.memberId, id, { status: "done", title: "New" })).status).toBe(200);
     const task = await detail(team.memberId, id);
     expect(task).toMatchObject({ title: "New", status: "done" });
-    expect(task.can).toEqual({ edit: true, work: true });
-    expect((await detail(team.internId, id)).can).toEqual({ edit: false, work: true });
+    expect(task.can).toEqual({ edit: true, work: true, assign: true, comment: true });
+    expect((await detail(team.internId, id)).can).toEqual({
+      edit: false,
+      work: true,
+      assign: false,
+      comment: true,
+    });
   });
 
   it("someone uninvolved can read and comment, and nothing else", async () => {
@@ -222,7 +234,7 @@ describe("who can change a task", () => {
       checklist: ["One"],
     });
     const task = await detail(team.memberId, id);
-    expect(task.can).toEqual({ edit: false, work: false });
+    expect(task.can).toEqual({ edit: false, work: false, assign: false, comment: true });
     const item = task.checklist[0]?.id;
     const url = `/api/tasks/${id}/checklist`;
     expect((await patch(team.memberId, id, { status: "doing" })).status).toBe(403);
@@ -238,11 +250,11 @@ describe("who can change a task", () => {
     ).toBe(201);
   });
 
-  it("an intern who creates their own task can't hand it to someone unless the setting is on", async () => {
+  it("a member who creates their own task can't hand it to someone unless the setting is on", async () => {
     const team = await makeTeam();
     const id = await create(team.internId, { projectId: team.projectA, title: "Mine" });
     expect((await patch(team.internId, id, { assigneeId: team.adminId })).status).toBe(403);
-    await db().update(teams).set({ internsCanAssign: true }).where(eq(teams.id, team.teamId));
+    await db().update(teams).set({ membersCanAssign: true }).where(eq(teams.id, team.teamId));
     expect((await patch(team.internId, id, { assigneeId: team.adminId })).status).toBe(200);
   });
 
@@ -327,7 +339,7 @@ describe("who can change a task", () => {
 });
 
 describe("the checklist", () => {
-  it("adds in order, ticks, renames, deletes and counts", async () => {
+  it("adds in order, ticks, renames, deletes and counts; the assignee only ticks", async () => {
     const team = await makeTeam();
     const id = await create(team.adminId, {
       projectId: team.projectA,
@@ -336,20 +348,30 @@ describe("the checklist", () => {
       checklist: ["One"],
     });
     const url = `/api/tasks/${id}/checklist`;
-    const added = await as(team.internId, url, { body: { label: "Two" } });
+    expect((await as(team.internId, url, { body: { label: "Mine" } })).status).toBe(403);
+    const added = await as(team.adminId, url, { body: { label: "Two" } });
     expect(added.status).toBe(201);
     const twoId = ((await added.json()) as { id: string }).id;
 
     let task = await detail(team.internId, id);
     expect(task.checklist.map((item) => item.label)).toEqual(["One", "Two"]);
 
-    await as(team.internId, `${url}/${twoId}`, { method: "PATCH", body: { done: true } });
-    await as(team.internId, `${url}/${twoId}`, { method: "PATCH", body: { label: "Second" } });
+    const tick = await as(team.internId, `${url}/${twoId}`, {
+      method: "PATCH",
+      body: { done: true },
+    });
+    expect(tick.status).toBe(200);
+    const rename = { method: "PATCH", body: { label: "Second" } };
+    expect((await as(team.internId, `${url}/${twoId}`, rename)).status).toBe(403);
+    expect((await as(team.adminId, `${url}/${twoId}`, rename)).status).toBe(200);
     task = await detail(team.internId, id);
     expect(task).toMatchObject({ checklistDone: 1, checklistTotal: 2 });
     expect(task.checklist[1]).toMatchObject({ label: "Second", done: true });
 
-    await as(team.internId, `${url}/${twoId}`, { method: "DELETE", body: {} });
+    expect(
+      (await as(team.internId, `${url}/${twoId}`, { method: "DELETE", body: {} })).status,
+    ).toBe(403);
+    await as(team.adminId, `${url}/${twoId}`, { method: "DELETE", body: {} });
     expect((await detail(team.internId, id)).checklistTotal).toBe(1);
   });
 
@@ -577,33 +599,38 @@ describe("every write marks the team as changed", () => {
 });
 
 describe("GET /api/me", () => {
-  it("says what the Who can table allows, following the team settings", async () => {
+  it("gives the team settings and own branches that can() needs", async () => {
     const team = await makeTeam();
-    const can = async (who: string) =>
-      ((await (await as(who, "/api/me")).json()) as { can: Record<string, boolean> }).can;
-    expect(await can(team.adminId)).toEqual({
-      assignOthers: true,
-      editPrompts: true,
-      createTasks: true,
+    const actor = async (who: string) =>
+      ((await (await as(who, "/api/me")).json()) as { actor: unknown }).actor;
+    expect(await actor(team.adminId)).toEqual({
+      settings: DEFAULT_TEAM_SETTINGS,
+      ownBranchIds: [],
     });
-    expect(await can(team.memberId)).toEqual({
-      assignOthers: true,
-      editPrompts: true,
-      createTasks: true,
+    expect(await actor(team.memberId)).toEqual({
+      settings: DEFAULT_TEAM_SETTINGS,
+      ownBranchIds: [],
     });
-    expect(await can(team.internId)).toEqual({
-      assignOthers: false,
-      editPrompts: true,
-      createTasks: true,
-    });
+
+    const child = await team.addProject("Child", team.projectA);
+    await team.own(team.memberId, team.projectA);
+    const lead = (await actor(team.memberId)) as { ownBranchIds: string[] };
+    expect([...lead.ownBranchIds].sort()).toEqual([team.projectA, child].sort());
+    // Only leads have own branches; an owner of everything doesn't need them.
+    await team.own(team.adminId, team.projectB);
+    expect(await actor(team.adminId)).toMatchObject({ ownBranchIds: [] });
+
     await db()
       .update(teams)
-      .set({ internsCanAssign: true, internsCanEditPrompts: false })
+      .set({ membersCanAssign: true, membersCanEditPrompts: false })
       .where(eq(teams.id, team.teamId));
-    expect(await can(team.internId)).toEqual({
-      assignOthers: true,
-      editPrompts: false,
-      createTasks: true,
+    expect(await actor(team.internId)).toEqual({
+      settings: {
+        membersCanAssign: true,
+        membersCanWriteGuides: false,
+        membersCanEditPrompts: false,
+      },
+      ownBranchIds: [],
     });
   });
 });

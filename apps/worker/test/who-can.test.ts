@@ -67,7 +67,7 @@ describe("Add and edit prompts: admin yes; member yes; intern by team setting, d
   it.each(["adminId", "memberId"] as const)("%s can add and edit", async (role) => {
     const team = await makeTeam();
     // The intern setting makes no difference to them.
-    await setSettings(team, { internsCanEditPrompts: false });
+    await setSettings(team, { membersCanEditPrompts: false });
     expect((await add(team[role])).status).toBe(201);
     const id = await newPromptId(team[role]);
     const edited = await edit(team[role], id);
@@ -85,7 +85,7 @@ describe("Add and edit prompts: admin yes; member yes; intern by team setting, d
   it("an intern can't once the setting is off", async () => {
     const team = await makeTeam();
     const id = await newPromptId(team.adminId);
-    await setSettings(team, { internsCanEditPrompts: false });
+    await setSettings(team, { membersCanEditPrompts: false });
     expect((await add(team.internId)).status).toBe(403);
     expect((await edit(team.internId, id)).status).toBe(403);
   });
@@ -98,7 +98,7 @@ describe("Add and edit prompts: admin yes; member yes; intern by team setting, d
   });
 });
 
-describe("Create tasks for others: admin yes; member yes; intern by team setting, default off", () => {
+describe("Create tasks for others: owner yes; lead in own branches; member by team setting, default off", () => {
   const create = (who: string, projectId: string, assigneeId?: string | null) =>
     as(who, "/api/tasks", { body: { projectId, title: "New", assigneeId } });
 
@@ -107,10 +107,20 @@ describe("Create tasks for others: admin yes; member yes; intern by team setting
     expect((await create(team.adminId, team.projectA, team.internId)).status).toBe(201);
   });
 
-  it("a member can", async () => {
+  it("a lead can in their own branch, and under it", async () => {
+    const team = await makeTeam();
+    const child = await team.addProject("Child", team.projectA);
+    await team.grant(team.internId, child);
+    await team.own(team.memberId, team.projectA);
+    expect((await create(team.memberId, team.projectA, team.internId)).status).toBe(201);
+    expect((await create(team.memberId, child, team.internId)).status).toBe(201);
+  });
+
+  it("a lead can't where they only have access", async () => {
     const team = await makeTeam();
     await team.grant(team.memberId, team.projectA);
-    expect((await create(team.memberId, team.projectA, team.internId)).status).toBe(201);
+    expect((await create(team.memberId, team.projectA, team.internId)).status).toBe(403);
+    expect((await create(team.memberId, team.projectA, team.memberId)).status).toBe(403);
   });
 
   it("an intern can't by default", async () => {
@@ -123,7 +133,7 @@ describe("Create tasks for others: admin yes; member yes; intern by team setting
   it("an intern can once the setting is on", async () => {
     const team = await makeTeam();
     await team.grant(team.memberId, team.projectA);
-    await setSettings(team, { internsCanAssign: true });
+    await setSettings(team, { membersCanAssign: true });
     expect((await create(team.internId, team.projectA, team.memberId)).status).toBe(201);
   });
 
@@ -137,7 +147,7 @@ describe("Create tasks for others: admin yes; member yes; intern by team setting
 
   it("nobody can create a task in a project they can't see", async () => {
     const team = await makeTeam();
-    await setSettings(team, { internsCanAssign: true });
+    await setSettings(team, { membersCanAssign: true });
     expect((await create(team.internId, team.projectB, team.internId)).status).toBe(404);
     expect((await create(team.memberId, team.projectB)).status).toBe(404);
   });
@@ -248,7 +258,7 @@ describe("Add, edit, revoke or reset members; team settings: owner and admin onl
     ["POST", "/api/members/TARGET/reset-sign-in", {}],
     ["POST", "/api/members/TARGET/revoke", {}],
     ["POST", "/api/members/TARGET/restore", {}],
-    ["PATCH", "/api/team/settings", { internsCanAssign: true }],
+    ["PATCH", "/api/team/settings", { membersCanAssign: true }],
   ];
 
   it.each(["memberId", "internId", "guestId"] as const)(

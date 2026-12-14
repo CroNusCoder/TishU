@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
 import { checkins as checkinsTable, members, projects, teams } from "../db/schema";
+import { ensure } from "../auth/permissions";
 import { apiError, parseJson } from "../lib/http";
 import { notifyAdmins, runtimeFor, snippet } from "../notify";
 import { addToSearch, checkinSearchText, removeFromSearch } from "../search";
@@ -64,6 +65,7 @@ checkins.post("/", async (c) => {
   const { member, team, allowedProjectIds } = c.var.auth;
   const body = await parseJson(c, checkinRequestSchema);
   if (!(await allowedProjectIds()).includes(body.projectId)) throw apiError(404, "not_found");
+  await ensure(c.var.auth, "comment");
 
   // The server's clock decides the IST day, so nobody can post for yesterday. Posting again the same day edits it.
   const now = Date.now();

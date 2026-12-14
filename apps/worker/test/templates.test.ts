@@ -61,10 +61,13 @@ describe("who can do what", () => {
       as(who, `/api/templates/${id}/use`, {
         body: { projectId: team.projectA, startDay: "2026-06-10" },
       });
+    // A lead with only a grant can see the project, but tasks go in their own branches.
     await team.grant(team.memberId, team.projectA);
+    expect((await use(team.memberId)).status).toBe(403);
+    await team.own(team.memberId, team.projectA);
     expect((await use(team.memberId)).status).toBe(201);
     expect((await use(team.internId)).status).toBe(403);
-    await db().update(teams).set({ internsCanAssign: true }).where(eq(teams.id, team.teamId));
+    await db().update(teams).set({ membersCanAssign: true }).where(eq(teams.id, team.teamId));
     expect((await use(team.internId)).status).toBe(201);
   });
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIsoDay } from "./dates";
+import { DEFAULT_TEAM_SETTINGS, PERMISSIONS } from "./permissions";
 
 /** Fixed decision 3: five roles, most powerful first. Every permission is decided by `can()` (step 1.07). */
 export const ROLES = ["owner", "admin", "lead", "member", "guest"] as const;
@@ -22,13 +23,14 @@ export type MemberStatus = z.infer<typeof memberStatusSchema>;
 export const isManager = (role: Role) => role === "owner" || role === "admin";
 
 /**
- * Whether someone with `actor`'s role may add, edit, revoke, restore or reset a member with `target`'s role. Only an
- * owner may touch owners and admins; an admin manages leads, members and guests.
+ * Whether someone with `actor`'s role may add, edit, revoke, restore or reset a member with `target`'s role: the
+ * "Manage members" row of `can()`, which needs no team settings or projects.
  */
 export function canManageRole(actor: Role, target: Role) {
-  if (actor === "owner") return true;
-  if (actor === "admin") return !isManager(target);
-  return false;
+  return PERMISSIONS.manage_members[actor](
+    { id: "", role: actor, settings: DEFAULT_TEAM_SETTINGS, ownBranchIds: [] },
+    { targetRole: target },
+  );
 }
 
 /** Trimmed and lowercased, as stored and as compared with the address Google verifies. */
@@ -101,3 +103,8 @@ export function inviteMessage(teamName: string, appUrl: string, email: string) {
 }
 
 export const okResponseSchema = z.object({ ok: z.literal(true) });
+
+/** Step 1.07: the Members page warns while the team rests on one owner. Revoked and ended owners don't count. */
+export const onlyOneOwner = (members: { role: Role; status: string }[]) =>
+  members.filter((m) => m.role === "owner" && (m.status === "active" || m.status === "invited"))
+    .length === 1;

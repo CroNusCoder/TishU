@@ -57,6 +57,13 @@
       "when": 1797255033821,
       "tag": "0007_google_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797341433821,
+      "tag": "0008_permissions_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -7,17 +7,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { sha256Hex } from "../lib/crypto";
-import { canAssignOthers, canCreateTasks, canEditPrompts } from "../auth/permissions";
+import { settingsOf } from "../auth/permissions";
 import { clearSessionCookie, readToken } from "../auth/sessions";
 import { type Db, getDb } from "../db/client";
-import {
-  auditLog,
-  members,
-  pairingCodes,
-  projects,
-  pushSubscriptions,
-  sessions,
-} from "../db/schema";
+import { auditLog, members, projects, pushSubscriptions, sessions } from "../db/schema";
 import { parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -39,11 +32,7 @@ me.get("/", async (c) => {
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
     team: { name: team.name },
     projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
-    can: {
-      createTasks: canCreateTasks(c.var.auth),
-      assignOthers: canAssignOthers(c.var.auth),
-      editPrompts: canEditPrompts(c.var.auth),
-    },
+    actor: { settings: settingsOf(team), ownBranchIds: await c.var.auth.ownBranchIds() },
     preferences: {
       summary: member.notifySummary,
       taskDone: member.notifyDone,
@@ -92,8 +81,6 @@ logout.post("/all", async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   await db.batch([
-    // A pairing code made on a lost device would otherwise let it straight back in.
-    db.delete(pairingCodes).where(eq(pairingCodes.memberId, member.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, member.id)),
     db.delete(sessions).where(eq(sessions.memberId, member.id)),
     db.insert(auditLog).values({

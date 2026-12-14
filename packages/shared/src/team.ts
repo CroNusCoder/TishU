@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { roleSchema } from "./members";
+import { teamSettingsSchema } from "./permissions";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
-  settings: z.object({ internsCanEditPrompts: z.boolean(), internsCanAssign: z.boolean() }),
+  settings: teamSettingsSchema,
   youId: z.string(),
   members: z.array(
     z.object({
@@ -24,11 +25,8 @@ export const teamHealthResponseSchema = z.object({
 });
 export type TeamHealthResponse = z.infer<typeof teamHealthResponseSchema>;
 
-export const updateSettingsRequestSchema = z
-  .object({
-    internsCanEditPrompts: z.boolean().optional(),
-    internsCanAssign: z.boolean().optional(),
-  })
+export const updateSettingsRequestSchema = teamSettingsSchema
+  .partial()
   .strict()
   .refine((body) => Object.keys(body).length > 0);
 export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;
@@ -55,14 +53,20 @@ export function taskPrefixFromSlug(slug: string) {
   return letters.length >= 2 ? letters : "TSK";
 }
 
-export const PAIRING_CODE_LENGTH = 6;
-export const PAIRING_CODE_MINUTES = 5;
-
-export const pairingCodeResponseSchema = z.object({ code: z.string(), expiresAt: z.number() });
-export type PairingCodeResponse = z.infer<typeof pairingCodeResponseSchema>;
-
-export const pairRequestSchema = z.object({
-  code: z.string().regex(/^\d{6}$/),
-  deviceName: z.string().trim().min(1).max(80).nullable().optional(),
+/** One of the signed-in person's devices: a session, opened by signing in with Google on it (step 1.07). */
+export const deviceSchema = z.object({
+  id: z.string(),
+  /** From the browser's User-Agent, such as "Chrome on Android". Null when it couldn't tell. */
+  label: z.string().nullable(),
+  lastSeenAt: z.number(),
+  createdAt: z.number(),
+  teamName: z.string(),
+  /** The device this request came from. */
+  current: z.boolean(),
 });
-export type PairRequest = z.input<typeof pairRequestSchema>;
+export type Device = z.infer<typeof deviceSchema>;
+
+export const devicesResponseSchema = z.object({ devices: z.array(deviceSchema) });
+export type DevicesResponse = z.infer<typeof devicesResponseSchema>;
+
+export const signOutOthersResponseSchema = z.object({ ok: z.literal(true), signedOut: z.number() });
