@@ -139,3 +139,115 @@ export function dueBucketIn(
   if (dueAt <= todayIn(timeZone, now).end) return "today";
   return dueAt <= homeWeekEnd(now, timeZone) ? "week" : "later";
 }
+
+/** The weekday of a calendar day, wherever it is. Sunday is 0. */
+export function weekdayOf(day: string) {
+  return new Date(dayParts(day)).getUTCDay();
+}
+
+/** The next time this weekday comes round after `day`, never `day` itself. Sunday is 0. */
+export function nextWeekday(day: string, weekday: number) {
+  return addDays(day, (weekday - weekdayOf(day) + 7) % 7 || 7);
+}
+
+/**
+ * A form's date and time read as wall-clock time in `timeZone`, whatever the device's own zone is. `time` is `HH:mm`.
+ * A time that clocks skip over (a spring-forward gap) lands just after the jump.
+ */
+export function zonedDateTime(day: string, time: string, timeZone: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) throw new Error(`Not a time: ${time}`);
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  const wall = dayParts(day) + minutes * 60_000;
+  const start = startOfWallDay(dayParts(day), timeZone);
+  // Try the offset at the start of the day, then the offset that applies once there.
+  let guess = wall - offsetAt(start, timeZone);
+  guess = wall - offsetAt(guess, timeZone);
+  if (guess + offsetAt(guess, timeZone) === wall) return guess;
+  // In a gap: no instant reads that way. Read it with the offset from before the jump, as JavaScript dates do,
+  // so 02:30 on a night that skips 02:00 to 03:00 becomes 03:30.
+  return wall - offsetAt(guess - 3 * 60 * 60 * 1000, timeZone);
+}
+
+/** The form values for an instant in `timeZone`: the reverse of `zonedDateTime`. */
+export function zonedInputValues(ms: number, timeZone: string) {
+  const iso = new Date(wallClock(ms, timeZone)).toISOString();
+  return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
+const displayFormats = new Map<string, Intl.DateTimeFormat>();
+
+function displayParts(ms: number, timeZone: string) {
+  let format = displayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    displayFormats.set(timeZone, format);
+  }
+  return Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, p.value]));
+}
+
+/** `Mon 2 Nov` in `timeZone`. */
+export function formatZonedWeekdayDay(ms: number, timeZone: string) {
+  const parts = displayParts(ms, timeZone);
+  return `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
+/** `4:06 PM` in `timeZone`, or with `short`, `4 PM` on the hour. */
+export function formatZonedTime(ms: number, timeZone: string, { short = false } = {}) {
+  const parts = displayParts(ms, timeZone);
+  const minutes = short && parts.minute === "00" ? "" : `:${parts.minute}`;
+  return `${parts.hour}${minutes} ${(parts.dayPeriod ?? "").toUpperCase()}`;
+}
+
+/** `Mon 2 Nov, 4:06 PM` in `timeZone`. */
+export function formatZonedDateTime(ms: number, timeZone: string) {
+  return `${formatZonedWeekdayDay(ms, timeZone)}, ${formatZonedTime(ms, timeZone)}`;
+}
+
+/** A deadline in words, in `timeZone`: `Today, 9:00 PM`, `Yesterday, 6:00 PM`, `Mon 2 Nov, 11:00 AM`. */
+export function formatDueIn(
+  dueAt: number,
+  now: number,
+  timeZone: string,
+  options: { short?: boolean } = {},
+) {
+  const day = zonedDay(dueAt, timeZone);
+  const today = zonedDay(now, timeZone);
+  const time = formatZonedTime(dueAt, timeZone, options);
+  if (day === today) return `Today, ${time}`;
+  if (day === addDays(today, -1)) return `Yesterday, ${time}`;
+  if (day === addDays(today, 1)) return `Tomorrow, ${time}`;
+  return `${formatZonedWeekdayDay(dueAt, timeZone)}, ${time}`;
+}
+
+/** An overdue deadline, in `timeZone`. The weekday alone is enough for the last 6 days. */
+export function formatOverdueIn(
+  dueAt: number,
+  now: number,
+  timeZone: string,
+  options: { short?: boolean } = {},
+) {
+  const days = (dayParts(zonedDay(now, timeZone)) - dayParts(zonedDay(dueAt, timeZone))) / DAY_MS;
+  const when =
+    days < 7
+      ? `${displayParts(dueAt, timeZone).weekday} ${formatZonedTime(dueAt, timeZone, options)}`
+      : formatZonedWeekdayDay(dueAt, timeZone);
+  return `Overdue · ${when}`;
+}
+
+/** A short name for a zone, for a label: `IST`, `EST`, `GMT+4`. */
+export function zoneLabel(timeZone: string, ms: number) {
+  if (timeZone === "Asia/Kolkata") return "IST";
+  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+    .formatToParts(ms)
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? timeZone;
+}

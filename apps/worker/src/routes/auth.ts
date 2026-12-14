@@ -30,7 +30,7 @@ me.get("/", async (c) => {
   const { member, team, allowedProjectIds } = c.var.auth;
   return c.json<MeResponse>({
     member: { id: member.id, name: member.name, role: member.role, endsOn: member.endsOn },
-    team: { name: team.name },
+    team: { name: team.name, timezone: team.timezone },
     projects: await projectNames(getDb(c.env), team.id, await allowedProjectIds()),
     actor: { settings: settingsOf(team), ownBranchIds: await c.var.auth.ownBranchIds() },
     preferences: {

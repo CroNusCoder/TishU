@@ -20,7 +20,7 @@ File: `docs/phases/phase-1-core.md`
 - [x] 1.09 · The project tree
 - [x] Gate A · Before anyone is invited: review in docs/security-gate-a.md; fixed a duplicate "joined" record when two accounts sign in at once; guests wait for 5.10; your phone check on staging is still to do
 - [x] 1.10 · Tasks API: numbers like KOV-42 (also by key), reviewer, "what done looks like", audit rows, Home in the team's timezone; plan in docs/plans/1.10.md
-- [ ] 1.11 · Task screens
+- [x] 1.11 · Task screens
 - [ ] 1.12 · Guides
 - [ ] 1.13 · Submit and review
 - [ ] 1.14 · Daily check-ins

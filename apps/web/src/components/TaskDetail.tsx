@@ -2,12 +2,11 @@ import {
   createCommentResponseSchema,
   FILE_PICKER_ACCEPT,
   fileBadge,
-  formatDue,
+  formatDueIn,
   formatFileSize,
-  formatIstDateTime,
-  formatIstTime,
+  formatZonedDateTime,
+  formatZonedTime,
   idResponseSchema,
-  istDay,
   okResponseSchema,
   parseMentions,
   queryKeys,
@@ -17,17 +16,19 @@ import {
   taskDetailSchema,
   type TaskPriority,
   type TaskStatus,
+  zonedDay,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ArrowIcon, BackIcon, CloseIcon, MoreIcon, PaperclipIcon } from "@/components/icons";
+import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
-import { useMe, managesTeam } from "@/lib/me";
+import { managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -182,28 +183,34 @@ function Checklist({ task }: { task: Task }) {
   );
 }
 
-function commentTime(ms: number, now: number) {
-  return istDay(ms) === istDay(now) ? formatIstTime(ms) : formatIstDateTime(ms);
+function commentTime(ms: number, now: number, timeZone: string) {
+  return zonedDay(ms, timeZone) === zonedDay(now, timeZone)
+    ? formatZonedTime(ms, timeZone)
+    : formatZonedDateTime(ms, timeZone);
 }
 
-/** Text only, split around saved mentions. React escapes it, so a comment can't become markup. */
+/** Markdown with saved mentions picked out. The shared renderer makes it, so a comment can't become markup. */
 function CommentBody({ comment }: { comment: TaskComment }) {
   return (
-    <span className="text-base leading-normal break-words whitespace-pre-wrap">
-      {parseMentions(comment.body, comment.mentions).map((segment, index) =>
-        segment.memberId ? (
-          <span
-            key={index}
-            data-testid="mention"
-            className="rounded-[3px] bg-accent px-[3px] font-semibold text-link"
-          >
-            {segment.text}
-          </span>
-        ) : (
-          <span key={index}>{segment.text}</span>
-        ),
-      )}
-    </span>
+    <Markdown
+      source={comment.body}
+      className="text-base leading-normal"
+      renderText={(text) =>
+        parseMentions(text, comment.mentions).map((segment, index) =>
+          segment.memberId ? (
+            <span
+              key={index}
+              data-testid="mention"
+              className="rounded-[3px] bg-accent px-[3px] font-semibold text-link"
+            >
+              {segment.text}
+            </span>
+          ) : (
+            <span key={index}>{segment.text}</span>
+          ),
+        )
+      }
+    />
   );
 }
 
@@ -380,7 +387,7 @@ function MoreMenu({ task }: { task: Task }) {
   );
 }
 
-function Properties({ task, now }: { task: Task; now: number }) {
+function Properties({ task, now, timeZone }: { task: Task; now: number; timeZone: string }) {
   const setStatus = useSetTaskStatus();
   return (
     <div className="flex flex-col text-base">
@@ -420,10 +427,21 @@ function Properties({ task, now }: { task: Task; now: number }) {
         )}
       </div>
       <div className={row}>
+        <span className={rowLabel}>Reviewer</span>
+        {task.reviewerName ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Avatar name={task.reviewerName} size={22} />
+            {task.reviewerName}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Nobody yet</span>
+        )}
+      </div>
+      <div className={row}>
         <span className={rowLabel}>Due</span>
         {task.dueAt ? (
-          <span className={cn("font-semibold", DUE_TEXT[dueTone(task, now)])}>
-            {formatDue(task.dueAt, now)}
+          <span className={cn("font-semibold", DUE_TEXT[dueTone(task, now, timeZone)])}>
+            {formatDueIn(task.dueAt, now, timeZone)}
           </span>
         ) : (
           <span className="text-muted-foreground">No deadline</span>
@@ -503,6 +521,7 @@ function FilesBlock({
   now: number;
 }) {
   const me = useMe();
+  const timeZone = useTeamTimeZone();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(okResponseSchema, `/api/files/${id}`),
@@ -540,7 +559,7 @@ function FilesBlock({
                 <span className="text-xs text-muted-foreground">
                   {formatFileSize(file.size)} ·{" "}
                   {file.uploadedBy === me?.member.id ? "You" : file.uploadedByName} ·{" "}
-                  {commentTime(file.createdAt, now)}
+                  {commentTime(file.createdAt, now, timeZone)}
                 </span>
               </a>
               {canDelete && (
@@ -588,6 +607,7 @@ export function TaskDetail({ id }: { id: string }) {
   const me = useMe();
   const query = useQuery(taskQuery(id));
   const upload = useUpload(id);
+  const timeZone = useTeamTimeZone();
   const task = query.data;
   const now = query.dataUpdatedAt;
 
@@ -615,16 +635,38 @@ export function TaskDetail({ id }: { id: string }) {
         <>
           <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-1 pb-4">
             <div className="flex flex-col gap-1.5">
-              <div className="text-sm text-muted-foreground">{task.projectPath.join(" › ")}</div>
+              <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                <span
+                  data-testid="task-key"
+                  className="rounded-xs bg-muted px-1.5 font-mono text-xs font-semibold text-secondary-foreground"
+                >
+                  {task.key}
+                </span>
+                <span>{task.projectPath.join(" › ")}</span>
+              </div>
               <h1 className="text-[24px] leading-tight font-bold tracking-[-0.01em]">
                 {task.title}
               </h1>
               {task.details && (
-                <p className="mt-1 text-base leading-normal whitespace-pre-wrap">{task.details}</p>
+                <Markdown source={task.details} className="mt-1 text-base leading-normal" />
               )}
             </div>
 
-            <Properties task={task} now={now} />
+            <Properties task={task} now={now} timeZone={timeZone} />
+
+            {task.doneExample && (
+              <section aria-labelledby="done-example" className="flex flex-col gap-2">
+                <h2 id="done-example" className={sectionTitle}>
+                  What done looks like
+                </h2>
+                <Markdown
+                  source={task.doneExample}
+                  className="rounded-md border border-border bg-background px-3.5 py-3 text-base leading-normal"
+                />
+              </section>
+            )}
+
+            {/* Step 1.12 puts the task's guide here, and step 1.13 the Submit for review button. */}
             <Checklist task={task} />
 
             <FilesBlock task={task} upload={upload} now={now} />
@@ -649,7 +691,7 @@ export function TaskDetail({ id }: { id: string }) {
                         {comment.authorId === me?.member.id ? "You" : comment.authorName}
                       </b>{" "}
                       <span className="text-muted-foreground">
-                        {commentTime(comment.createdAt, now)}
+                        {commentTime(comment.createdAt, now, timeZone)}
                       </span>
                     </span>
                     <CommentBody comment={comment} />

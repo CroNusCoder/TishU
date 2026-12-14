@@ -4,6 +4,7 @@ import {
   ApiError,
   can,
   canCreateSomeTask,
+  DEFAULT_TIME_ZONE,
   isManager,
   type MeResponse,
   meResponseSchema,
@@ -28,6 +29,9 @@ export const meQuery = queryOptions({
 });
 
 export const useMe = () => useQuery(meQuery).data ?? null;
+
+/** The team's timezone: deadlines are typed and shown in it, whatever the device's own zone is. */
+export const useTeamTimeZone = () => useMe()?.team.timezone ?? DEFAULT_TIME_ZONE;
 
 /** Owners and admins run the team. The server checks every request; this only shows and hides. */
 export const managesTeam = (me: MeResponse | null | undefined): boolean =>

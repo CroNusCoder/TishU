@@ -209,3 +209,124 @@ test("a creator can edit and archive a task, and it leaves every list", async ({
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(page.getByRole("link", { name: newTitle })).toHaveCount(0);
 });
+
+test("task detail shows its key, reviewer and what done looks like, and Markdown never runs", async ({
+  page,
+  request,
+}) => {
+  const project = await codingLab(request);
+  const title = `Markdown check ${Date.now()}`;
+  const attacks = [
+    "<script>window.__pwned = 'script'</script>",
+    "<img src=x onerror=\"window.__pwned = 'onerror'\">",
+    "[click me](javascript:window.__pwned='link')",
+    "[tab trick](java\tscript:window.__pwned='tab')",
+  ].join("\n\n");
+  const made = await request.post("/api/tasks", {
+    headers: ORIGIN,
+    data: {
+      projectId: project.id,
+      title,
+      details: `**Bold part** and a [safe link](https://example.com).\n\n- first\n- second\n\n${attacks}`,
+      doneExample: "1. A **passing** test run\n2. A short note in the comments",
+    },
+  });
+  const { key } = (await made.json()) as { key: string };
+  expect(key).toMatch(/^[A-Z]{2,4}-\d+$/);
+
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+
+  // The key works in the address too.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/tasks/${key}`);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByTestId("task-key")).toHaveText(key);
+  await expect(page.locator("strong", { hasText: "Bold part" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "safe link" })).toHaveAttribute(
+    "href",
+    "https://example.com/",
+  );
+  await expect(page.getByRole("listitem").filter({ hasText: "second" })).toBeVisible();
+
+  // What people typed shows as text, and none of it runs.
+  await expect(page.getByText("<img src=x onerror=")).toBeVisible();
+  await expect(page.getByText("click me", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "click me" })).toHaveCount(0);
+  await expect(page.locator("[onerror], [onload]")).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript" i], a[href*="script:" i]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as { __pwned?: string }).__pwned)).toBeUndefined();
+  expect(dialogs).toEqual([]);
+
+  // What done looks like, and who reviews it.
+  const example = page.getByRole("region", { name: "What done looks like" });
+  await expect(example.locator("strong", { hasText: "passing" })).toBeVisible();
+  await expect(example.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByText("Reviewer", { exact: true })).toBeVisible();
+
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "tmp/taskdetail-390-markdown.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.screenshot({ path: "tmp/taskdetail-1280-light.png", fullPage: true });
+
+  // The new task form takes both, and the reviewer.
+  await page.goto("/tasks/new");
+  await expect(page.getByLabel("What done looks like (optional)")).toBeVisible();
+  await expect(page.getByLabel("Reviewer")).toHaveValue(/.+/);
+  await expect(page.getByText(/^Deadline \(IST\)$/)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "tmp/newtask-1280-light.png" });
+});
+
+test("tasks can be filtered by project and person", async ({ page, request }) => {
+  const project = await codingLab(request);
+  const title = `Filter check ${Date.now()}`;
+  await request.post("/api/tasks", {
+    headers: ORIGIN,
+    data: { projectId: project.id, title, assigneeId: null },
+  });
+
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto("/tasks");
+  // The phone and laptop layouts each have the filters; only one is shown at a time.
+  const projectFilter = page.locator('select[aria-label="Project"]:visible');
+  const personFilter = page.locator('select[aria-label="Person"]:visible');
+  const todo = page.getByRole("region", { name: "To do" });
+  await expect(todo).toContainText(title);
+
+  await projectFilter.selectOption({ label: project.name });
+  await expect(todo).toContainText(title);
+  const other = await projectFilter
+    .locator("option")
+    .evaluateAll(
+      (options, name) =>
+        options
+          .map((o) => o.textContent ?? "")
+          .find((n) => n && n !== name && n !== "All projects"),
+      project.name,
+    );
+  if (other) {
+    await projectFilter.selectOption({ label: other });
+    await expect(todo).not.toContainText(title);
+    await projectFilter.selectOption({ label: "All projects" });
+  }
+
+  await personFilter.selectOption({ label: "Nobody yet" });
+  await expect(todo).toContainText(title);
+  await expect(page.getByRole("region", { name: "In progress" })).not.toContainText(
+    "Fix the contest timer",
+  );
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "tmp/tasks-1280-filters.png" });
+
+  // On a phone the filters sit under the tabs and nothing spills sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(personFilter).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+});
