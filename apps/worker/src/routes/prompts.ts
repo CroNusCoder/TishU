@@ -1,5 +1,6 @@
 import {
   createPromptRequestSchema,
+  firstTimeRate,
   idSchema,
   type ListPromptsResponse,
   type PromptDetail,
@@ -23,6 +24,7 @@ import {
   teams,
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
+import { loadPromptResults, NO_RESULTS } from "../prompt-results";
 import { addToSearch, promptSearchText, removeFromSearch } from "../search";
 import type { AppEnv } from "../types";
 
@@ -108,10 +110,20 @@ async function loadBody(db: Db, teamId: string, promptId: string, version: numbe
 export const prompts = new Hono<AppEnv>();
 
 prompts.get("/", async (c) => {
-  const rows = await selectPrompts(getDb(c.env), c.var.auth.team.id)
-    .orderBy(asc(promptsTable.title), asc(promptsTable.id))
-    .limit(MAX_PROMPTS);
-  return c.json<ListPromptsResponse>({ prompts: rows });
+  const { team, allowedProjectIds } = c.var.auth;
+  const db = getDb(c.env);
+  const [rows, results] = await Promise.all([
+    selectPrompts(db, team.id)
+      .orderBy(asc(promptsTable.title), asc(promptsTable.id))
+      .limit(MAX_PROMPTS),
+    loadPromptResults(db, team.id, await allowedProjectIds(), { currentOnly: true }),
+  ]);
+  return c.json<ListPromptsResponse>({
+    prompts: rows.map((row) => ({
+      ...row,
+      firstTimeRate: firstTimeRate(results.get(row.currentVersionId) ?? NO_RESULTS),
+    })),
+  });
 });
 
 prompts.post("/", requirePromptEditor, async (c) => {
@@ -156,7 +168,8 @@ prompts.get("/:id", async (c) => {
   const db = getDb(c.env);
   const found = await findPrompt(db, team.id, c.req.param("id"));
 
-  const [[summary], versions, [answers], [used]] = await Promise.all([
+  const allowed = await allowedProjectIds();
+  const [[summary], versions, [answers], [used], results] = await Promise.all([
     selectPrompts(db, team.id, found.id),
     db
       .select({
@@ -193,15 +206,20 @@ prompts.get("/:id", async (c) => {
           eq(tasks.teamId, team.id),
           isNull(tasks.archivedAt),
           // Only tasks this member could open, so the count can't hint at other projects.
-          inIds(tasks.projectId, await allowedProjectIds()),
+          inIds(tasks.projectId, allowed),
         ),
       ),
+    loadPromptResults(db, team.id, allowed, { promptId: found.id }),
   ]);
   if (!summary) throw apiError(404, "not_found");
 
   return c.json<PromptDetail>({
     ...summary,
-    versions,
+    firstTimeRate: firstTimeRate(results.get(summary.currentVersionId) ?? NO_RESULTS),
+    versions: versions.map((version) => ({
+      ...version,
+      results: results.get(version.id) ?? NO_RESULTS,
+    })),
     usedInTasks: used?.count ?? 0,
     answers: answers?.values ?? null,
   });

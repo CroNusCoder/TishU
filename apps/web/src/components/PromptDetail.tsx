@@ -14,6 +14,7 @@ import { BackIcon, PencilIcon, TasksIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { canCreateAnyTask, useCan, useMe } from "@/lib/me";
+import { resultsLine } from "@/lib/prompt-results";
 import { cn } from "@/lib/utils";
 
 export const promptQuery = (id: string) => ({
@@ -182,6 +183,12 @@ export function PromptDetail({ id }: { id: string }) {
                       <div className="text-xs text-muted-foreground">
                         {whoName(version.authorId, version.authorName)} ·{" "}
                         {formatIstDateTime(version.createdAt)}
+                      </div>
+                      <div
+                        data-testid="prompt-version-results"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {resultsLine(version.results)}
                       </div>
                     </div>
                     {current ? (

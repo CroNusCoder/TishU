@@ -12,6 +12,7 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { aboveStretch, stretchedLink } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
+import { firstTimeLabel, type PromptSort, sortPrompts } from "@/lib/prompt-results";
 import { cn } from "@/lib/utils";
 
 export const promptsQuery = {
@@ -69,6 +70,7 @@ function PromptCard({
       <div className="flex items-center justify-between gap-2.5">
         <div className="text-xs text-muted-foreground">
           v{prompt.currentVersion} · {who} · {formatTimeAgo(prompt.updatedAt, now)}
+          {prompt.firstTimeRate !== null && <> · {firstTimeLabel(prompt.firstTimeRate)}</>}
         </div>
         <button
           type="button"
@@ -93,14 +95,18 @@ export function Prompts() {
   const list = useQuery(promptsQuery);
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState<string | null>(null);
+  const [sort, setSort] = useState<PromptSort>("title");
 
   const prompts = list.data?.prompts ?? [];
   const tags = [...new Set(prompts.flatMap((p) => (p.tag ? [p.tag] : [])))].sort();
   const words = search.trim().toLowerCase();
-  const shown = prompts.filter(
-    (p) =>
-      (tag === null || p.tag === tag) &&
-      (!words || p.title.toLowerCase().includes(words) || p.body.toLowerCase().includes(words)),
+  const shown = sortPrompts(
+    prompts.filter(
+      (p) =>
+        (tag === null || p.tag === tag) &&
+        (!words || p.title.toLowerCase().includes(words) || p.body.toLowerCase().includes(words)),
+    ),
+    sort,
   );
 
   const chip = (selected: boolean) =>
@@ -167,6 +173,17 @@ export function Prompts() {
             ))}
           </div>
         )}
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          Sort by
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value === "firstTime" ? "firstTime" : "title")}
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm text-foreground"
+          >
+            <option value="title">Title</option>
+            <option value="firstTime">First-time approval</option>
+          </select>
+        </label>
       </header>
       <div className="flex flex-col gap-3 px-5 pt-1 pb-6 md:px-8 md:pb-10">
         {list.isError && (

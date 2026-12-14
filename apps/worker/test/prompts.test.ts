@@ -1,7 +1,8 @@
 import type { PromptDetail, TaskDetail } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { teams } from "../src/db/schema";
+import { ulid } from "ulid";
+import { reviews, submissions, teams } from "../src/db/schema";
 import { as, db, makeTeam } from "./helpers";
 
 async function addPrompt(
@@ -270,5 +271,178 @@ describe("tasks and prompts", () => {
     await add(team.projectB);
     expect((await detail(team.adminId, id)).usedInTasks).toBe(2);
     expect((await detail(team.internId, id)).usedInTasks).toBe(1);
+  });
+});
+
+describe("results per version (step 2.05)", () => {
+  type Outcome = ("approved" | "changes_requested" | null)[];
+  type Team = Awaited<ReturnType<typeof makeTeam>>;
+
+  /**
+   * One task on the given version, with a submission per entry: each entry is that round's review, or null for a
+   * submission not yet reviewed.
+   */
+  async function seedTask(
+    team: Team,
+    versionId: string,
+    outcome: Outcome,
+    projectId = team.projectA,
+  ) {
+    const res = await as(team.adminId, "/api/tasks", {
+      body: {
+        projectId,
+        title: "T",
+        // The intern was only given Project A.
+        assigneeId: projectId === team.projectA ? team.internId : team.adminId,
+        promptVersionId: versionId,
+      },
+    });
+    expect(res.status).toBe(201);
+    const { id: taskId } = (await res.json()) as { id: string };
+    for (const [index, decision] of outcome.entries()) {
+      const submissionId = ulid();
+      await db()
+        .insert(submissions)
+        .values({
+          id: submissionId,
+          teamId: team.teamId,
+          taskId,
+          memberId: team.internId,
+          links: [],
+          round: index + 1,
+          createdAt: Date.now() + index,
+        });
+      if (decision) {
+        await db()
+          .insert(reviews)
+          .values({
+            id: ulid(),
+            teamId: team.teamId,
+            submissionId,
+            reviewerId: team.adminId,
+            decision,
+            createdAt: Date.now() + index,
+          });
+      }
+    }
+    return taskId;
+  }
+
+  const versionIds = async (who: string, id: string) =>
+    Object.fromEntries((await detail(who, id)).versions.map((v) => [v.version, v.id]));
+  const resultsOf = async (who: string, id: string) =>
+    Object.fromEntries((await detail(who, id)).versions.map((v) => [v.version, v.results]));
+
+  const APPROVED = "approved" as const;
+  const CHANGES = "changes_requested" as const;
+
+  it("counts used, approved, first-time and the median rounds for each version", async () => {
+    const team = await makeTeam();
+    const id = await addPrompt(team.adminId);
+    await edit(team.adminId, id, { body: "Version two" });
+    const v = await versionIds(team.adminId, id);
+
+    // v1: five tasks. Approved at rounds 1, 1, 2 and 3; one still waiting after changes were asked for.
+    for (const outcome of [
+      [APPROVED],
+      [APPROVED],
+      [CHANGES, APPROVED],
+      [CHANGES, CHANGES, APPROVED],
+      [CHANGES, null],
+    ] satisfies Outcome[]) {
+      await seedTask(team, v[1] ?? "", outcome);
+    }
+    // v2: two tasks, one approved at round 2, one never handed in.
+    await seedTask(team, v[2] ?? "", [CHANGES, APPROVED]);
+    await seedTask(team, v[2] ?? "", []);
+
+    const results = await resultsOf(team.adminId, id);
+    expect(results[1]).toEqual({
+      used: 5,
+      approved: 4,
+      firstTime: 2,
+      medianRounds: 1.5,
+      tooFew: false,
+    });
+    expect(results[2]).toEqual({
+      used: 2,
+      approved: 1,
+      firstTime: 0,
+      medianRounds: 2,
+      tooFew: true,
+    });
+  });
+
+  it("a version nobody used has zeros, no median, and is too few to judge", async () => {
+    const team = await makeTeam();
+    const id = await addPrompt(team.adminId);
+    expect((await resultsOf(team.adminId, id))[1]).toEqual({
+      used: 0,
+      approved: 0,
+      firstTime: 0,
+      medianRounds: null,
+      tooFew: true,
+    });
+    expect((await detail(team.adminId, id)).firstTimeRate).toBeNull();
+  });
+
+  it("the median of an odd count is the middle one", async () => {
+    const team = await makeTeam();
+    const id = await addPrompt(team.adminId);
+    const v = await versionIds(team.adminId, id);
+    for (const outcome of [
+      [APPROVED],
+      [CHANGES, APPROVED],
+      [CHANGES, CHANGES, CHANGES, APPROVED],
+    ]) {
+      await seedTask(team, v[1] ?? "", outcome as Outcome);
+    }
+    expect((await resultsOf(team.adminId, id))[1]?.medianRounds).toBe(2);
+  });
+
+  it("archived tasks and tasks the member can't open don't count", async () => {
+    const team = await makeTeam();
+    const id = await addPrompt(team.adminId);
+    const v = await versionIds(team.adminId, id);
+    await seedTask(team, v[1] ?? "", [APPROVED]);
+    await seedTask(team, v[1] ?? "", [APPROVED], team.projectB);
+    const archived = await seedTask(team, v[1] ?? "", [APPROVED]);
+    await as(team.adminId, `/api/tasks/${archived}/archive`, { body: {} });
+
+    expect((await resultsOf(team.adminId, id))[1]?.used).toBe(2);
+    // The intern was only given Project A.
+    expect((await resultsOf(team.internId, id))[1]?.used).toBe(1);
+  });
+
+  it("the library carries the current version's first-time rate, once there are enough tasks", async () => {
+    const team = await makeTeam();
+    const strong = await addPrompt(team.adminId, "Strong", "A strong one");
+    const weak = await addPrompt(team.adminId, "Weak", "B weak one");
+    const fresh = await addPrompt(team.adminId, "Fresh", "C fresh one");
+    const sv = await versionIds(team.adminId, strong);
+    const wv = await versionIds(team.adminId, weak);
+    for (let i = 0; i < 5; i += 1) {
+      await seedTask(team, sv[1] ?? "", i < 4 ? [APPROVED] : [CHANGES, APPROVED]);
+      await seedTask(team, wv[1] ?? "", i < 1 ? [APPROVED] : [CHANGES]);
+    }
+    const fv = await versionIds(team.adminId, fresh);
+    await seedTask(team, fv[1] ?? "", [APPROVED]);
+
+    const res = await as(team.adminId, "/api/prompts");
+    const { prompts: rows } = (await res.json()) as {
+      prompts: { title: string; firstTimeRate: number | null }[];
+    };
+    expect(rows.map((row) => [row.title, row.firstTimeRate])).toEqual([
+      ["A strong one", 0.8],
+      ["B weak one", 0.2],
+      ["C fresh one", null],
+    ]);
+
+    // A new version starts again: the old version's numbers don't carry over.
+    await edit(team.adminId, strong, { body: "Strong, rewritten" });
+    const again = (await (await as(team.adminId, "/api/prompts")).json()) as {
+      prompts: { title: string; firstTimeRate: number | null }[];
+    };
+    expect(again.prompts[0]?.firstTimeRate).toBeNull();
   });
 });
