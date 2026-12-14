@@ -51,6 +51,8 @@ export const addMemberRequestSchema = z
     role: roleSchema,
     projectIds: z.array(idSchema).max(200).default([]),
     endsOn: z.string().refine(isIsoDay, "Not a date").nullable().optional(),
+    /** Step 2.09: a playbook for their role, whose tasks are made when they first sign in. */
+    playbookId: idSchema.nullable().optional(),
   })
   .strict();
 export type AddMemberRequest = z.input<typeof addMemberRequestSchema>;

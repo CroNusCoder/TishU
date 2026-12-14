@@ -41,10 +41,20 @@ const list = async (who: string) =>
 describe("who can do what", () => {
   const steps = [{ dayOffset: 0, title: "One" }];
 
-  it("only owners and admins can create, change or archive; others get 404", async () => {
+  it("owners, admins and leads can create, change or archive; members get 404", async () => {
     const team = await makeTeam();
     const id = await save(team.adminId, { title: "T", steps });
-    for (const who of [team.memberId, team.internId]) {
+    // A lead (step 2.09).
+    const leadsOwn = await save(team.memberId, { title: "Lead's", steps });
+    expect(
+      (
+        await as(team.memberId, `/api/templates/${leadsOwn}`, {
+          method: "PUT",
+          body: { title: "Lead's, renamed", steps },
+        })
+      ).status,
+    ).toBe(200);
+    for (const who of [team.internId]) {
       expect((await as(who, "/api/templates", { body: { title: "T", steps } })).status).toBe(404);
       expect(
         (await as(who, `/api/templates/${id}`, { method: "PUT", body: { title: "T", steps } }))
@@ -447,8 +457,13 @@ describe("listing", () => {
       offsets.map((dayOffset) => ({
         dayOffset,
         title: "x",
+        description: null,
+        checklist: [],
         defaultAssigneeId: null,
         assigneeName: null,
+        forNewPerson: false,
+        guideId: null,
+        guideTitle: null,
         promptId: null,
         promptTitle: null,
       }));
@@ -469,11 +484,13 @@ describe("the local seed", () => {
     const statements = buildSeed(Date.now());
     for (const statement of statements) await env.DB.prepare(statement).run();
     const rows = await db().select().from(templates);
-    expect(rows.map((row) => row.title).sort()).toEqual([
-      "Contest prep",
-      "New lab content pack",
-      "Weekly intern report",
-    ]);
+    // Plus the playbook, checked in playbooks.test.ts.
+    expect(
+      rows
+        .filter((row) => row.playbookRole === null)
+        .map((row) => row.title)
+        .sort(),
+    ).toEqual(["Contest prep", "New lab content pack", "Weekly intern report"]);
     const weekly = rows.find((row) => row.title === "Weekly intern report");
     expect(weekly?.repeatRule).toEqual({ weekday: FRIDAY, time: "18:00" });
     expect(weekly?.nextRunAt).toBeGreaterThan(Date.now());

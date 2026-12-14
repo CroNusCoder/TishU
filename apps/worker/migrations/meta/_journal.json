@@ -127,6 +127,13 @@
       "when": 1797271272753,
       "tag": "0017_unavailable_days",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797272135819,
+      "tag": "0018_templates_playbooks",
+      "breakpoints": true
     }
   ]
 }

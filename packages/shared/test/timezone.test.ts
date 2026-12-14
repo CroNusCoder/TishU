@@ -12,6 +12,7 @@ import {
   weekdayOf,
   zoneLabel,
   zonedDateTime,
+  nextWeeklyIn,
   zonedInputValues,
   homeWeekEnd,
   endOfIstDay,
@@ -297,5 +298,42 @@ describe("form dates in the team's timezone (step 1.11)", () => {
   it("labels zones briefly", () => {
     expect(zoneLabel("Asia/Kolkata", 0)).toBe("IST");
     expect(zoneLabel("America/New_York", Date.UTC(2026, 0, 1))).toBe("EST");
+  });
+});
+
+describe("nextWeeklyIn", () => {
+  // Monday 7 December 2026, 10:00 in Kolkata.
+  const monday = Date.UTC(2026, 11, 7, 4, 30);
+
+  it("finds this week's day when it's still ahead", () => {
+    expect(nextWeeklyIn(monday, 5, "18:00", "Asia/Kolkata")).toBe(Date.UTC(2026, 11, 11, 12, 30));
+  });
+
+  it("moves to next week once today's time has passed", () => {
+    expect(nextWeeklyIn(monday, 1, "09:00", "Asia/Kolkata")).toBe(Date.UTC(2026, 11, 14, 3, 30));
+    expect(nextWeeklyIn(monday, 1, "10:00", "Asia/Kolkata")).toBe(Date.UTC(2026, 11, 14, 4, 30));
+    expect(nextWeeklyIn(monday, 1, "10:01", "Asia/Kolkata")).toBe(Date.UTC(2026, 11, 7, 4, 31));
+  });
+
+  it("uses the team's own clock, not IST", () => {
+    // Still Sunday 23:30 in New York when it's Monday morning in Kolkata.
+    expect(nextWeeklyIn(monday, 0, "23:45", "America/New_York")).toBe(Date.UTC(2026, 11, 7, 4, 45));
+    expect(nextWeeklyIn(monday, 0, "21:00", "America/New_York")).toBe(Date.UTC(2026, 11, 14, 2, 0));
+  });
+
+  it("keeps the local time across a clock change, week after week", () => {
+    const zone = "America/New_York";
+    let at = Date.UTC(2026, 9, 20, 12, 0);
+    const runs: string[] = [];
+    for (let week = 0; week < 3; week += 1) {
+      at = nextWeeklyIn(at, 5, "18:00", zone);
+      runs.push(new Date(at).toISOString());
+    }
+    // Clocks go back on 1 November: 18:00 is 22:00 UTC before and 23:00 UTC after.
+    expect(runs).toEqual([
+      "2026-10-23T22:00:00.000Z",
+      "2026-10-30T22:00:00.000Z",
+      "2026-11-06T23:00:00.000Z",
+    ]);
   });
 });

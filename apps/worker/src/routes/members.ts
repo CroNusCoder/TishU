@@ -10,7 +10,7 @@ import {
   type Role,
   zonedDaySpan,
 } from "@tishu/shared";
-import { and, asc, count, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
@@ -23,6 +23,7 @@ import {
   pushSubscriptions,
   sessions,
   teams,
+  templates,
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
@@ -118,6 +119,29 @@ async function checkedProjectIds(db: Db, teamId: string, role: Role, ids: string
   return unique;
 }
 
+/** A live playbook on this team, or 400: the picker only offers those. */
+async function findPlaybook(db: Db, teamId: string, id: string) {
+  const [found] = await db
+    .select({
+      id: templates.id,
+      playbookRole: templates.playbookRole,
+      projectId: templates.projectId,
+    })
+    .from(templates)
+    .innerJoin(projects, eq(templates.projectId, projects.id))
+    .where(
+      and(
+        eq(templates.id, id),
+        eq(templates.teamId, teamId),
+        isNull(templates.archivedAt),
+        isNotNull(templates.playbookRole),
+        isNull(projects.archivedAt),
+      ),
+    );
+  if (!found) throw apiError(400, "bad_request");
+  return found;
+}
+
 async function checkEmailFree(db: Db, teamId: string, email: string, exceptId?: string) {
   const [taken] = await db
     .select({ id: membersTable.id })
@@ -196,7 +220,14 @@ members.post("/", async (c) => {
 
   if (!canManageRole(actor.role, body.role)) throw apiError(403, "forbidden");
   const endsOn = endsOnFrom(body.endsOn, team.timezone, now) ?? null;
-  const projectIds = await checkedProjectIds(db, team.id, body.role, body.projectIds);
+  const playbook = body.playbookId ? await findPlaybook(db, team.id, body.playbookId) : null;
+  // A playbook for another role was written for other work, and would hand them the wrong first week.
+  if (playbook && playbook.playbookRole !== body.role) throw apiError(400, "bad_request");
+  // They'll need to see the project their first tasks are in.
+  const projectIds = await checkedProjectIds(db, team.id, body.role, [
+    ...body.projectIds,
+    ...(playbook?.projectId ? [playbook.projectId] : []),
+  ]);
   await checkEmailFree(db, team.id, body.email);
 
   const memberId = ulid(now);
@@ -208,12 +239,23 @@ members.post("/", async (c) => {
       email: body.email,
       role: body.role,
       endsOn,
+      playbookId: playbook?.id ?? null,
       createdAt: now,
     }),
     ...projectIds.map((projectId) =>
       db.insert(projectAccess).values({ teamId: team.id, memberId, projectId }),
     ),
     audit(db, { teamId: team.id, actorId: actor.id, target: memberId }, "member.added", now),
+    ...(playbook
+      ? [
+          audit(
+            db,
+            { teamId: team.id, actorId: actor.id, target: memberId },
+            "member.playbook_set",
+            now,
+          ),
+        ]
+      : []),
     touchTeam(db, team.id, now),
   ]);
 

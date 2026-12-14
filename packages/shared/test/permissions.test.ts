@@ -401,6 +401,9 @@ const CASES: Case[] = [
     "someone else's",
     { memberId: OTHER },
   ),
+
+  // Templates and playbooks (step 2.09).
+  ...all("manage_templates", { owner: T, admin: T, lead: T, member: F, guest: F }, "the team"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

@@ -1,15 +1,17 @@
 import {
   can,
-  formatIstTime,
-  istDateTime,
-  istDay,
+  formatZonedTime,
   listTemplatesResponseSchema,
+  projectPeopleResponseSchema,
   okResponseSchema,
   queryKeys,
   type Template,
   templateMeta,
   useTemplateResponseSchema,
   WEEKDAY_NAMES,
+  ROLE_LABELS,
+  zonedDateTime,
+  zonedDay,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -18,7 +20,7 @@ import { BackIcon, PlusIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { actorOf, managesTeam, useMe } from "@/lib/me";
+import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +33,15 @@ const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const field =
   "h-11 min-w-0 rounded-md border border-border bg-background px-2 text-base text-foreground";
 
-function repeatNote(template: Template) {
+function repeatNote(template: Template, timeZone: string) {
+  if (template.playbook) {
+    return `Playbook for new ${ROLE_LABELS[template.playbook.role].toLowerCase()}s, on ${
+      template.playbook.projectName ?? "its project"
+    }. Pick it when you add someone and their tasks start the day they first sign in.`;
+  }
   if (!template.repeat) return "Runs once.";
-  const when = formatIstTime(istDateTime("2026-01-01", template.repeat.time), { short: true });
+  const at = zonedDateTime("2026-01-01", template.repeat.time, timeZone);
+  const when = formatZonedTime(at, timeZone, { short: true });
   return `Repeats every ${WEEKDAY_NAMES[template.repeat.weekday]} at ${when}, on ${
     template.repeat.projectName ?? "its project"
   }. Tasks appear a day before.`;
@@ -48,10 +56,21 @@ function UseTemplate({ template }: { template: Template }) {
   const me = useMe();
   const queryClient = useQueryClient();
   const projects = me?.projects ?? [];
-  const [projectId, setProjectId] = useState(template.repeat?.projectId ?? "");
+  const timeZone = useTeamTimeZone();
+  const [projectId, setProjectId] = useState(
+    template.repeat?.projectId ?? template.playbook?.projectId ?? "",
+  );
   const chosen = projectId || projects[0]?.id || "";
-  const [today] = useState(() => istDay(Date.now()));
+  const [today] = useState(() => zonedDay(Date.now(), timeZone));
   const [startDay, setStartDay] = useState(today);
+  const forNewPerson = template.steps.some((step) => step.forNewPerson);
+  const [personId, setPersonId] = useState("");
+  // The new person has to be able to see the project to be given its steps.
+  const people = useQuery({
+    queryKey: queryKeys.projectPeople(chosen),
+    queryFn: () => api.get(projectPeopleResponseSchema, `/api/projects/${chosen}/people`),
+    enabled: forNewPerson && Boolean(chosen),
+  });
   const actor = actorOf(me);
   const canUse =
     actor !== null && can(actor, "create_task", { projectId: chosen, assigneeId: null });
@@ -61,6 +80,7 @@ function UseTemplate({ template }: { template: Template }) {
       api.post(useTemplateResponseSchema, `/api/templates/${template.id}/use`, {
         projectId: chosen,
         startDay,
+        personId: personId || null,
       }),
     onSuccess: () => invalidateTask(queryClient),
   });
@@ -74,7 +94,10 @@ function UseTemplate({ template }: { template: Template }) {
             <span className={fieldLabel}>For</span>
             <select
               value={chosen}
-              onChange={(e) => setProjectId(e.target.value)}
+              onChange={(e) => {
+                setProjectId(e.target.value);
+                setPersonId("");
+              }}
               className={cn(field, "cursor-pointer")}
             >
               {projects.map((project) => (
@@ -93,6 +116,23 @@ function UseTemplate({ template }: { template: Template }) {
               className={field}
             />
           </label>
+          {forNewPerson && people.data && (
+            <label className="col-span-2 flex min-w-0 flex-col gap-1.5">
+              <span className={fieldLabel}>The new person</span>
+              <select
+                value={personId}
+                onChange={(e) => setPersonId(e.target.value)}
+                className={cn(field, "cursor-pointer")}
+              >
+                <option value="">Nobody yet</option>
+                {people.data.people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div className="flex flex-col">
           {template.steps.map((step, index) => (
@@ -107,7 +147,28 @@ function UseTemplate({ template }: { template: Template }) {
               <span className="w-[52px] flex-none text-xs font-semibold text-muted-foreground">
                 {stepWhen(template, step.dayOffset)}
               </span>
-              <span className="min-w-0 flex-1 text-base leading-[1.35]">{step.title}</span>
+              <span className="min-w-0 flex-1 text-base leading-[1.35]">
+                {step.title}
+                {(step.checklist.length > 0 || step.guideTitle) && (
+                  <span className="block text-xs text-muted-foreground">
+                    {[
+                      step.checklist.length > 0 &&
+                        `${step.checklist.length} checklist ${step.checklist.length === 1 ? "item" : "items"}`,
+                      step.guideTitle && `Guide: ${step.guideTitle}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </span>
+              {step.forNewPerson && (
+                <span
+                  data-testid="step-new-person"
+                  className="flex-none rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                >
+                  New person
+                </span>
+              )}
               {step.assigneeName && (
                 <span title={step.assigneeName}>
                   <Avatar name={step.assigneeName} size={26} />
@@ -118,7 +179,8 @@ function UseTemplate({ template }: { template: Template }) {
           ))}
         </div>
         <div className="text-sm text-muted-foreground">
-          {repeatNote(template)} You can change any date or person after creating.
+          {repeatNote(template, timeZone)} Steps move past a person&apos;s away days. You can change
+          any date or person after creating.
         </div>
       </section>
 
@@ -163,7 +225,8 @@ export function Templates() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const templates = list.data?.templates ?? [];
   const picked = templates.find((t) => t.id === pickedId) ?? templates[0];
-  const isAdmin = managesTeam(me);
+  const actor = actorOf(me);
+  const isAdmin = actor !== null && can(actor, "manage_templates");
 
   const archive = useMutation({
     mutationFn: (id: string) => api.post(okResponseSchema, `/api/templates/${id}/archive`),

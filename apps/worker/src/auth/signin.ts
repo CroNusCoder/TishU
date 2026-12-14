@@ -2,7 +2,9 @@ import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { ulid } from "ulid";
 import type { Db } from "../db/client";
 import { auditLog, members, sessions, teams, users } from "../db/schema";
+import { log } from "../lib/log";
 import { notifyAdmins, type Runtime } from "../notify";
+import { startPlaybook } from "../templates";
 import type { GoogleIdentity } from "./google";
 import { newSession } from "./sessions";
 
@@ -73,6 +75,20 @@ export async function signInWithGoogle(
     .orderBy(asc(members.createdAt), asc(members.id));
   const live = rows.filter((row) => isLive(row.member, now));
   if (live.length === 0) return { kind: "not_invited", email: identity.email };
+
+  // Step 2.09: a playbook picked when they were added starts on their first sign-in. A failure here never blocks
+  // signing in; the playbook stays waiting for the next one.
+  for (const { member } of live) {
+    if (!member.playbookId) continue;
+    try {
+      await startPlaybook(runtime, member, now);
+    } catch (error) {
+      log.error("playbook_failed", {
+        member: member.id,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  }
 
   const [user] = await db
     .select({ currentTeamId: users.currentTeamId })
