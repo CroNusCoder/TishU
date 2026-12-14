@@ -1,10 +1,12 @@
 import { meResponseSchema } from "@tishu/shared";
 import { env } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { pkceChallenge, safeReturnTo, verifyClaims } from "../src/auth/google";
+import { type GoogleIdentity, pkceChallenge, safeReturnTo, verifyClaims } from "../src/auth/google";
+import { signInWithGoogle } from "../src/auth/signin";
 import { auditLog, members, sessions, users } from "../src/db/schema";
 import app from "../src/index";
+import type { Runtime } from "../src/notify";
 import { as, call, db, makeTeam, signIn } from "./helpers";
 import { bearer, CLIENT_ID, cookieFrom, googleSignIn, startGoogle } from "./google";
 
@@ -300,6 +302,33 @@ describe("GET /api/auth/google/callback", () => {
     const [member] = await db().select().from(members).where(eq(members.id, id));
     const [owner] = await db().select().from(users).where(eq(users.googleSub, "sub-owner-of-row"));
     expect(member?.userId).toBe(owner?.id);
+  });
+
+  it("two accounts with the same address signing in at once: exactly one gets the membership", async () => {
+    const email = fresh("race");
+    const { id } = await invite(email);
+    const runtime: Runtime = { db: db(), keys: {}, waitUntil: () => undefined };
+    const identity = (sub: string): GoogleIdentity => ({
+      sub,
+      email,
+      name: "Racer",
+      avatarUrl: null,
+    });
+    const now = Date.now();
+    const results = await Promise.all([
+      signInWithGoogle(runtime, identity("sub-race-a"), now),
+      signInWithGoogle(runtime, identity("sub-race-b"), now),
+    ]);
+    const winners = results.filter((result) => result.kind === "signed_in");
+    expect(winners).toHaveLength(1);
+    expect(results.filter((result) => result.kind === "not_invited")).toHaveLength(1);
+    const [member] = await db().select().from(members).where(eq(members.id, id));
+    expect(member?.userId).toBe(winners[0]?.kind === "signed_in" ? winners[0].userId : "none");
+    const joined = await db()
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "member.joined"), eq(auditLog.target, id)));
+    expect(joined).toHaveLength(1);
   });
 
   it("after Reset sign-in, the next account with the address links afresh", async () => {
