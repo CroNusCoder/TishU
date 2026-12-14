@@ -234,6 +234,7 @@ describe("limited to what the member may see", () => {
       checkins: [],
       comments: [],
       files: [],
+      decisions: [],
     });
   });
 
@@ -285,6 +286,7 @@ describe("kept up to date", () => {
       tasks: [],
       comments: [],
       files: [],
+      decisions: [],
     });
     const rows = await db().all(
       "SELECT rowid FROM search_index WHERE search_index MATCH 'text : falcon'",
@@ -307,6 +309,7 @@ describe("kept up to date", () => {
       tasks: [],
       comments: [],
       files: [],
+      decisions: [],
     });
     expect((await search(team.adminId, "ibis")).comments).toHaveLength(1);
 

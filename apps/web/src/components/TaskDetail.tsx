@@ -33,6 +33,7 @@ import {
 } from "@/components/icons";
 import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
+import { TaskDecisions } from "@/components/Decisions";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
@@ -681,6 +682,12 @@ export function TaskDetail({ id }: { id: string }) {
   const timeZone = useTeamTimeZone();
   const task = query.data;
   const now = query.dataUpdatedAt;
+  const actor = actorOf(me);
+  // Step 3.04: who may record a decision here may turn any comment into one.
+  const recordsDecisions =
+    task !== undefined &&
+    actor !== null &&
+    can(actor, "record_decision", { projectId: task.projectId });
 
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-card md:border-x md:border-border">
@@ -749,6 +756,8 @@ export function TaskDetail({ id }: { id: string }) {
 
             <FilesBlock task={task} upload={upload} now={now} />
 
+            <TaskDecisions taskId={task.id} projectId={task.projectId} />
+
             <section className="flex flex-col gap-3">
               <h2 className={sectionTitle}>Comments</h2>
               {task.comments.length === 0 && (
@@ -778,6 +787,16 @@ export function TaskDetail({ id }: { id: string }) {
                       </span>
                     </span>
                     <CommentBody comment={comment} />
+                    {recordsDecisions && (
+                      <Link
+                        to="/decisions/new"
+                        search={{ taskId: task.id, commentId: comment.id }}
+                        className="flex min-h-11 items-center self-start text-sm font-semibold text-link"
+                        aria-label={`Mark as decision: ${comment.authorId === me?.member.id ? "your" : `${comment.authorName}’s`} comment`}
+                      >
+                        Mark as decision
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}

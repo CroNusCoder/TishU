@@ -310,6 +310,26 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("manage_goals") or 404; the team\'s goal',
   },
+  "ALL /api/decisions/*": {
+    access: "session",
+    rule: 'can("see_decisions") or 404, before any decision route',
+  },
+  "GET /api/decisions": {
+    access: "session",
+    rule: "the team's decisions in projects the member sees, and team-wide ones",
+  },
+  "GET /api/decisions/:id": {
+    access: "session",
+    rule: "the team's decision, in a project the member sees, or 404",
+  },
+  "POST /api/decisions": {
+    access: "session",
+    rule: 'can("record_decision") on its project or 403; Zod body; 409 when the old one is already replaced',
+  },
+  "PUT /api/decisions/:id": {
+    access: "session",
+    rule: 'can("record_decision") on its project or 403; 409 after 24 hours',
+  },
   "POST /api/connector/apps/:id/revoke": {
     access: "session",
     rule: 'can("use_connector") or 404; the team\'s grants only',

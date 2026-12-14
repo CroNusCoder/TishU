@@ -1,12 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Db } from "./db/client";
-import { attachments, comments } from "./db/schema";
+import { attachments, comments, decisions } from "./db/schema";
 
 // Statements that keep `search_index` matching what's saved. Put them in the same batch as the save.
 // `ref_id` is an indexed column so a row can be found by MATCH: an unindexed FTS5 column would scan the table on every save.
 
-export type SearchKind = "task" | "prompt" | "guide" | "comment" | "checkin" | "file";
+export type SearchKind = "task" | "prompt" | "guide" | "comment" | "checkin" | "file" | "decision";
 
 // Described here and not in db/schema.ts, so drizzle-kit doesn't try to make it: it's an FTS5 table, created by migration 0004. Drizzle's D1
 // batch can't take raw statements with parameters, so these go through its query builder.
@@ -57,6 +57,25 @@ async function taskChildIds(db: Db, teamId: string, taskId: string) {
 export async function moveTaskChildren(db: Db, teamId: string, taskId: string, projectId: string) {
   const ids = await taskChildIds(db, teamId, taskId);
   return ids.map((id) => moveInSearch(db, id, projectId));
+}
+
+/**
+ * Statements for when a task moves project: its decisions (step 3.04) go with it, in the table and in search. An archived
+ * task's decisions stay: a decision is a record of the team, not part of the task.
+ */
+export async function moveTaskDecisions(db: Db, teamId: string, taskId: string, projectId: string) {
+  const rows = await db
+    .select({ id: decisions.id })
+    .from(decisions)
+    .where(and(eq(decisions.taskId, taskId), eq(decisions.teamId, teamId)));
+  if (rows.length === 0) return [];
+  return [
+    db
+      .update(decisions)
+      .set({ projectId })
+      .where(and(eq(decisions.taskId, taskId), eq(decisions.teamId, teamId))),
+    ...rows.map((row) => moveInSearch(db, row.id, projectId)),
+  ];
 }
 
 /** Statements for when a task is archived: it leaves search, with its comments and files. */

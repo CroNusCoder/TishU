@@ -1,4 +1,5 @@
 import {
+  formatDecisionDay,
   ApiError,
   fileBadge,
   formatDueIn,
@@ -12,14 +13,14 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
-import { GuideIcon, PromptFileIcon, SearchIcon, TasksIcon } from "@/components/icons";
+import { DecisionIcon, GuideIcon, PromptFileIcon, SearchIcon, TasksIcon } from "@/components/icons";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe, useTeamTimeZone } from "@/lib/me";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 
-type Filter = "all" | "tasks" | "guides" | "prompts" | "checkins" | "files";
+type Filter = "all" | "tasks" | "guides" | "prompts" | "checkins" | "files" | "decisions";
 
 const WAIT_MS = 250;
 const rowClass =
@@ -105,9 +106,16 @@ export function Search() {
     prompts: results?.prompts.length ?? 0,
     checkins: (results?.checkins.length ?? 0) + (results?.comments.length ?? 0),
     files: results?.files.length ?? 0,
+    decisions: results?.decisions.length ?? 0,
     all: 0,
   };
-  counts.all = counts.tasks + counts.guides + counts.prompts + counts.checkins + counts.files;
+  counts.all =
+    counts.tasks +
+    counts.guides +
+    counts.prompts +
+    counts.checkins +
+    counts.files +
+    counts.decisions;
   const shows = (kind: Filter) => filter === "all" || filter === kind;
   const people = results ? topPeople(results) : [];
   const jump = results?.jump ?? null;
@@ -119,6 +127,7 @@ export function Search() {
     { value: "prompts", label: "Prompts" },
     { value: "checkins", label: "Check-ins" },
     { value: "files", label: "Files" },
+    { value: "decisions", label: "Decisions" },
   ];
 
   return (
@@ -194,8 +203,8 @@ export function Search() {
         )}
         {query === "" && (
           <p className="text-base text-muted-foreground">
-            Search tasks, guides, prompts, comments, check-ins and files. Type a task key such as
-            KOV-42 to go straight to it.
+            Search tasks, guides, prompts, comments, check-ins, files and decisions. Type a task key
+            such as KOV-42 to go straight to it.
           </p>
         )}
         {jump && (
@@ -344,6 +353,32 @@ export function Search() {
                 <Lines
                   top={<Marked text={file.filename} tokens={tokens} />}
                   bottom={`On “${file.taskTitle}” · ${formatFileSize(file.size)}`}
+                />
+              </Link>
+            ))}
+          </Group>
+        )}
+
+        {results && shows("decisions") && results.decisions.length > 0 && (
+          <Group title="Decisions">
+            {results.decisions.map((decision) => (
+              <Link
+                key={decision.id}
+                to="/decisions/$id"
+                params={{ id: decision.id }}
+                data-testid="search-decision"
+                className={rowClass}
+              >
+                <span className={cn(iconBox, "bg-accent text-link")}>
+                  <DecisionIcon size={16} />
+                </span>
+                <Lines
+                  top={<Marked text={decision.title} tokens={tokens} />}
+                  bottom={[
+                    decision.projectName ?? "For the whole team",
+                    formatDecisionDay(decision.decidedOn),
+                    ...(decision.superseded ? ["Replaced"] : []),
+                  ].join(" · ")}
                 />
               </Link>
             ))}

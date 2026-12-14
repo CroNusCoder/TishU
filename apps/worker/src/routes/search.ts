@@ -6,7 +6,7 @@ import {
   taskKeySchema,
 } from "@tishu/shared";
 import { allowed as allowedTo } from "../auth/permissions";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { inIds } from "../auth/access";
 import { takeAttempt, type ThrottleRule } from "../auth/throttle";
@@ -15,6 +15,7 @@ import {
   attachments,
   checkins,
   comments,
+  decisions,
   guides,
   members,
   projects,
@@ -86,6 +87,7 @@ search.get("/", async (c) => {
     checkins: [],
     comments: [],
     files: [],
+    decisions: [],
   };
   if (tokens.length === 0) return c.json(empty);
 
@@ -99,6 +101,7 @@ search.get("/", async (c) => {
   // given (fixed decision 7).
   const seesLibrary = await allowedTo(c.var.auth, "see_team_library");
   const teamWide = seesLibrary ? sql`project_id IS NULL` : sql`0`;
+  const seesDecisions = await allowedTo(c.var.auth, "see_decisions");
   const hits = await db.all<{ kind: string; ref_id: string }>(sql`
     SELECT kind, ref_id FROM search_index
     WHERE search_index MATCH ${ftsQuery(tokens)}
@@ -107,17 +110,18 @@ search.get("/", async (c) => {
     ORDER BY rank
     LIMIT ${MAX_HITS}`);
   const idsOf = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.ref_id);
-  const [taskIds, promptIds, guideIds, checkinIds, commentIds, fileIds] = [
+  const [taskIds, promptIds, guideIds, checkinIds, commentIds, fileIds, decisionIds] = [
     idsOf("task"),
     idsOf("prompt"),
     idsOf("guide"),
     idsOf("checkin"),
     idsOf("comment"),
     idsOf("file"),
+    idsOf("decision"),
   ];
 
   // Every result comes from its real table, under the same team, project and archived rules as anywhere else, so a stale index row shows nothing.
-  const [jump, taskRows, promptRows, guideRows, checkinRows, commentRows, fileRows] =
+  const [jump, taskRows, promptRows, guideRows, checkinRows, commentRows, fileRows, decisionRows] =
     await Promise.all([
       findByKey(db, team, allowed, q),
       taskIds.length === 0
@@ -227,6 +231,26 @@ search.get("/", async (c) => {
                 inIds(attachments.id, fileIds),
               ),
             ),
+      // Decisions (step 3.04): the team's own, or in a project they can open. Guests never get here: they lack see_team_library and see_decisions.
+      decisionIds.length === 0 || !seesDecisions
+        ? []
+        : db
+            .select({
+              id: decisions.id,
+              title: decisions.title,
+              projectName: projects.name,
+              decidedOn: decisions.decidedOn,
+              superseded: sql<number>`EXISTS (SELECT 1 FROM decisions newer WHERE newer.supersedes_id = ${decisions.id})`,
+            })
+            .from(decisions)
+            .leftJoin(projects, eq(projects.id, decisions.projectId))
+            .where(
+              and(
+                eq(decisions.teamId, team.id),
+                or(isNull(decisions.projectId), inIds(decisions.projectId, allowed)),
+                inIds(decisions.id, decisionIds),
+              ),
+            ),
     ]);
 
   const readableGuides = await readableOnly(auth, guideRows);
@@ -254,5 +278,9 @@ search.get("/", async (c) => {
     })),
     comments: inOrder(commentRows, commentIds),
     files: inOrder(fileRows, fileIds),
+    decisions: inOrder(decisionRows, decisionIds).map((decision) => ({
+      ...decision,
+      superseded: Boolean(decision.superseded),
+    })),
   });
 });

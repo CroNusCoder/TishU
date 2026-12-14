@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { todayQuery } from "@/lib/checkins";
+import { ProjectDecisions } from "@/components/Decisions";
 import { HealthDot } from "@/components/HealthDot";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -258,6 +259,8 @@ function SidePanel({
             : `${project.toReview} tasks handed in, waiting for review`}
         </p>
       )}
+
+      <ProjectDecisions projectId={project.id} />
 
       {!project.canContribute && (
         <p

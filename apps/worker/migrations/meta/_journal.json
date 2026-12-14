@@ -183,6 +183,13 @@
       "when": 1797283827348,
       "tag": "0025_round_rafael_vega",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797284599742,
+      "tag": "0026_thin_switch",
+      "breakpoints": true
     }
   ]
 }

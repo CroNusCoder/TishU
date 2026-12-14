@@ -43,6 +43,8 @@ export const ACTIONS = [
   "manage_weekly_review",
   "see_goals",
   "manage_goals",
+  "see_decisions",
+  "record_decision",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -230,6 +232,10 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // Goals (step 3.03): the quarter's few goals are the team's, so everyone in it reads them; owners and admins set them.
   see_goals: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   manage_goals: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  // The decision log (step 3.04): read by project access, like the work it's about. Owners and admins record
+  // decisions anywhere, team-wide ones included; leads in their own branches. Guests are outside the team.
+  see_decisions: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  record_decision: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

@@ -110,6 +110,16 @@ export const GoalIcon = ({ size }: IconProps) => (
   </Icon>
 );
 
+export const DecisionIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M4 20h10" />
+    <path d="m6.5 11.5 5-5" />
+    <path d="m9.5 14.5 5-5" />
+    <path d="m8 13 4.5 4.5" />
+    <path d="m13 8 7 7" />
+  </Icon>
+);
+
 export const SearchIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <circle cx="11" cy="11" r="7" />

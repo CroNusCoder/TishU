@@ -24,4 +24,7 @@ export const SEARCH_BACKFILL = [
   `INSERT INTO search_index (kind, ref_id, team_id, project_id, text)
    SELECT 'guide', id, team_id, project_id, title || ' ' || body_md
    FROM guides WHERE archived_at IS NULL;`,
+  `INSERT INTO search_index (kind, ref_id, team_id, project_id, text)
+   SELECT 'decision', id, team_id, project_id, title || ' ' || decision_md || ' ' || why_md
+   FROM decisions;`,
 ];
