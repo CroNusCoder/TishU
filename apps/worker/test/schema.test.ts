@@ -112,7 +112,7 @@ describe("schema", () => {
       if (!results.some((c) => c.name === "team_id")) withoutTeam.push(table);
     }
     // A user is a person, who can belong to several teams.
-    expect(withoutTeam.sort()).toEqual(["cron_runs", "join_attempts", "users"]);
+    expect(withoutTeam.sort()).toEqual(["cron_runs", "join_attempts", "users", "waitlist"]);
   });
 });
 

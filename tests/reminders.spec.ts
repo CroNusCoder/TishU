@@ -27,9 +27,18 @@ test("notification preferences stick, and New task offers its reminders", async 
 
   const summary = page.getByLabel("Daily summary at 9:00 AM");
   await expect(summary).toBeChecked();
+  const saved = () =>
+    page.waitForResponse(
+      (res) => res.url().endsWith("/api/me/preferences") && res.request().method() === "PATCH",
+    );
+  let save = saved();
   await summary.click();
   await expect(summary).not.toBeChecked();
+  expect((await save).ok()).toBe(true);
+  save = saved();
   await page.getByLabel("Quiet hours start").fill("23:30");
+  // Reloading before the save lands would read the old value back.
+  expect((await save).ok()).toBe(true);
 
   await page.reload();
   await expect(summary).not.toBeChecked();

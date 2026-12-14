@@ -64,10 +64,12 @@ test("sign in on a second browser, sign it out from the first, then everywhere e
   const signedOut = async () => {
     let count = 0;
     for (const other of [second, third]) {
+      // Signed out, Home is the public page (step 1.18).
       await other.page.goto("/");
       const home = other.page.getByRole("heading", { name: "Due soon" });
-      await expect(home.or(other.page.getByText("Join your team"))).toBeVisible();
-      if (new URL(other.page.url()).pathname === "/signin") count += 1;
+      const landing = other.page.getByRole("link", { name: "Join the waitlist" }).first();
+      await expect(home.or(landing)).toBeVisible();
+      if (await landing.isVisible()) count += 1;
     }
     return count;
   };
@@ -200,7 +202,10 @@ test("an admin revokes someone from the Team screen", async ({ browser, page, re
   // Revoked people leave the team list. Members, for owners and admins, still shows them with Restore.
   await expect(row).toHaveCount(0);
 
+  // Signed out, Home is the public page (step 1.18); any other screen sends them to sign in.
   await member.page.reload();
+  await expect(member.page.getByRole("link", { name: "Join the waitlist" }).first()).toBeVisible();
+  await member.page.goto("/tasks");
   await expect(member.page).toHaveURL(/\/signin(\?.*)?$/);
   await member.context.close();
 });

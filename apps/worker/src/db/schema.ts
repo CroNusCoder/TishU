@@ -585,3 +585,19 @@ export const reviews = sqliteTable(
   // Two reviewers answering at once: the second fails here.
   (t) => [uniqueIndex("reviews_submission_idx").on(t.submissionId)],
 );
+
+/**
+ * People who asked to hear when TishU opens (step 1.18). It belongs to no team, because nobody here is in one yet.
+ * One row per email; nothing else about them is kept.
+ */
+export const waitlist = sqliteTable(
+  "waitlist",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    teamSize: text("team_size", { enum: ["1", "2-5", "6-15", "16+"] }).notNull(),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("waitlist_email_idx").on(t.email)],
+);

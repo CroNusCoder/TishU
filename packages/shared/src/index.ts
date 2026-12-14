@@ -24,6 +24,7 @@ export * from "./tasks";
 export * from "./team";
 export * from "./templates";
 export * from "./timezone";
+export * from "./waitlist";
 
 import { z } from "zod";
 

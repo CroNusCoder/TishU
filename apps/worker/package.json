@@ -16,7 +16,8 @@
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
     "backup": "tsx scripts/backup.ts",
     "restore-backup": "tsx scripts/restore-backup.ts",
-    "load-test": "tsx scripts/load-test.ts"
+    "load-test": "tsx scripts/load-test.ts",
+    "waitlist:export": "tsx scripts/waitlist-export.ts"
   },
   "dependencies": {
     "@tishu/shared": "workspace:*",
