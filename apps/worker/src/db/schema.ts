@@ -878,3 +878,36 @@ export const goalProjects = sqliteTable(
     index("goal_projects_team_idx").on(t.teamId),
   ],
 );
+
+/**
+ * Step 3.04: the decision log. Rows are corrected for 24 hours and never after; a newer decision replaces one through
+ * `supersedes_id`, and each decision is replaced at most once.
+ */
+export const decisions = sqliteTable(
+  "decisions",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** Null for a decision about the whole team. A task's decision follows the task's project. */
+    projectId: text("project_id").references(() => projects.id),
+    taskId: text("task_id").references(() => tasks.id),
+    title: text("title").notNull(),
+    decisionMd: text("decision_md").notNull(),
+    whyMd: text("why_md").notNull().default(""),
+    decidedBy: text("decided_by")
+      .notNull()
+      .references(() => members.id),
+    /** `YYYY-MM-DD` on the team's clock. */
+    decidedOn: text("decided_on").notNull(),
+    supersedesId: text("supersedes_id").references((): AnySQLiteColumn => decisions.id),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("decisions_team_project_idx").on(t.teamId, t.projectId),
+    index("decisions_task_idx").on(t.taskId),
+    uniqueIndex("decisions_supersedes_idx").on(t.supersedesId),
+  ],
+);

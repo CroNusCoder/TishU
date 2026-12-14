@@ -489,6 +489,19 @@ const CASES: Case[] = [
   ),
   ...all("see_goals", { owner: T, admin: T, lead: T, member: T, guest: F }, "read the goals"),
   ...all("manage_goals", { owner: T, admin: T, lead: F, member: F, guest: F }, "set the goals"),
+  ...all("see_decisions", { owner: T, admin: T, lead: T, member: T, guest: F }, "read decisions"),
+  ...all(
+    "record_decision",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "in my own branch",
+    { projectId: MINE },
+  ),
+  ...all("record_decision", { owner: T, admin: T, lead: F, member: F, guest: F }, "elsewhere", {
+    projectId: ELSEWHERE,
+  }),
+  ...all("record_decision", { owner: T, admin: T, lead: F, member: F, guest: F }, "for the team", {
+    projectId: null,
+  }),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

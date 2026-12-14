@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import migration from "../migrations/0004_search_index.sql?raw";
 import guideMigration from "../migrations/0016_search_guides.sql?raw";
+import decisionMigration from "../migrations/0026_thin_switch.sql?raw";
 import {
   backupTarget,
   extrasToBackUp,
@@ -80,7 +81,7 @@ describe("rebuilding search after a restore", () => {
 
   it("makes the same index as the migrations", () => {
     expect(migration).toContain(SEARCH_INDEX_TABLE);
-    const migrations = collapse(`${migration} ${guideMigration}`);
+    const migrations = collapse(`${migration} ${guideMigration} ${decisionMigration}`);
     for (const statement of SEARCH_BACKFILL) {
       expect(migrations).toContain(collapse(statement));
     }

@@ -375,6 +375,7 @@ export function Team() {
   // Step 3.02: last week's review, for everyone but guests.
   const seesReview = useCan("see_weekly_review");
   const seesGoals = useCan("see_goals");
+  const seesDecisions = useCan("see_decisions");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -455,6 +456,14 @@ export function Team() {
                   className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
                 >
                   Goals
+                </Link>
+              )}
+              {seesDecisions && (
+                <Link
+                  to="/decisions"
+                  className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
+                >
+                  Decisions
                 </Link>
               )}
               {seesReview && (

@@ -89,5 +89,16 @@ export const searchResponseSchema = z.object({
       size: z.number(),
     }),
   ),
+  /** Step 3.04. */
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      /** Null for a decision about the whole team. */
+      projectName: z.string().nullable(),
+      decidedOn: z.string(),
+      superseded: z.boolean(),
+    }),
+  ),
 });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

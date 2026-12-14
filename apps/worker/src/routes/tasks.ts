@@ -59,6 +59,7 @@ import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
 import {
   addToSearch,
   moveTaskChildren,
+  moveTaskDecisions,
   removeFromSearch,
   removeTaskChildren,
   taskSearchText,
@@ -499,7 +500,12 @@ tasks.patch("/:id", async (c) => {
     .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id)));
   const textChanged = fields.title !== undefined || fields.details !== undefined;
   const moved = fields.projectId !== undefined && fields.projectId !== task.projectId;
-  const childMoves = moved ? await moveTaskChildren(db, auth.team.id, task.id, projectId) : [];
+  const childMoves = moved
+    ? [
+        ...(await moveTaskChildren(db, auth.team.id, task.id, projectId)),
+        ...(await moveTaskDecisions(db, auth.team.id, task.id, projectId)),
+      ]
+    : [];
   const remindersChange =
     fields.dueAt !== undefined ||
     fields.assigneeId !== undefined ||

@@ -3,6 +3,7 @@ import {
   nextWeeklyIn,
   quarterOf,
   slugFromName,
+  zonedDay,
   type TaskStatus,
   taskPrefixFromSlug,
 } from "@tishu/shared";
@@ -397,6 +398,62 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     { why: "Contests bring students in.", owner, mode: "manual", percent: 30, status: "at_risk" },
     [contestPortal],
   );
+
+  // Decisions (step 3.04): an older one that a newer one replaced, and one for the whole team. All past their 24 hours.
+  const addDecision = (fields: {
+    title: string;
+    decision: string;
+    why: string;
+    by: string;
+    daysAgo: number;
+    projectId: string | null;
+    supersedes?: string;
+  }) => {
+    const at = now - fields.daysAgo * DAY;
+    const id = ulid(at);
+    statements.push(
+      insert("decisions", {
+        id,
+        team_id: teamId,
+        project_id: fields.projectId,
+        task_id: null,
+        title: fields.title,
+        decision_md: fields.decision,
+        why_md: fields.why,
+        decided_by: fields.by,
+        decided_on: zonedDay(at, DEFAULT_TIME_ZONE),
+        supersedes_id: fields.supersedes ?? null,
+        created_by: owner,
+        created_at: at,
+      }),
+    );
+    return id;
+  };
+  addDecision({
+    title: "The weekly review goes out on Mondays",
+    decision: "The owner publishes last week's review by Monday noon.",
+    why: "Everyone starts the week knowing what shipped.",
+    by: owner,
+    daysAgo: 10,
+    projectId: null,
+  });
+  const saturdays = addDecision({
+    title: "Lab sessions run on Saturdays",
+    decision: "Coding Lab sessions run every **Saturday** at 10 AM.",
+    why: "Most students are free then.",
+    by: lead,
+    daysAgo: 6,
+    projectId: codingLab,
+  });
+  addDecision({
+    title: "Lab sessions move to Sunday mornings",
+    decision: "Coding Lab sessions run every **Sunday** at 10 AM.",
+    why: "Schools hold Saturday classes this term.",
+    by: lead,
+    daysAgo: 2,
+    projectId: codingLab,
+    supersedes: saturdays,
+  });
 
   statements.push(...SEARCH_BACKFILL);
 

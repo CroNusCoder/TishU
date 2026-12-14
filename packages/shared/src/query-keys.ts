@@ -35,6 +35,9 @@ export const queryKeys = {
   weeklyReview: (id: string) => ["weekly-reviews", id] as const,
   goals: (quarter: string) => ["goals", quarter] as const,
   goal: (id: string) => ["goals", "one", id] as const,
+  decisions: (filter: { projectId?: string; taskId?: string } = {}) =>
+    ["decisions", filter.projectId ?? null, filter.taskId ?? null] as const,
+  decision: (id: string) => ["decisions", "one", id] as const,
   certificates: ["certificates"] as const,
   certificate: (id: string) => ["certificates", id] as const,
   certificateFacts: (memberId: string, fromDay: string, toDay: string) =>

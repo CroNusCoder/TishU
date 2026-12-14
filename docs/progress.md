@@ -55,7 +55,7 @@ File: `docs/phases/phase-3-connector-rhythm-map.md`
 - [x] 3.01 · The Claude connector for owners and admins
 - [x] 3.02 · Weekly review
 - [x] 3.03 · Goals
-- [ ] 3.04 · Decision log
+- [x] 3.04 · Decision log
 - [ ] 3.05 · Shipped wall and streaks
 - [ ] 3.06 · Map overlays
 - [ ] 3.07 · Map time travel

@@ -22,6 +22,9 @@ const MESSAGES: Record<string, string> = {
   review_published: "This review is already published, so it stays as it is.",
   goal_limit:
     "This quarter already has 5 active goals. Mark one done or dropped, or archive it, to make room.",
+  decision_locked:
+    "A decision can only be corrected in the first 24 hours. Record a newer decision to replace it.",
+  decision_superseded: "A newer decision has already replaced this one.",
   gone: "That's gone. It was opened already or it ran out of time.",
   invalid_code: "That code didn't work. Check it and try again.",
   json_required: "That request needs to be sent as JSON.",
