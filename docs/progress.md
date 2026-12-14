@@ -27,7 +27,7 @@ File: `docs/phases/phase-1-core.md`
 - [x] 1.15 · The map as the home screen
 - [x] 1.16 · Cheap live updates
 - [x] 1.17 · Notification inbox (deadline-changed notice, old assignee told, grouped by team day; staging check is the founder's)
-- [ ] 1.18 · Landing page and waitlist
+- [x] 1.18 · Landing page and waitlist
 - [ ] Gate B · The team uses it every day
 
 ## Phase 2 — Stickiness
