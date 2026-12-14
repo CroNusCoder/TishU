@@ -31,6 +31,22 @@ export const saveAnswersRequestSchema = z.object({
     .refine((values) => Object.keys(values).length <= 50),
 });
 
+/** Fewer tasks than this on a version and its numbers are shown with "too few to judge" (step 2.05). */
+export const TOO_FEW_TO_JUDGE = 5;
+
+/**
+ * How a prompt version has done in review, over the tasks this member can open. `firstTime` counts tasks approved at
+ * their first review; `medianRounds` is the median number of reviews it took the approved ones, or null if none.
+ */
+export const promptResultsSchema = z.object({
+  used: z.number(),
+  approved: z.number(),
+  firstTime: z.number(),
+  medianRounds: z.number().nullable(),
+  tooFew: z.boolean(),
+});
+export type PromptResults = z.infer<typeof promptResultsSchema>;
+
 export const promptSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -41,6 +57,8 @@ export const promptSummarySchema = z.object({
   authorId: z.string(),
   authorName: z.string(),
   updatedAt: z.number(),
+  /** Share of the current version's tasks approved first time, 0 to 1; null when too few to judge. */
+  firstTimeRate: z.number().nullable(),
 });
 export type PromptSummary = z.infer<typeof promptSummarySchema>;
 
@@ -58,6 +76,7 @@ export const promptDetailSchema = promptSummarySchema.extend({
       authorName: z.string(),
       authorId: z.string(),
       createdAt: z.number(),
+      results: promptResultsSchema,
     }),
   ),
   /** This member's remembered answers, if they chose to keep them. */
@@ -101,4 +120,19 @@ export function fillPrompt(body: string, values: Record<string, string>) {
   return splitPrompt(body)
     .map((s) => (s.variable && values[s.variable] ? values[s.variable] : s.text))
     .join("");
+}
+
+/** The median of a list of numbers, or null for an empty one. */
+export function median(values: number[]) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[middle] ?? null)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+}
+
+/** First-time approvals as a share of the tasks that used the version; null when too few to judge. */
+export function firstTimeRate(results: PromptResults) {
+  return results.tooFew ? null : results.firstTime / results.used;
 }
