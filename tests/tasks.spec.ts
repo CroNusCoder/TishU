@@ -291,13 +291,15 @@ test("tasks can be filtered by project and person", async ({ page, request }) =>
 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto("/tasks");
+  // The phone and laptop layouts each have the filters; only one is shown at a time.
+  const projectFilter = page.locator('select[aria-label="Project"]:visible');
+  const personFilter = page.locator('select[aria-label="Person"]:visible');
   const todo = page.getByRole("region", { name: "To do" });
   await expect(todo).toContainText(title);
 
-  await page.getByLabel("Project").selectOption({ label: project.name });
+  await projectFilter.selectOption({ label: project.name });
   await expect(todo).toContainText(title);
-  const other = await page
-    .getByLabel("Project")
+  const other = await projectFilter
     .locator("option")
     .evaluateAll(
       (options, name) =>
@@ -307,12 +309,12 @@ test("tasks can be filtered by project and person", async ({ page, request }) =>
       project.name,
     );
   if (other) {
-    await page.getByLabel("Project").selectOption({ label: other });
+    await projectFilter.selectOption({ label: other });
     await expect(todo).not.toContainText(title);
-    await page.getByLabel("Project").selectOption({ label: "All projects" });
+    await projectFilter.selectOption({ label: "All projects" });
   }
 
-  await page.getByLabel("Person").selectOption({ label: "Nobody yet" });
+  await personFilter.selectOption({ label: "Nobody yet" });
   await expect(todo).toContainText(title);
   await expect(page.getByRole("region", { name: "In progress" })).not.toContainText(
     "Fix the contest timer",
@@ -322,7 +324,7 @@ test("tasks can be filtered by project and person", async ({ page, request }) =>
 
   // On a phone the filters sit under the tabs and nothing spills sideways.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByLabel("Person")).toBeVisible();
+  await expect(personFilter).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
