@@ -181,10 +181,10 @@ test("people and settings sit side by side on a laptop, in one column on a phone
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Members",
     "Add someone",
+    "Your devices",
     "Admin",
     "Members can",
     "Notifications",
-    "Your devices",
     "Appearance",
   ]);
 });
