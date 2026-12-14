@@ -77,10 +77,11 @@ test("coming back to the tab asks at once, and refetches only when something cha
   page,
   request,
 }) => {
+  // The first poll, which only sets the time to ask from. Listen before the page loads, or a quick poll is missed.
+  const firstPoll = page.waitForResponse((r) => r.url().includes("/api/changes"));
   await page.goto("/");
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
-  // The first poll, which only sets the time to ask from.
-  await page.waitForResponse((r) => r.url().includes("/api/changes"));
+  await firstPoll;
 
   let homeLoads = 0;
   page.on("request", (r) => {
