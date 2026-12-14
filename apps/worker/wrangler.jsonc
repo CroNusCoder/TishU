@@ -27,6 +27,14 @@
     },
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-local-files" }],
+  // Step 1.08 rate limits, per minute: every API request by IP, unauthenticated routes by IP, signed-in routes by
+  // session. Local runs are looser, because every browser test comes from one address and most share one session. The
+  // worker tests use the real numbers (vitest.config.ts).
+  "ratelimits": [
+    { "name": "IP_LIMIT", "namespace_id": "1001", "simple": { "limit": 5000, "period": 60 } },
+    { "name": "PUBLIC_LIMIT", "namespace_id": "1002", "simple": { "limit": 1000, "period": 60 } },
+    { "name": "SESSION_LIMIT", "namespace_id": "1003", "simple": { "limit": 5000, "period": 60 } },
+  ],
   "kv_namespaces": [
     { "binding": "CLIPS", "id": "00000000000000000000000000000000" },
     { "binding": "CACHE", "id": "00000000000000000000000000000001" },
@@ -49,6 +57,15 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
+      "ratelimits": [
+        { "name": "IP_LIMIT", "namespace_id": "2001", "simple": { "limit": 600, "period": 60 } },
+        { "name": "PUBLIC_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
+        {
+          "name": "SESSION_LIMIT",
+          "namespace_id": "2003",
+          "simple": { "limit": 300, "period": 60 },
+        },
+      ],
       "kv_namespaces": [
         { "binding": "CLIPS", "id": "521f59935ac24656a3964c4b791ec91e" },
         { "binding": "CACHE", "id": "606f5c0c15244b6f90d2cebd059c04da" },
@@ -75,6 +92,15 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      "ratelimits": [
+        { "name": "IP_LIMIT", "namespace_id": "3001", "simple": { "limit": 600, "period": 60 } },
+        { "name": "PUBLIC_LIMIT", "namespace_id": "3002", "simple": { "limit": 30, "period": 60 } },
+        {
+          "name": "SESSION_LIMIT",
+          "namespace_id": "3003",
+          "simple": { "limit": 300, "period": 60 },
+        },
+      ],
       "kv_namespaces": [{ "binding": "CLIPS", "id": "deae6c750ad34631814d3c6a4f4ceba6" }],
     },
   },

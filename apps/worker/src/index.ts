@@ -8,6 +8,7 @@ import { requireAuth } from "./auth/sessions";
 import { errorMessage } from "./lib/errors";
 import { describeError } from "./lib/http";
 import { log, newRequestId, withRequestId } from "./lib/log";
+import { limitByIp, limitBySession, limitPublic } from "./lib/rate-limit";
 import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
@@ -64,12 +65,24 @@ async function addErrorDetails(res: Response, requestId: string): Promise<Respon
   });
 }
 
-// People use TishU on shared computers: API answers must never sit in a browser or proxy cache.
+// People use TishU on shared computers: API answers must never sit in a browser or proxy cache. API answers are data,
+// never pages, so their CSP allows nothing at all. Pages get theirs from apps/web/public/_headers.
 app.use("/api/*", async (c, next) => {
   await next();
   c.header("cache-control", "no-store");
   c.header("x-content-type-options", "nosniff");
+  // A route may set a stricter one of its own (file downloads add `sandbox`).
+  if (!c.res.headers.has("content-security-policy")) {
+    c.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  }
+  c.header("referrer-policy", "no-referrer");
+  c.header("x-frame-options", "DENY");
+  if (c.env.ENVIRONMENT !== "local") {
+    c.header("strict-transport-security", "max-age=31536000");
+  }
 });
+// Before anything that reads the body or the database.
+app.use("/api/*", limitByIp);
 const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
   onError: (c) => c.json({ error: "too_large" }, 413),
@@ -78,17 +91,12 @@ app.use("/api/*", (c, next) =>
   isFileUpload(c.req.method, c.req.path) ? next() : limitBody(c, next),
 );
 app.use("/api/*", writeGuard);
-app.use("/api/*", async (c, next) => {
-  const { path } = c.req;
-  if (
-    PUBLIC_PATHS.includes(path) ||
-    path.startsWith("/api/auth/") ||
-    path.startsWith("/api/clip/")
-  ) {
-    return next();
-  }
-  return requireAuth(c, next);
-});
+const isPublic = (path: string) =>
+  PUBLIC_PATHS.includes(path) || path.startsWith("/api/auth/") || path.startsWith("/api/clip/");
+app.use("/api/*", (c, next) =>
+  isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
+);
+app.use("/api/*", (c, next) => (isPublic(c.req.path) ? next() : limitBySession(c, next)));
 
 app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
 app.route("/api/clip", quicksend);

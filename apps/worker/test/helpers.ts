@@ -69,12 +69,27 @@ export async function makeTeam(teamName = "Team") {
 
 export type Options = { method?: string; body?: unknown; headers?: Record<string, string> };
 
+/**
+ * A fresh documentation address (2001:db8::/32) for each request, so the per-IP rate limits (step 1.08) only trip in
+ * tests that send a fixed `cf-connecting-ip` on purpose. On Cloudflare every request has one.
+ */
+export const randomIp = () =>
+  `2001:db8::${crypto.randomUUID().slice(0, 4)}:${crypto.randomUUID().slice(0, 4)}`;
+
+/** Calls the worker like `exports.default.fetch`, from a fresh address so tests don't share rate-limit counts. */
+export const fetchWorker = (input: string | Request, init: RequestInit = {}) =>
+  exports.default.fetch(input, {
+    ...init,
+    headers: { "cf-connecting-ip": randomIp(), ...Object.fromEntries(new Headers(init.headers)) },
+  });
+
 export function call(path: string, { method, body, headers }: Options = {}) {
   return exports.default.fetch(`https://tishu.test${path}`, {
     // Sign-in answers with redirects; tests look at them rather than follow them.
     redirect: "manual",
     method: method ?? (body === undefined ? "GET" : "POST"),
     headers: {
+      "cf-connecting-ip": randomIp(),
       ...(body !== undefined && { "content-type": "application/json" }),
       ...headers,
     },

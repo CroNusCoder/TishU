@@ -1,10 +1,10 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import type { TaskDetail } from "@tishu/shared";
 import { MAX_FILE_BYTES } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { attachments, tasks, teams } from "../src/db/schema";
-import { as, db, errorBody, makeTeam, signIn } from "./helpers";
+import { as, db, errorBody, fetchWorker, makeTeam, signIn } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
 
@@ -35,7 +35,7 @@ async function upload(
     headers?: Record<string, string>;
   } = {},
 ) {
-  return exports.default.fetch(`https://tishu.test/api/tasks/${taskId}/files`, {
+  return fetchWorker(`https://tishu.test/api/tasks/${taskId}/files`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${await tokenFor(who)}`,
@@ -197,7 +197,7 @@ describe("the same checks as any write", () => {
   it("needs a session", async () => {
     const team = await makeTeam();
     const taskId = await addTask(team);
-    const res = await exports.default.fetch(`https://tishu.test/api/tasks/${taskId}/files`, {
+    const res = await fetchWorker(`https://tishu.test/api/tasks/${taskId}/files`, {
       method: "POST",
       headers: { "content-type": "text/plain" },
       body: "x",
@@ -219,7 +219,7 @@ describe("the same checks as any write", () => {
     const team = await makeTeam();
     const taskId = await addTask(team);
     for (const path of [`/api/tasks/${taskId}/comments`, `/api/tasks/${taskId}/files/extra`]) {
-      const res = await exports.default.fetch(`https://tishu.test${path}`, {
+      const res = await fetchWorker(`https://tishu.test${path}`, {
         method: "POST",
         headers: {
           authorization: `Bearer ${await tokenFor(team.adminId)}`,
@@ -262,7 +262,7 @@ describe("blocked across teams and projects", () => {
   it("needs a session to download: there are no public links", async () => {
     const team = await makeTeam();
     const file = await uploaded(team.adminId, await addTask(team));
-    const res = await exports.default.fetch(`https://tishu.test/api/files/${file.id}`);
+    const res = await fetchWorker(`https://tishu.test/api/files/${file.id}`);
     expect(res.status).toBe(401);
   });
 

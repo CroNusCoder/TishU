@@ -16,7 +16,7 @@ File: `docs/phases/phase-1-core.md`
 - [~] 1.05 · Members, roles and invites
 - [x] 1.06 · Google sign-in, sessions and the first owner
 - [x] 1.07 · Devices, revoke and the permission table
-- [ ] 1.08 · Rate limits and request guards
+- [x] 1.08 · Rate limits and request guards
 - [ ] 1.09 · The project tree
 - [ ] Gate A · Before anyone is invited
 - [ ] 1.10 · Tasks API
@@ -129,3 +129,4 @@ File: `docs/phases/phase-7-quick-send.md`
 - 1.05: five roles (admin→owner for the earliest, member→lead, intern→member); invites by email, unique per team; no codes; non-managers get 404; `ended` status from the cron; restore returns the previous status; dev sign-in only on `local`; `team_code` column kept unused until 1.06. Merge with 1.06, since off `local` nobody can sign in until Google. Plan and Admin.dc.html differences: `docs/plans/1.05.md`.
 - 1.06: Google redirect sign-in with PKCE, state and nonce in one 10-minute cookie; sessions belong to a user and open in one team (`current_team_id`); invited members link on first verified sign-in, never re-linked; "Not invited" screen; `team_code` dropped (migration 0007 rebuilds `sessions`, so everyone signs in again once); local stand-in Google when `GOOGLE_CLIENT_ID=fake`. Plan and Join.dc.html differences: `docs/plans/1.06.md`.
 - 1.07: one `can()` table in shared for the API and the UI; own branches for leads (`owner_member_id` and below); settings renamed to `members_can_*` plus `members_can_write_guides`; devices are sessions with a label, listed on Team with Sign out and Sign out everywhere else; pairing codes and `CODE_PEPPER` removed (migration 0008); one-owner warning on Members. Plan, decisions and Team.dc.html differences: `docs/plans/1.07.md`.
+- 1.08: Workers rate-limiting binding (per address on every API call, stricter per address when signed out, per session when signed in), 429 with Retry-After; security headers on every API answer, HSTS off `local`; body limit kept at 256 KB; older D1 throttles kept. Founder checks the binding is on their plan at first deploy. Plan: `docs/plans/1.08.md`.

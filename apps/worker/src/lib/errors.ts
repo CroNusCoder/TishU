@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   taken: "That's already taken.",
   too_large: "That's too big to send.",
   too_many: "Too many sign-in tries. Wait a few minutes and try again.",
+  rate_limited: "Too many requests. Wait a minute and try again.",
   too_many_attempts: "Too many tries. Wait a few minutes and try again.",
   too_many_searches: "Too many searches at once. Wait a moment and try again.",
   too_many_uploads: "Too many uploads at once. Wait a moment and try again.",

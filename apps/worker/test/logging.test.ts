@@ -1,7 +1,7 @@
-import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorMessage, knownErrorCodes } from "../src/lib/errors";
 import { currentRequestId, log, newRequestId, scrub, withRequestId } from "../src/lib/log";
+import { fetchWorker } from "./helpers";
 
 // Step 1.04: request ids, plain-words errors, and log lines that never carry tokens, full emails or user text.
 
@@ -15,8 +15,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("request ids", () => {
   it("every API response has an x-request-id header, and each request gets a new one", async () => {
-    const first = await exports.default.fetch("https://tishu.test/api/health");
-    const second = await exports.default.fetch("https://tishu.test/api/health");
+    const first = await fetchWorker("https://tishu.test/api/health");
+    const second = await fetchWorker("https://tishu.test/api/health");
     const a = first.headers.get("x-request-id");
     const b = second.headers.get("x-request-id");
     expect(a).toMatch(/^[a-z0-9]{8}$/);
@@ -25,7 +25,7 @@ describe("request ids", () => {
   });
 
   it("an error reply is { error, message, requestId } and the id matches the header", async () => {
-    const res = await exports.default.fetch("https://tishu.test/api/nope");
+    const res = await fetchWorker("https://tishu.test/api/nope");
     expect(res.status).toBe(401);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
@@ -36,7 +36,7 @@ describe("request ids", () => {
   });
 
   it("a too-large body still gets the plain-words reply", async () => {
-    const res = await exports.default.fetch("https://tishu.test/api/auth/signout", {
+    const res = await fetchWorker("https://tishu.test/api/auth/signout", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://tishu.test" },
       body: JSON.stringify({ code: "x".repeat(300 * 1024) }),

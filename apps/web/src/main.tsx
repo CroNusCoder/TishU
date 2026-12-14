@@ -1,3 +1,5 @@
+// Kept first so the app's own schemas never see Zod's eval-built parser either.
+import "@/lib/zod-config";
 import { ApiError } from "@tishu/shared";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
