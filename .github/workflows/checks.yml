@@ -92,6 +92,8 @@ jobs:
       - name: Landing screenshots
         if: ${{ !cancelled() }}
         run: |
+          # A clean seed with its own made-up team, so no e2e leftovers or real names show in public.
+          SEED_TEAM_NAME=Northstar SEED_OWNER_NAME="Meera Iyer" pnpm db:seed
           LANDING_SHOTS=1 pnpm exec playwright test tests/landing-shots.spec.ts
           for f in apps/web/public/landing/*.jpg; do echo "SHOT-BEGIN $f"; base64 -w 0 "$f"; echo; echo "SHOT-END $f"; done
 

@@ -22,7 +22,11 @@ const ulid = monotonicFactory();
  */
 export const SEED_OWNER_EMAIL = "owner@example.com";
 
-export function buildSeed(now: number) {
+/** Made-up names for the seed. The landing page screenshots use their own, so no real team appears in public. */
+export type SeedNames = { team: string; owner: string };
+export const DEFAULT_SEED_NAMES: SeedNames = { team: "Kovaan", owner: "Owner" };
+
+export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
   const statements = [
     // Every team-owned row cascades from teams, so one delete empties them all.
     "DELETE FROM teams;",
@@ -34,11 +38,11 @@ export function buildSeed(now: number) {
   ];
 
   const teamId = ulid(now);
-  const slug = slugFromName("Kovaan");
+  const slug = slugFromName(names.team);
   statements.push(
     insert("teams", {
       id: teamId,
-      name: "Kovaan",
+      name: names.team,
       slug,
       task_prefix: taskPrefixFromSlug(slug),
       timezone: DEFAULT_TIME_ZONE,
@@ -73,7 +77,7 @@ export function buildSeed(now: number) {
     return id;
   };
 
-  const owner = addMember("Owner", SEED_OWNER_EMAIL, "owner", "invited", null);
+  const owner = addMember(names.owner, SEED_OWNER_EMAIL, "owner", "invited", null);
   const lead = addMember("Dev Patel", "dev.patel@example.com", "lead", "active", null);
   const interns = {
     asha: addMember("Asha Rao", "asha.rao@example.com", "member", "active", now + 90 * DAY),
@@ -110,7 +114,7 @@ export function buildSeed(now: number) {
     return id;
   };
 
-  const kovaanOs = addProject("KovaanOS", "live", null);
+  const kovaanOs = addProject(`${names.team}OS`, "live", null);
   const labs = addProject("Labs", "building", kovaanOs, lead);
   const codingLab = addProject("Coding Lab", "live", labs);
   const electronicsLab = addProject("Electronics Lab", "building", labs);
@@ -227,7 +231,7 @@ export function buildSeed(now: number) {
     [2, "Question bank: 15 problems", interns.bilal],
     [3, "Explainer prompts for each topic", interns.asha],
     [5, "Review everything", owner],
-    [6, "Publish to KovaanOS", interns.chitra],
+    [6, `Publish to ${names.team}OS`, interns.chitra],
   ]);
   addTemplate(
     "Weekly intern report",
