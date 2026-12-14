@@ -161,12 +161,15 @@ describe("the nightly snapshot", () => {
     await env.DB.batch(buildSeed(Date.now()).map((statement) => env.DB.prepare(statement)));
     const [seeded] = await db().select().from(teams);
     if (!seeded) throw new Error("The seed has changed");
+    // The seed already holds two weeks of history; this counts only the day the run adds.
+    const storedRows = async () =>
+      (await db().select().from(mapSnapshots).where(eq(mapSnapshots.teamId, seeded.id))).length;
+    const before = await storedRows();
     const { database, totals } = meter(env.DB);
     await snapshotMap(getDb({ ...env, DB: database } as typeof env), seeded, tomorrow());
-    const stored = await db().select().from(mapSnapshots).where(eq(mapSnapshots.teamId, seeded.id));
     const projectCount = (await db().select().from(projects).where(eq(projects.teamId, seeded.id)))
       .length;
-    expect(stored).toHaveLength(projectCount);
+    expect((await storedRows()) - before).toBe(projectCount);
     console.log(
       `SNAPSHOT-ROWS projects=${projectCount} written=${totals.written} read=${totals.rows}`,
     );

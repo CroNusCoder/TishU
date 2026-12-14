@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-// Step 3.07. The cron saves how each project stood when yesterday ended; the seeded projects date from the team's
-// start, so yesterday is on the slider. A project made today is greyed on that day. No design file: the past day is
+// Step 3.07. The cron saves how each project stood when yesterday ended; the seed saves two weeks of it, so the
+// slider has days on it without running the cron here (reminders.spec.ts needs the cron not to have run yet). A project made today is greyed on that day. No design file: the past day is
 // saved at 1280, light and dark, for the owner's review. Phones keep today's map only.
 
 const ORIGIN = { origin: "http://localhost:5173" };
@@ -20,10 +20,6 @@ test("an owner slides the map back a day and compares it with the week before", 
   page,
   request,
 }) => {
-  // The address `pnpm cron` calls; a repeated run saves nothing twice.
-  const run = await request.get("http://localhost:8787/__scheduled?cron=*/5+*+*+*+*");
-  expect(run.ok()).toBe(true);
-
   const name = `History desk ${Date.now()}`;
   const made = await request.post("/api/projects", {
     headers: ORIGIN,
@@ -72,6 +68,11 @@ test("an owner slides the map back a day and compares it with the week before", 
       await expect(page.getByRole("group", { name: "Show on the map" })).toBeVisible();
     }
   } finally {
-    await request.post(`/api/projects/${projectId}/archive`, { headers: ORIGIN });
+    // Archived, so later tests see the seeded map. A write needs a JSON body.
+    const archived = await request.post(`/api/projects/${projectId}/archive`, {
+      headers: ORIGIN,
+      data: {},
+    });
+    expect(archived.ok()).toBe(true);
   }
 });
