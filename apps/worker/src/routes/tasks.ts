@@ -878,13 +878,19 @@ tasks.post("/:id/comments", async (c) => {
     kind: "mention",
     title: auth.member.name,
     body: `mentioned you on "${task.title}": ${words}`,
+    pushBody: `mentioned you on "${task.title}"`,
   });
   await notifyAboutTask(
     runtimeFor(c),
     auth,
     task,
     [task.assigneeId, task.createdBy].filter((id) => id === null || !mentioned.includes(id)),
-    { kind: "comment", title: auth.member.name, body: `on "${task.title}": ${words}` },
+    {
+      kind: "comment",
+      title: auth.member.name,
+      body: `on "${task.title}": ${words}`,
+      pushBody: `commented on "${task.title}"`,
+    },
   );
   return c.json({ id, mentions: mentioned }, 201);
 });

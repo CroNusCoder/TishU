@@ -27,7 +27,7 @@ import {
 } from "./db/schema";
 import { EXPECTED_ROLES } from "./lib/checkins";
 import { describeError } from "./lib/http";
-import { notify, notifyAdmins, type Runtime } from "./notify";
+import { notify, notifyAdmins, pushBatchSender, type Runtime } from "./notify";
 import { sendPushes } from "./push";
 import { runRepeatingTemplates } from "./templates";
 import { log, newRequestId, withRequestId } from "./lib/log";
@@ -139,10 +139,11 @@ async function holdPushes(
 ) {
   if (recipients.length === 0) return;
   const people = await db
-    .select({ id: members.id, quietHours: members.quietHours })
+    .select({ id: members.id, quietHours: members.quietHours, timeZone: teams.timezone })
     .from(members)
+    .innerJoin(teams, eq(teams.id, members.teamId))
     .where(and(eq(members.teamId, task.teamId), inArray(members.id, recipients)));
-  const quiet = people.filter((person) => isQuietHour(now, person.quietHours));
+  const quiet = people.filter((person) => isQuietHour(now, person.quietHours, person.timeZone));
   for (const person of quiet) {
     await db.insert(reminders).values({
       id: ulid(now),
@@ -150,7 +151,7 @@ async function holdPushes(
       taskId: task.taskId,
       memberId: person.id,
       kind: `${kind}_push`,
-      fireAt: quietHoursEnd(now, person.quietHours),
+      fireAt: quietHoursEnd(now, person.quietHours, person.timeZone),
     });
   }
 }
@@ -193,6 +194,7 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
           { teamId: row.teamId, memberIds: [row.memberId], message },
           now,
           runtime.fetchFn,
+          runtime.sendLater,
         ).catch((error: Error) =>
           log.error("Couldn't send a held push", { cause: describeError(error) }),
         ),
@@ -373,6 +375,7 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     db: getDb(env),
     keys: env,
     waitUntil: (work) => ctx.waitUntil(work),
+    sendLater: pushBatchSender(env),
   };
   // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(

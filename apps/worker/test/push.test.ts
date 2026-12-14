@@ -1,15 +1,18 @@
 import { env } from "cloudflare:workers";
 import type { PushStatusResponse } from "@tishu/shared";
-import { isPushEndpoint, isQuietHour } from "@tishu/shared";
+import { isPushEndpoint, isQuietHour, quietHoursEnd } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { members, pushSubscriptions, sessions } from "../src/db/schema";
-import { notify, type Runtime } from "../src/notify";
+import { members, pushSubscriptions, sessions, teams } from "../src/db/schema";
+import { notify, pushBatchSender, type Runtime } from "../src/notify";
 import {
   clearJwtCache,
   encryptPayload,
   fromBase64Url,
   newServerKeys,
+  PUSH_BATCH,
+  type PushBatch,
+  sendPushBatch,
   sendPushes,
   toBase64Url,
   vapidJwt,
@@ -222,22 +225,46 @@ describe("where the Worker will send", () => {
 });
 
 describe("quiet hours", () => {
+  const INDIA = "Asia/Kolkata";
   const at = (hours: number, minutes = 0) => Date.UTC(2026, 5, 10, hours - 5, minutes - 30);
 
-  it("default to 10 PM to 7 AM IST, across midnight", () => {
-    expect(isQuietHour(at(21, 59), null)).toBe(false);
-    expect(isQuietHour(at(22, 0), null)).toBe(true);
-    expect(isQuietHour(at(23, 59), null)).toBe(true);
-    expect(isQuietHour(at(6, 59), null)).toBe(true);
-    expect(isQuietHour(at(7, 0), null)).toBe(false);
-    expect(isQuietHour(at(12, 0), null)).toBe(false);
+  it("default to 10 PM to 7 AM on the team's clock, across midnight", () => {
+    expect(isQuietHour(at(21, 59), null, INDIA)).toBe(false);
+    expect(isQuietHour(at(22, 0), null, INDIA)).toBe(true);
+    expect(isQuietHour(at(23, 59), null, INDIA)).toBe(true);
+    expect(isQuietHour(at(6, 59), null, INDIA)).toBe(true);
+    expect(isQuietHour(at(7, 0), null, INDIA)).toBe(false);
+    expect(isQuietHour(at(12, 0), null, INDIA)).toBe(false);
   });
 
   it("can be set per person, and needn't cross midnight", () => {
     const lunch = { start: "13:00", end: "14:00" };
-    expect(isQuietHour(at(13, 30), lunch)).toBe(true);
-    expect(isQuietHour(at(14, 0), lunch)).toBe(false);
-    expect(isQuietHour(at(23, 0), lunch)).toBe(false);
+    expect(isQuietHour(at(13, 30), lunch, INDIA)).toBe(true);
+    expect(isQuietHour(at(14, 0), lunch, INDIA)).toBe(false);
+    expect(isQuietHour(at(23, 0), lunch, INDIA)).toBe(false);
+  });
+
+  it("follow a team in New York, summer time included", () => {
+    const NEW_YORK = "America/New_York";
+    // 10:30 PM in New York in June (UTC-4) is 8 AM in India: quiet there, not here.
+    const lateInNewYork = Date.UTC(2026, 5, 11, 2, 30);
+    expect(isQuietHour(lateInNewYork, null, NEW_YORK)).toBe(true);
+    expect(isQuietHour(lateInNewYork, null, INDIA)).toBe(false);
+    // In January New York is UTC-5: 6:30 AM there is 11:30 UTC.
+    expect(isQuietHour(Date.UTC(2026, 0, 15, 11, 30), null, NEW_YORK)).toBe(true);
+    expect(isQuietHour(Date.UTC(2026, 0, 15, 12, 0), null, NEW_YORK)).toBe(false);
+  });
+
+  it("end at 7 AM on the team's clock, the same night or the next morning", () => {
+    const NEW_YORK = "America/New_York";
+    // 11 PM on 10 June in New York ends at 7 AM on 11 June, which is 11:00 UTC.
+    expect(quietHoursEnd(Date.UTC(2026, 5, 11, 3, 0), null, NEW_YORK)).toBe(
+      Date.UTC(2026, 5, 11, 11, 0),
+    );
+    // 3 AM the same night ends the same morning.
+    expect(quietHoursEnd(Date.UTC(2026, 5, 11, 7, 0), null, NEW_YORK)).toBe(
+      Date.UTC(2026, 5, 11, 11, 0),
+    );
   });
 });
 
@@ -288,7 +315,7 @@ describe("sending", () => {
       fetchFn,
     );
 
-    expect(result).toEqual({ sent: 1, removed: 0 });
+    expect(result).toEqual({ sent: 1, removed: 0, handedOn: 0 });
     const [call] = calls;
     expect(call?.url).toBe(endpoint);
     const headers = call?.init.headers as Record<string, string>;
@@ -325,7 +352,7 @@ describe("sending", () => {
       NOON,
       fetchFn,
     );
-    expect(result).toEqual({ sent: 1, removed: 1 });
+    expect(result).toEqual({ sent: 1, removed: 1, handedOn: 0 });
     const rows = await db()
       .select()
       .from(pushSubscriptions)
@@ -428,7 +455,7 @@ describe("sending", () => {
       NOON,
       fetchFn,
     );
-    expect(result).toEqual({ sent: 0, removed: 0 });
+    expect(result).toEqual({ sent: 0, removed: 0, handedOn: 0 });
     expect(calls).toEqual([]);
   });
 
@@ -454,6 +481,177 @@ describe("sending", () => {
       fetchFn,
     );
     expect(calls).toEqual([]);
+  });
+
+  it("reads quiet hours on the team's own clock", async () => {
+    const team = await makeTeam();
+    await subscribe(team, team.internId);
+    await db().update(teams).set({ timezone: "America/New_York" }).where(eq(teams.id, team.teamId));
+    const { calls, fetchFn } = stubFetch();
+    const message = { title: "T", body: null, link: null };
+    // Noon in India is 2:30 AM in New York: quiet there.
+    await sendPushes(
+      db(),
+      keys,
+      { teamId: team.teamId, memberIds: [team.internId], message },
+      NOON,
+      fetchFn,
+    );
+    expect(calls).toHaveLength(0);
+    // 10:30 PM in India is 1 PM in New York.
+    await sendPushes(
+      db(),
+      keys,
+      { teamId: team.teamId, memberIds: [team.internId], message },
+      Date.UTC(2026, 5, 10, 17, 0),
+      fetchFn,
+    );
+    expect(calls).toHaveLength(1);
+  });
+
+  describe("in batches, so no one invocation encrypts too many (step 2.02)", () => {
+    async function teamWithDevices(count: number) {
+      const team = await makeTeam();
+      for (let i = 0; i < count; i += 1) await subscribe(team, team.internId, `d${i}`);
+      return team;
+    }
+    const message = { title: "Admin", body: "assigned you", link: "/tasks/1" };
+
+    it("sends the first batch itself and hands each other batch on", async () => {
+      const team = await teamWithDevices(PUSH_BATCH * 2 + 1);
+      const { calls, fetchFn } = stubFetch();
+      const handed: PushBatch[] = [];
+      const result = await sendPushes(
+        db(),
+        keys,
+        { teamId: team.teamId, memberIds: [team.internId], message },
+        NOON,
+        fetchFn,
+        async (batch) => {
+          handed.push(batch);
+        },
+      );
+      expect(calls).toHaveLength(PUSH_BATCH);
+      expect(handed.map((batch) => batch.subscriptions.length)).toEqual([PUSH_BATCH, 1]);
+      expect(handed.every((batch) => batch.teamId === team.teamId)).toBe(true);
+      expect(handed[0]?.message).toEqual(message);
+      // Nobody gets two: the batches don't overlap.
+      const endpoints = [
+        ...calls.map((c) => c.url),
+        ...handed.flatMap((batch) => batch.subscriptions.map((sub) => sub.endpoint)),
+      ];
+      expect(new Set(endpoints).size).toBe(PUSH_BATCH * 2 + 1);
+      expect(result).toEqual({ sent: PUSH_BATCH * 2 + 1, removed: 0, handedOn: PUSH_BATCH + 1 });
+    });
+
+    it("a batch that can't be handed on doesn't stop the others", async () => {
+      const team = await teamWithDevices(PUSH_BATCH * 3);
+      const { fetchFn } = stubFetch();
+      let tries = 0;
+      const result = await sendPushes(
+        db(),
+        keys,
+        { teamId: team.teamId, memberIds: [team.internId], message },
+        NOON,
+        fetchFn,
+        async () => {
+          tries += 1;
+          if (tries === 1) throw new Error("Binding unavailable");
+        },
+      );
+      expect(tries).toBe(2);
+      expect(result.handedOn).toBe(PUSH_BATCH);
+    });
+
+    it("with nowhere to hand them, sends every batch itself, one after another", async () => {
+      const team = await teamWithDevices(PUSH_BATCH + 2);
+      let open = 0;
+      let mostAtOnce = 0;
+      const result = await sendPushes(
+        db(),
+        keys,
+        { teamId: team.teamId, memberIds: [team.internId], message },
+        NOON,
+        async () => {
+          open += 1;
+          mostAtOnce = Math.max(mostAtOnce, open);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          open -= 1;
+          return { status: 201 };
+        },
+      );
+      expect(result).toEqual({ sent: PUSH_BATCH + 2, removed: 0, handedOn: 0 });
+      expect(mostAtOnce).toBeLessThanOrEqual(PUSH_BATCH);
+    });
+
+    it("a handed-on batch is sent, and gone devices are deleted for that team only", async () => {
+      const team = await makeTeam();
+      const other = await makeTeam();
+      const mine = await subscribe(team, team.internId);
+      const theirs = await subscribe(other, other.internId);
+      const sent: string[] = [];
+      const result = await sendPushBatch(
+        db(),
+        keys,
+        {
+          teamId: team.teamId,
+          // The other team's device sneaks into this team's batch, with an address that isn't a push service.
+          subscriptions: [
+            { endpoint: mine.endpoint, p256dh: mine.browser.p256dh, auth: mine.browser.authB64 },
+            {
+              endpoint: theirs.endpoint,
+              p256dh: theirs.browser.p256dh,
+              auth: theirs.browser.authB64,
+            },
+            { endpoint: "https://evil.example/collect", p256dh: mine.browser.p256dh, auth: "x" },
+          ],
+          message,
+        },
+        NOON,
+        async (url) => {
+          sent.push(url);
+          return { status: 410 };
+        },
+      );
+      expect(sent).not.toContain("https://evil.example/collect");
+      expect(result.sent).toBe(2);
+      const left = await db()
+        .select({ endpoint: pushSubscriptions.endpoint })
+        .from(pushSubscriptions);
+      expect(left.map((row) => row.endpoint)).not.toContain(mine.endpoint);
+      expect(left.map((row) => row.endpoint)).toContain(theirs.endpoint);
+    });
+  });
+
+  it("a push never carries what someone wrote: comments and check-ins say who and where only", async () => {
+    const team = await makeTeam();
+    const { browser } = await subscribe(team, team.internId);
+    const { calls, fetchFn } = stubFetch();
+    const pending: Promise<unknown>[] = [];
+    await notify(
+      { db: db(), keys, fetchFn, waitUntil: (work) => pending.push(work) },
+      { teamId: team.teamId, actorId: team.adminId, memberIds: [team.internId] },
+      {
+        kind: "comment",
+        title: "Admin",
+        body: 'on "Draft 20 MCQs": the salary figures are in the sheet',
+        pushBody: 'commented on "Draft 20 MCQs"',
+        link: "/tasks/1",
+      },
+      NOON,
+    );
+    await Promise.all(pending);
+    const pushed = JSON.parse(
+      await decrypt(calls[0]?.init.body as Uint8Array, {
+        privateKey: browser.pair.privateKey,
+        publicRaw: browser.publicRaw,
+        auth: browser.auth,
+      }),
+    ) as { body: string };
+    expect(pushed.body).toBe('commented on "Draft 20 MCQs"');
+    // The inbox keeps the words.
+    const inbox = await as(team.internId, "/api/notifications");
+    expect(JSON.stringify(await inbox.json())).toContain("salary figures");
   });
 
   it("notify() pushes inside waitUntil, without holding up the save", async () => {
@@ -694,10 +892,37 @@ describe("connections", () => {
         },
         NOON,
       );
-      expect(result).toEqual({ sent: 1, removed: 0 });
+      expect(result).toEqual({ sent: 1, removed: 0, handedOn: 0 });
       expect(calls[0]?.method).toBe("POST");
     } finally {
       globalThis.fetch = real;
     }
+  });
+});
+
+describe("handing batches on", () => {
+  it("uses the PUSH_BATCH binding when the Worker has one, and nothing otherwise", async () => {
+    expect(pushBatchSender({})).toBeUndefined();
+    const sent: PushBatch[] = [];
+    const later = pushBatchSender({
+      PUSH_BATCH: {
+        send: async (batch: PushBatch) => {
+          sent.push(batch);
+          return 1;
+        },
+      },
+    });
+    const batch = {
+      teamId: "t",
+      subscriptions: [],
+      message: { title: "T", body: null, link: null },
+    };
+    await later?.(batch);
+    expect(sent).toEqual([batch]);
+  });
+
+  it("the entrypoint that sends them is exported for the binding to find", async () => {
+    const worker = await import("../src/index");
+    expect(typeof worker.PushBatches).toBe("function");
   });
 });

@@ -127,36 +127,6 @@ export function formatTimeAgo(ms: number, now: number) {
   return days < 30 ? plural(Math.floor(days / 7), "week") : formatIstDay(ms);
 }
 
-export const DEFAULT_QUIET_HOURS = { start: "22:00", end: "07:00" };
-
-/** Whether an instant falls in someone's quiet hours, read in IST. The hours can cross midnight, and by default they do. */
-export function isQuietHour(
-  now: number,
-  quietHours: { start: string; end: string } | null | undefined,
-) {
-  const { start, end } = quietHours ?? DEFAULT_QUIET_HOURS;
-  const minutesOf = (time: string) => {
-    const [hours = 0, minutes = 0] = time.split(":").map(Number);
-    return hours * 60 + minutes;
-  };
-  const { time } = istInputValues(now);
-  const current = minutesOf(time);
-  const from = minutesOf(start);
-  const until = minutesOf(end);
-  return from <= until ? current >= from && current < until : current >= from || current < until;
-}
-
-/** When someone's current quiet hours end. */
-export function quietHoursEnd(
-  now: number,
-  quietHours: { start: string; end: string } | null | undefined,
-) {
-  const { end } = quietHours ?? DEFAULT_QUIET_HOURS;
-  const today = istDay(now);
-  const later = istDateTime(today, end);
-  return later > now ? later : istDateTime(addIstDays(today, 1), end);
-}
-
 /** The next time a weekday and time come round in IST, strictly after `now`. Sunday is 0. */
 export function nextWeeklyAt(now: number, weekday: number, time: string) {
   const today = istDay(now);

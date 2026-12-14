@@ -57,6 +57,10 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
+      // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.
+      "services": [
+        { "binding": "PUSH_BATCH", "service": "tishu-staging", "entrypoint": "PushBatches" },
+      ],
       "ratelimits": [
         { "name": "IP_LIMIT", "namespace_id": "2001", "simple": { "limit": 600, "period": 60 } },
         { "name": "PUBLIC_LIMIT", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
@@ -92,6 +96,10 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.
+      "services": [
+        { "binding": "PUSH_BATCH", "service": "tishu-production", "entrypoint": "PushBatches" },
+      ],
       "ratelimits": [
         { "name": "IP_LIMIT", "namespace_id": "3001", "simple": { "limit": 600, "period": 60 } },
         { "name": "PUBLIC_LIMIT", "namespace_id": "3002", "simple": { "limit": 30, "period": 60 } },

@@ -1,6 +1,12 @@
 // Measures the CPU cost of sending pushes: `pnpm --filter @tishu/worker exec tsx scripts/measure-push.ts`. Runs push.ts on
 // Node with the network stubbed out, so it counts encryption and signing, and leaves out waiting on anything.
-import { clearJwtCache, type FetchFn, pushToSubscriptions, toBase64Url } from "../src/push";
+import {
+  clearJwtCache,
+  type FetchFn,
+  PUSH_BATCH,
+  pushToSubscriptions,
+  toBase64Url,
+} from "../src/push";
 
 async function makeKeys() {
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
@@ -57,6 +63,8 @@ async function cpuMs(count: number, coldJwt: boolean) {
 for (const [label, count, cold] of [
   ["1 push, JWT cached", 1, false],
   ["1 push, new JWT", 1, true],
+  [`${PUSH_BATCH} pushes (one batch), JWT cached`, PUSH_BATCH, false],
+  [`${PUSH_BATCH} pushes (one batch), new JWT`, PUSH_BATCH, true],
   ["15 pushes, JWT cached", 15, false],
   ["15 pushes, new JWT", 15, true],
 ] as const) {
