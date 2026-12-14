@@ -27,7 +27,7 @@ export async function chooseGoogleAccount(
   { name, unverified = false }: { name?: string; unverified?: boolean } = {},
 ) {
   await page.getByRole("link", { name: /Continue with Google|Use a different account/ }).click();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   if (name) await page.getByLabel("Name").fill(name);
   if (unverified) await page.getByLabel("Email not verified").check();
   await page.getByRole("button", { name: "Continue" }).click();
