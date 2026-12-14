@@ -42,7 +42,7 @@ test("a member sees their streak and the shipped wall, reacts, and an owner can 
   const judge = member.getByTestId("shipped-item").filter({ hasText: "Test the Python judge" });
   await expect(judge).toContainText("Ran all 40 sample programs through the judge.");
   await expect(judge).not.toContainText("Two time limits were too tight.");
-  const nice = judge.getByRole("button", { name: /^Nice work on Test the Python judge/ });
+  const nice = judge.getByRole("button", { name: /^Nice work( · \d+)? on Test the Python judge/ });
   const before = await nice.getAttribute("aria-pressed");
   await nice.click();
   await expect(nice).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
@@ -62,11 +62,11 @@ test("a member sees their streak and the shipped wall, reacts, and an owner can 
   await page.goto("/team");
   const streaks = page.getByLabel("Show check-in streaks");
   await expect(streaks).toBeChecked();
-  await streaks.uncheck();
+  await streaks.click();
   await expect(streaks).not.toBeChecked();
   await member.goto("/");
   await expect(member.getByTestId("home-streak")).toHaveCount(0);
-  await streaks.check();
+  await streaks.click();
   await expect(streaks).toBeChecked();
   await member.reload();
   await expect(member.getByTestId("home-streak")).toBeVisible();
