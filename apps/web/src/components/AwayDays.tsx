@@ -1,6 +1,5 @@
 import {
   addDays,
-  ApiError,
   AWAY_REASON_LABELS,
   AWAY_REASONS,
   type AwayRange,
@@ -17,6 +16,7 @@ import { api } from "@/lib/api";
 import { awayLine } from "@/lib/calendar";
 import { actorOf, useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const box =
@@ -184,16 +184,13 @@ export function AwayDays({ today, away }: { today: string; away: AwayRange[] }) 
           </p>
         )}
         {add.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {add.error instanceof ApiError && add.error.detail
-              ? add.error.detail
-              : "Those days weren't saved. Check them and try again."}
-          </p>
+          <ErrorNote
+            error={add.error}
+            fallback="Those days weren't saved. Check them and try again."
+          />
         )}
         {remove.isError && (
-          <p role="alert" className="text-sm text-danger">
-            That wasn&apos;t removed. Try again.
-          </p>
+          <ErrorNote error={remove.error} fallback="That wasn't removed. Try again." />
         )}
         <button
           type="submit"

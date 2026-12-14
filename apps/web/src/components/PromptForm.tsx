@@ -9,6 +9,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { invalidatePrompts } from "@/components/PromptDetail";
 import { api } from "@/lib/api";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const textInput = "h-12 rounded-md border border-border bg-card px-3.5 text-md text-foreground";
@@ -108,9 +109,10 @@ export function PromptForm({ prompt }: { prompt?: PromptDetail }) {
           </label>
         )}
         {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            That didn&apos;t save. Check your connection and try again.
-          </p>
+          <ErrorNote
+            error={save.error}
+            fallback="That didn't save. Check your connection and try again."
+          />
         )}
       </div>
       <div className="border-t border-border bg-background px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))]">

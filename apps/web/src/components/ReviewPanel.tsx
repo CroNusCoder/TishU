@@ -18,6 +18,7 @@ import { useMe, useTeamTimeZone } from "@/lib/me";
 import { formatRoundTime, readLinks } from "@/lib/review";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const sectionTitle = "text-md font-semibold";
 const field =
@@ -208,9 +209,11 @@ function SubmitForm({ task }: { task: Task }) {
         </p>
       )}
       {(problem || submit.isError) && (
-        <p role="alert" className="text-sm text-danger">
-          {problem ?? errorText(submit.error)}
-        </p>
+        <ErrorNote
+          error={problem ? null : submit.error}
+          fallback=""
+          text={problem ?? errorText(submit.error)}
+        />
       )}
       <div>
         <button type="submit" disabled={submit.isPending} className={primaryButton}>
@@ -254,9 +257,11 @@ function ReviewForm({ task }: { task: Task }) {
         <textarea value={note} onChange={(e) => setNote(e.target.value)} className={field} />
       </label>
       {(problem || answer.isError) && (
-        <p role="alert" className="text-sm text-danger">
-          {problem ?? errorText(answer.error)}
-        </p>
+        <ErrorNote
+          error={problem ? null : answer.error}
+          fallback=""
+          text={problem ?? errorText(answer.error)}
+        />
       )}
       <div className="flex flex-wrap gap-2.5">
         <button

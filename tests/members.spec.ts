@@ -53,7 +53,9 @@ test("the same email twice is refused in plain words", async ({ page }) => {
   await page.getByLabel("Full name").fill("Asha again");
   await page.getByLabel("Google email").fill("asha.rao@example.com");
   await page.getByRole("button", { name: "Add member", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("Someone in this team already uses that email.");
+  await expect(page.getByRole("alert")).toContainText(
+    "Someone in this team already uses that email.",
+  );
 });
 
 test("the sidebar has no team code, and your own row only offers Edit", async ({ page }) => {

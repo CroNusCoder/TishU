@@ -30,6 +30,7 @@ import {
   useSetTaskStatus,
 } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 type Scope = "everyone" | "mine";
 
@@ -311,14 +312,10 @@ export function Tasks() {
         </header>
         <div className="flex flex-col gap-2.5 px-5 pt-1 pb-[120px]">
           {list.isError && (
-            <p role="alert" className="text-sm text-danger">
-              Couldn&apos;t load tasks. Reload to try again.
-            </p>
+            <ErrorNote error={list.error} fallback="Couldn't load tasks. Reload to try again." />
           )}
           {setStatus.isError && (
-            <p role="alert" className="text-sm text-danger">
-              Couldn&apos;t save that. Try again.
-            </p>
+            <ErrorNote error={setStatus.error} fallback="Couldn't save that. Try again." />
           )}
           {list.isPending && <ListSkeleton />}
           {list.data && inStatus(tab).length === 0 && (
@@ -378,9 +375,7 @@ export function Tasks() {
           </div>
         </div>
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load tasks. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load tasks. Reload to try again." />
         )}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4">
           {BOARD_COLUMNS.map((column) => (

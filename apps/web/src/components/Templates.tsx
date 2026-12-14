@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 export const templatesQuery = {
   queryKey: queryKeys.templates,
@@ -195,9 +196,10 @@ function UseTemplate({ template }: { template: Template }) {
         </p>
       )}
       {use.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Those tasks weren&apos;t created. Check your connection and try again.
-        </p>
+        <ErrorNote
+          error={use.error}
+          fallback="Those tasks weren't created. Check your connection and try again."
+        />
       )}
 
       {canUse ? (
@@ -261,9 +263,7 @@ export function Templates() {
       <div className="flex flex-col gap-4 px-4 pt-2 pb-6">
         {list.isPending && <ListSkeleton />}
         {list.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load templates. Reload to try again.
-          </p>
+          <ErrorNote error={list.error} fallback="Couldn't load templates. Reload to try again." />
         )}
         {list.data && templates.length === 0 && (
           <p className="text-base text-muted-foreground">
@@ -321,9 +321,7 @@ export function Templates() {
           </div>
         )}
         {archive.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t archive that. Try again.
-          </p>
+          <ErrorNote error={archive.error} fallback="Couldn't archive that. Try again." />
         )}
       </div>
     </div>

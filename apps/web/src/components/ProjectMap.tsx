@@ -40,6 +40,7 @@ import {
 import { actorOf, useMe, managesTeam, useTeamTimeZone } from "@/lib/me";
 import { DUE_CHIP, DUE_TEXT, dueText, dueTone, STATUS_LABELS as TASK_STATUS } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 // React Flow is a large download that phones never use.
 const MapCanvas = lazy(() => import("@/components/MapCanvas"));
@@ -619,9 +620,7 @@ export function ProjectMap() {
         </p>
       )}
       {reorder.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t save the new order. Try again.
-        </p>
+        <ErrorNote error={reorder.error} fallback="Couldn't save the new order. Try again." />
       )}
       {tree.isPending && <ListSkeleton rows={5} />}
       {empty && <p className="text-base text-muted-foreground">{emptyText}</p>}

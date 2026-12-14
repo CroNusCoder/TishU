@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { ErrorNote } from "@/components/ErrorNote";
 
 type Person = { id: string; name: string };
 
@@ -334,9 +335,7 @@ export function Projects() {
         </p>
       )}
       {tree.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t load projects. Reload to try again.
-        </p>
+        <ErrorNote error={tree.error} fallback="Couldn't load projects. Reload to try again." />
       )}
 
       <ul className="flex max-w-3xl flex-col rounded-lg border border-border bg-card">

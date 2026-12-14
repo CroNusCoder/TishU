@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { blockedState, todayQuery } from "@/lib/checkins";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const textField = "rounded-md border border-border bg-background px-3 text-md text-foreground";
@@ -112,9 +113,10 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
         />
       </label>
       {post.isError && (
-        <p role="alert" className="text-sm text-danger">
-          That didn&apos;t post. Check your connection and try again.
-        </p>
+        <ErrorNote
+          error={post.error}
+          fallback="That didn't post. Check your connection and try again."
+        />
       )}
       <button
         type="submit"
@@ -249,9 +251,10 @@ export function CheckIn() {
       <div className="flex flex-col gap-[18px] px-4 pt-2 pb-6">
         {today.isPending && <ListSkeleton />}
         {today.isError && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn&apos;t load today&apos;s check-ins. Reload to try again.
-          </p>
+          <ErrorNote
+            error={today.error}
+            fallback="Couldn't load today's check-ins. Reload to try again."
+          />
         )}
 
         {/* Waits for the data, because the form starts from your own check-in. */}

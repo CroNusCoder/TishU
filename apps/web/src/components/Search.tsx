@@ -17,6 +17,7 @@ import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 type Filter = "all" | "tasks" | "guides" | "prompts" | "checkins" | "files";
 
@@ -182,11 +183,13 @@ export function Search() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-6">
         {search.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {search.error instanceof ApiError && search.error.status === 429
-              ? "That's a lot of searches. Wait a minute and try again."
-              : "Search didn't work. Check your connection and try again."}
-          </p>
+          <ErrorNote
+            error={search.error}
+            fallback="Search didn't work. Check your connection and try again."
+            {...(search.error instanceof ApiError && search.error.status === 429
+              ? { text: "That's a lot of searches. Wait a minute and try again." }
+              : {})}
+          />
         )}
         {query === "" && (
           <p className="text-base text-muted-foreground">

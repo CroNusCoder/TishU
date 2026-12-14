@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon } from "@/components/icons";
+import { ErrorNote } from "@/components/ErrorNote";
 import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -36,9 +37,6 @@ const secondary =
   "flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-border bg-background px-3 text-base font-semibold text-foreground no-underline hover:text-foreground disabled:cursor-default disabled:opacity-60";
 const danger =
   "flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-danger bg-danger-soft px-4 text-md font-semibold text-danger disabled:cursor-default disabled:opacity-60";
-
-const errorText = (error: unknown, fallback = "That didn't work. Try again.") =>
-  error instanceof ApiError && error.message ? error.message : fallback;
 
 export const wrapUpQuery = {
   queryKey: queryKeys.wrapUp,
@@ -68,11 +66,11 @@ function heldSummary(work: HandoverWork) {
 
 function TaskLine({ task }: { task: HandoverTask }) {
   return (
-    <li className="flex min-h-11 items-center justify-between gap-3 border-t border-muted py-2 first:border-t-0">
+    <li className="flex min-h-11 items-center justify-between gap-3 border-t border-muted first:border-t-0">
       <Link
         to="/tasks/$id"
         params={{ id: task.id }}
-        className="min-w-0 truncate text-base font-semibold text-foreground no-underline hover:underline"
+        className="block min-h-11 min-w-0 truncate py-2.5 text-base leading-6 font-semibold text-foreground no-underline hover:underline"
       >
         {task.title}
       </Link>
@@ -207,9 +205,7 @@ function NoteEditor({ work, onSaved }: { work: HandoverWork; onSaved: () => void
         </button>
       </div>
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(save.error, "Couldn't save the note. Try again.")}
-        </p>
+        <ErrorNote error={save.error} fallback={"Couldn't save the note. Try again."} />
       )}
     </form>
   );
@@ -412,9 +408,7 @@ export function HandoverWizard({
       </Link>
       {plan.isPending && <ListSkeleton />}
       {plan.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(plan.error, "Couldn't load their work. Reload to try again.")}
-        </p>
+        <ErrorNote error={plan.error} fallback={"Couldn't load their work. Reload to try again."} />
       )}
       {data && (
         <>
@@ -446,8 +440,7 @@ export function HandoverWizard({
                     <button
                       key={value}
                       type="button"
-                      role="radio"
-                      aria-checked={effectiveMode === value}
+                      aria-pressed={effectiveMode === value}
                       onClick={() => setMode(value)}
                       className={cn(
                         "min-h-11 cursor-pointer rounded-md border px-3 text-base font-semibold",
@@ -571,9 +564,7 @@ export function HandoverWizard({
               {submit.isPending ? "Working…" : verb}
             </button>
             {submit.isError && (
-              <p role="alert" className="text-sm text-danger">
-                {errorText(submit.error)}
-              </p>
+              <ErrorNote error={submit.error} fallback={"That didn't work. Try again."} />
             )}
           </section>
         </>

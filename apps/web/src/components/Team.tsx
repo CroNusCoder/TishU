@@ -23,6 +23,7 @@ import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
 import { managesSomeProject, useCan, useMe } from "@/lib/me";
+import { ErrorNote } from "@/components/ErrorNote";
 
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
 const card = "flex flex-col rounded-lg border border-border bg-card";
@@ -122,9 +123,10 @@ function DevicesSection() {
             To add a device, sign in with Google on it.
           </p>
           {(devices.isError || signOutDevice.isError || signOutOthers.isError) && (
-            <p role="alert" className="text-sm text-danger">
-              That didn&apos;t work. Check your connection and try again.
-            </p>
+            <ErrorNote
+              error={devices.error ?? signOutDevice.error ?? signOutOthers.error}
+              fallback="That didn't work. Check your connection and try again."
+            />
           )}
         </div>
       </div>
@@ -190,9 +192,7 @@ function MemberSettings({ settings }: { settings: TeamResponse["settings"] }) {
         </label>
       </div>
       {update.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t save that. Try again.
-        </p>
+        <ErrorNote error={update.error} fallback="Couldn't save that. Try again." />
       )}
     </section>
   );
@@ -327,9 +327,11 @@ function PreferencesCard() {
         </span>
       </div>
       {update.isError && (
-        <p role="alert" className="px-3.5 pb-3 text-sm text-danger">
-          Couldn&apos;t save that. Try again.
-        </p>
+        <ErrorNote
+          error={update.error}
+          fallback="Couldn't save that. Try again."
+          className="px-3.5 pb-3"
+        />
       )}
     </div>
   );
@@ -384,9 +386,7 @@ export function Team() {
 
       {team.isPending && <ListSkeleton className="max-w-md" />}
       {team.isError && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t load your team. Reload to try again.
-        </p>
+        <ErrorNote error={team.error} fallback="Couldn't load your team. Reload to try again." />
       )}
 
       <div className="flex flex-col gap-[22px] lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">

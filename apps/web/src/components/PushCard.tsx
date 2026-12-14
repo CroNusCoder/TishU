@@ -1,6 +1,7 @@
 import { BellIcon } from "@/components/icons";
 import { usePush } from "@/lib/push";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 /** "Allow notifications". It only asks when tapped, never on load. Shows nothing where push can't work. */
 export function PushCard({ joined = "this device" }: { joined?: string }) {
@@ -54,9 +55,10 @@ export function PushCard({ joined = "this device" }: { joined?: string }) {
         )}
       </div>
       {(allow.isError || turnOff.isError) && (
-        <p role="alert" className="text-sm text-danger">
-          That didn&apos;t work. Check your connection and try again.
-        </p>
+        <ErrorNote
+          error={allow.error ?? turnOff.error}
+          fallback="That didn't work. Check your connection and try again."
+        />
       )}
     </div>
   );

@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { type PickedSkill, skillRefsOf } from "@/lib/skills";
 import { guidesQuery } from "@/lib/guides";
 import { useMe, useTeamTimeZone } from "@/lib/me";
+import { ErrorNote } from "@/components/ErrorNote";
 
 type StepDraft = {
   day: string;
@@ -431,9 +432,10 @@ export function TemplateForm({ template }: { template?: Template }) {
         )}
 
         {save.isError && (
-          <p role="alert" className="text-sm text-danger">
-            That didn&apos;t save. Check your connection and try again.
-          </p>
+          <ErrorNote
+            error={save.error}
+            fallback="That didn't save. Check your connection and try again."
+          />
         )}
       </div>
 

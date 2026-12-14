@@ -96,6 +96,7 @@ jobs:
           name: e2e-${{ github.event.pull_request.number }}
           path: |
             tmp/*.png
+            tmp/polish/*.png
             test-results/
           if-no-files-found: ignore
           retention-days: 14

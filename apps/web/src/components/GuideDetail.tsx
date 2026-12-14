@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { guideProse, guideQuery, invalidateGuides } from "@/lib/guides";
 import { useTeamTimeZone } from "@/lib/me";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
 
 /** One guide: its text, where it lives, its versions. No design: it follows PromptDetail's layout. */
 export function GuideDetail({ id }: { id: string }) {
@@ -70,10 +71,11 @@ export function GuideDetail({ id }: { id: string }) {
 
       {query.isPending && <ListSkeleton className="px-5 pt-2" rows={3} />}
       {query.isError && (
-        <p role="alert" className="px-5 text-base text-danger">
-          We couldn&apos;t find that guide. It may have been archived, or it&apos;s in a project you
-          can&apos;t open.
-        </p>
+        <ErrorNote
+          error={query.error}
+          fallback="We couldn't find that guide. It may have been archived, or it's in a project you can't open."
+          className="px-5 text-base"
+        />
       )}
 
       {guide && (
@@ -156,9 +158,7 @@ export function GuideDetail({ id }: { id: string }) {
                       <div className="flex flex-col gap-3 border-t border-muted bg-background px-3.5 py-3">
                         {old.isPending && <ListSkeleton rows={2} />}
                         {old.isError && (
-                          <p role="alert" className="text-sm text-danger">
-                            Couldn&apos;t load that version.
-                          </p>
+                          <ErrorNote error={old.error} fallback="Couldn't load that version." />
                         )}
                         {old.data && <Markdown source={old.data.body} className={guideProse} />}
                         {guide.can.edit && old.data && (
@@ -197,9 +197,10 @@ export function GuideDetail({ id }: { id: string }) {
             </button>
           )}
           {(restore.isError || archive.isError) && (
-            <p role="alert" className="text-sm text-danger">
-              Couldn&apos;t save that. Try again.
-            </p>
+            <ErrorNote
+              error={restore.error ?? archive.error}
+              fallback="Couldn't save that. Try again."
+            />
           )}
         </div>
       )}
