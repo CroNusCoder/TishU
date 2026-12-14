@@ -90,10 +90,20 @@ test("the sidebar starts at exactly 768px", async ({ page }) => {
   await expect(checkins).toBeVisible();
 });
 
-test("/signin and /admin have routes; /signin has no navigation", async ({ page }) => {
+test("/signin and /admin have routes; /signin has no navigation", async ({ page, browser }) => {
+  const signedOut = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    baseURL: "http://localhost:5173",
+  });
+  const signinPage = await signedOut.newPage();
+  await signinPage.goto("/signin");
+  await expect(signinPage.getByRole("heading", { level: 1 })).toHaveText("Join your team");
+  await expect(signinPage.getByRole("navigation")).toHaveCount(0);
+  await signedOut.close();
+
+  // Signed in already: the sign-in screen sends them into the app.
   await page.goto("/signin");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
-  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page).toHaveURL(/localhost:5173\/$/);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Members");
 });

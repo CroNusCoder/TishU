@@ -10,15 +10,18 @@ const DAY = 24 * 60 * 60 * 1000;
 // Everything here has the same timestamp, and the app sorts by id, so ids must keep creation order.
 const ulid = monotonicFactory();
 
-export const SEED_TEAM_CODE = "KOVAAN-4821";
-
-/** The seeded owner. Locally, sign in as them with `POST /api/auth/dev` until Google sign-in arrives in step 1.06. */
+/**
+ * The seeded owner. Locally, "Continue with Google" opens a stand-in for Google (no Google client needed): sign in
+ * there with this address.
+ */
 export const SEED_OWNER_EMAIL = "owner@example.com";
 
 export function buildSeed(now: number) {
   const statements = [
     // Every team-owned row cascades from teams, so one delete empties them all.
     "DELETE FROM teams;",
+    // Accounts aren't owned by a team. Seeded members link to fresh ones on their first sign-in.
+    "DELETE FROM users;",
     "DELETE FROM join_attempts;",
     "DELETE FROM cron_runs;",
     "DELETE FROM search_index;",
@@ -33,7 +36,6 @@ export function buildSeed(now: number) {
       slug,
       task_prefix: taskPrefixFromSlug(slug),
       timezone: DEFAULT_TIME_ZONE,
-      team_code: SEED_TEAM_CODE,
       changed_at: now,
       interns_can_edit_prompts: 1,
       interns_can_assign: 0,

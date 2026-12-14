@@ -596,7 +596,7 @@ describe("the devices API", () => {
       body: body(await fakeBrowser(), `gone-${team.internId}`),
       headers: auth,
     });
-    await call("/api/logout", { body: {}, headers: auth });
+    await call("/api/auth/signout", { body: {}, headers: auth });
     const rows = await db()
       .select()
       .from(pushSubscriptions)

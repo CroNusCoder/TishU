@@ -84,15 +84,7 @@ Ends every session on every device, including yours. Their push subscriptions go
 pnpm exec wrangler d1 execute DB --env production --remote --command "DELETE FROM sessions"
 ```
 
-Everyone needs a new code to get back in, and that includes the admins, so start with your own. It needs that environment's `CODE_PEPPER` in the terminal:
-
-```powershell
-$env:CODE_PEPPER = "<the value you saved>"
-pnpm admin:bootstrap --env production --reissue
-Remove-Item Env:CODE_PEPPER
-```
-
-That prints the team code and a new admin code. Join with them, then tap Regenerate next to everyone else on the Members screen.
+Everyone, you included, signs in again with **Continue with Google**. Nobody needs a new invite: their member rows stay linked to their Google accounts. Paired phones need pairing again.
 
 To end **one** person's access, you don't need this: revoke them on the Members screen.
 
@@ -122,7 +114,7 @@ Between steps 2 and 3 pushes fail, because the two keys don't match. Nothing els
 
 ## Rotate CODE_PEPPER
 
-The pepper protects member codes and pairing codes that haven't been used yet. Changing it **doesn't** sign anyone out. It only makes unused codes stop working.
+The pepper protects phone pairing codes that haven't been used yet. Changing it **doesn't** sign anyone out. It only makes unused pairing codes stop working.
 
 1. Generate a value, and save it somewhere safe. Each environment has its own:
    ```powershell
@@ -132,7 +124,7 @@ The pepper protects member codes and pairing codes that haven't been used yet. C
    ```powershell
    pnpm exec wrangler secret put CODE_PEPPER --env production
    ```
-3. On the Members screen, tap New code next to anyone still waiting to join.
+3. Anyone who was pairing a phone makes a new pairing code from the Team screen.
 
 If you think someone also got into the database, [sign everyone out](#sign-everyone-out) as well.
 

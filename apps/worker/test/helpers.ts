@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { monotonicFactory } from "ulid";
 import { newSession } from "../src/auth/sessions";
 import { getDb } from "../src/db/client";
-import { members, projectAccess, projects, sessions, teams } from "../src/db/schema";
+import { members, projectAccess, projects, sessions, teams, users } from "../src/db/schema";
 
 export const db = () => getDb(env);
 
@@ -20,10 +20,7 @@ type Role = "owner" | "admin" | "lead" | "member" | "guest";
 export async function makeTeam(teamName = "Team") {
   const now = Date.now();
   const teamId = ulid();
-  const teamCode = `${teamName.toUpperCase()}-${ulid().slice(-8)}`;
-  await db()
-    .insert(teams)
-    .values({ id: teamId, name: teamName, teamCode, changedAt: now, createdAt: now });
+  await db().insert(teams).values({ id: teamId, name: teamName, changedAt: now, createdAt: now });
 
   const addMember = async (
     name: string,
@@ -70,6 +67,8 @@ export type Options = { method?: string; body?: unknown; headers?: Record<string
 
 export function call(path: string, { method, body, headers }: Options = {}) {
   return exports.default.fetch(`https://tishu.test${path}`, {
+    // Sign-in answers with redirects; tests look at them rather than follow them.
+    redirect: "manual",
     method: method ?? (body === undefined ? "GET" : "POST"),
     headers: {
       ...(body !== undefined && { "content-type": "application/json" }),
@@ -79,24 +78,48 @@ export function call(path: string, { method, body, headers }: Options = {}) {
   });
 }
 
-/** Starts a real session for a member and returns its token. */
-export async function signIn(memberId: string) {
+/** The account behind a member, as if they had signed in with Google once. Made on first use. */
+export async function userFor(memberId: string) {
   const [member] = await db().select().from(members).where(eq(members.id, memberId));
   if (!member) throw new Error("No such member");
-  const session = await newSession({ teamId: member.teamId, memberId }, member.endsOn, Date.now());
+  if (member.userId) return { member, userId: member.userId };
+  const userId = ulid();
+  await db()
+    .insert(users)
+    .values({
+      id: userId,
+      googleSub: `sub-${userId}`,
+      email: member.email ?? `${userId.toLowerCase()}@example.com`,
+      name: member.name,
+      createdAt: Date.now(),
+    });
+  await db().update(members).set({ userId }).where(eq(members.id, memberId));
+  return { member: { ...member, userId }, userId };
+}
+
+/** Starts a real session for a member and returns its token. */
+export async function signIn(memberId: string) {
+  const { member, userId } = await userFor(memberId);
+  const session = await newSession(
+    { userId, teamId: member.teamId, memberId },
+    member.endsOn,
+    Date.now(),
+  );
   await db().insert(sessions).values(session.row);
   return session;
 }
 
-const tokens = new Map<string, string>();
+// Promises, so many calls at once for one member share one sign-in.
+const tokens = new Map<string, Promise<string>>();
 
 /** Calls the API as a member, using a Bearer token. */
 export async function as(memberId: string, path: string, options: Options = {}) {
-  let token = tokens.get(memberId);
-  if (!token) {
-    token = (await signIn(memberId)).token;
-    tokens.set(memberId, token);
+  let pending = tokens.get(memberId);
+  if (!pending) {
+    pending = signIn(memberId).then((session) => session.token);
+    tokens.set(memberId, pending);
   }
+  const token = await pending;
   return call(path, {
     ...options,
     headers: { ...options.headers, authorization: `Bearer ${token}` },

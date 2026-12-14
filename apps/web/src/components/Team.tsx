@@ -86,12 +86,17 @@ function DevicesSection() {
     mutationFn: () => api.post(pairingCodeResponseSchema, "/api/devices/pairing-code"),
     onSuccess: setPairing,
   });
+  const signedOut = async () => {
+    queryClient.clear();
+    await navigate({ to: "/signin", replace: true });
+  };
+  const signOut = useMutation({
+    mutationFn: () => api.post(okResponseSchema, "/api/auth/signout", {}),
+    onSuccess: signedOut,
+  });
   const signOutAll = useMutation({
     mutationFn: () => api.post(okResponseSchema, "/api/logout/all"),
-    onSuccess: async () => {
-      queryClient.clear();
-      await navigate({ to: "/signin", replace: true });
-    },
+    onSuccess: signedOut,
   });
 
   return (
@@ -112,6 +117,14 @@ function DevicesSection() {
             </button>
             <button
               type="button"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}
+              className="min-h-11 cursor-pointer rounded-md border border-border bg-card text-md font-semibold disabled:opacity-50"
+            >
+              Sign out
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const sure = window.confirm(
                   "Sign out on every device, including this one? You can sign in again with Google.",
@@ -124,7 +137,7 @@ function DevicesSection() {
             </button>
           </>
         )}
-        {(makeCode.isError || signOutAll.isError) && (
+        {(makeCode.isError || signOut.isError || signOutAll.isError) && (
           <p role="alert" className="text-sm text-danger">
             That didn&apos;t work. Check your connection and try again.
           </p>

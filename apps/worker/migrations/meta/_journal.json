@@ -50,6 +50,13 @@
       "when": 1797253570944,
       "tag": "0006_roles_and_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797255033821,
+      "tag": "0007_google_sign_in",
+      "breakpoints": true
     }
   ]
 }

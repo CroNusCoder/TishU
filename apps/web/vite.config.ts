@@ -49,6 +49,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:8787" },
+    // xfwd tells the Worker which address the browser is on, so Google sends people back here (local only).
+    proxy: { "/api": { target: "http://127.0.0.1:8787", xfwd: true } },
   },
 });

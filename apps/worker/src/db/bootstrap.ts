@@ -1,4 +1,10 @@
-import { formatTeamCode, normalizeEmail, slugFromName, taskPrefixFromSlug } from "@tishu/shared";
+import {
+  DEFAULT_TIME_ZONE,
+  isTimeZone,
+  normalizeEmail,
+  slugFromName,
+  taskPrefixFromSlug,
+} from "@tishu/shared";
 import { z } from "zod";
 import { ulid } from "ulid";
 
@@ -14,9 +20,6 @@ export const literal = (value: SqlValue) =>
 export const insert = (table: string, row: Record<string, SqlValue>) =>
   `INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(literal).join(", ")});`;
 
-const randomDigits = () =>
-  Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => String(n % 10)).join("");
-
 /**
  * Creates a team and its owner, invited by their Google address. Nothing secret is made: the owner signs in with
  * Google as that address (step 1.06).
@@ -25,6 +28,7 @@ export function buildBootstrap(input: {
   teamName: string;
   ownerName: string;
   ownerEmail: string;
+  timeZone: string;
   now: number;
 }) {
   const { teamName, ownerName, now } = input;
@@ -37,8 +41,7 @@ export function buildBootstrap(input: {
       name: teamName,
       slug,
       task_prefix: taskPrefixFromSlug(slug),
-      // Not shown or used any more; the column goes in step 1.06.
-      team_code: formatTeamCode(teamName, randomDigits()),
+      timezone: input.timeZone,
       changed_at: now,
       interns_can_edit_prompts: 1,
       interns_can_assign: 0,
@@ -93,6 +96,7 @@ export type BootstrapArgs = {
   teamName: string;
   ownerName: string;
   ownerEmail: string;
+  timeZone: string;
   setOwnerEmail: boolean;
 };
 
@@ -107,7 +111,13 @@ export function parseBootstrapArgs(argv: string[]): BootstrapArgs {
     const flag = args[i];
     if (flag === "--set-owner-email") {
       setOwnerEmail = true;
-    } else if (flag === "--env" || flag === "--team" || flag === "--owner" || flag === "--email") {
+    } else if (
+      flag === "--env" ||
+      flag === "--team" ||
+      flag === "--owner" ||
+      flag === "--email" ||
+      flag === "--timezone"
+    ) {
       const value = args[++i];
       if (value === undefined || value.startsWith("--")) throw new Error(`${flag} needs a value`);
       values.set(flag, value);
@@ -123,8 +133,11 @@ export function parseBootstrapArgs(argv: string[]): BootstrapArgs {
   if (email === undefined || !emailCheck.safeParse(normalizeEmail(email)).success) {
     throw new Error("--email must be the owner's Google address");
   }
+  const timeZone = values.get("--timezone") ?? DEFAULT_TIME_ZONE;
+  if (!isTimeZone(timeZone)) throw new Error("--timezone must be an IANA name, like Asia/Kolkata");
   return {
     env,
+    timeZone,
     teamName: values.get("--team") ?? "Kovaan",
     ownerName: values.get("--owner") ?? "Owner",
     ownerEmail: normalizeEmail(email),

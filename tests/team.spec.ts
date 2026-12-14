@@ -60,9 +60,9 @@ test("pair a second browser with a code, then sign out of both", async ({ browse
 
   await first.page.getByRole("button", { name: "Done" }).click();
   await first.page.getByRole("button", { name: "Sign out all my devices" }).click();
-  await expect(first.page).toHaveURL(/\/signin$/);
+  await expect(first.page).toHaveURL(/\/signin(\?.*)?$/);
   await second.reload();
-  await expect(second).toHaveURL(/\/signin$/);
+  await expect(second).toHaveURL(/\/signin(\?.*)?$/);
 
   await first.context.close();
   await secondContext.close();
@@ -178,7 +178,7 @@ test("an admin revokes someone from the Team screen", async ({ browser, page, re
   await expect(row).toHaveCount(0);
 
   await member.page.reload();
-  await expect(member.page).toHaveURL(/\/signin$/);
+  await expect(member.page).toHaveURL(/\/signin(\?.*)?$/);
   await member.context.close();
 });
 

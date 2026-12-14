@@ -8,7 +8,8 @@ import { requireAuth } from "./auth/sessions";
 import { errorMessage } from "./lib/errors";
 import { describeError } from "./lib/http";
 import { log, newRequestId, withRequestId } from "./lib/log";
-import { devSignIn, logout, me } from "./routes/auth";
+import { logout, me, signOut } from "./routes/auth";
+import { google } from "./routes/google";
 import { changes } from "./routes/changes";
 import { checkins } from "./routes/checkins";
 import { devices, pair } from "./routes/devices";
@@ -25,7 +26,8 @@ import { team } from "./routes/team";
 import { templates } from "./routes/templates";
 import type { AppEnv } from "./types";
 
-const PUBLIC_PATHS = ["/api/auth/dev", "/api/pair", "/api/health"];
+// Sign-in itself (/api/auth/*) can't need a session. Everything else under /api does, apart from these.
+const PUBLIC_PATHS = ["/api/pair", "/api/health"];
 
 // Room for the largest Quick Send clip. File uploads have their own limit, in routes/files.ts.
 const MAX_BODY_BYTES = 256 * 1024;
@@ -77,13 +79,21 @@ app.use("/api/*", (c, next) =>
 );
 app.use("/api/*", writeGuard);
 app.use("/api/*", async (c, next) => {
-  if (PUBLIC_PATHS.includes(c.req.path) || c.req.path.startsWith("/api/clip/")) return next();
+  const { path } = c.req;
+  if (
+    PUBLIC_PATHS.includes(path) ||
+    path.startsWith("/api/auth/") ||
+    path.startsWith("/api/clip/")
+  ) {
+    return next();
+  }
   return requireAuth(c, next);
 });
 
 app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
 app.route("/api/clip", quicksend);
-app.route("/api/auth/dev", devSignIn);
+app.route("/api/auth/google", google);
+app.route("/api/auth/signout", signOut);
 app.route("/api/me", me);
 app.route("/api/logout", logout);
 app.route("/api/pair", pair);

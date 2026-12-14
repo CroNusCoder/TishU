@@ -1,9 +1,5 @@
 import { z } from "zod";
-import { emailSchema, roleSchema } from "./members";
-
-/** Local development only, until Google sign-in (step 1.06): sign in as the member invited with this address. */
-export const devSignInRequestSchema = z.object({ email: emailSchema });
-export type DevSignInRequest = z.input<typeof devSignInRequestSchema>;
+import { roleSchema } from "./members";
 
 const signedInSchema = z.object({
   member: z.object({
@@ -16,6 +12,7 @@ const signedInSchema = z.object({
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
+/** What pairing a device answers with (step 1.07 moves pairing to accounts too). */
 export const signInResponseSchema = signedInSchema;
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
 

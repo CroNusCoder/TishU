@@ -1,4 +1,5 @@
-// Only the owner runs this: `pnpm admin:bootstrap --env <staging|production> --email <owner's Google address>`.
+// Only the owner runs this: `pnpm admin:bootstrap --env <staging|production> --team "<name>"
+// --timezone <IANA name> --email <owner's Google address>`.
 //
 // Creates the team and its owner in that environment. The owner then signs in with Google as that address.
 // With --set-owner-email, points the existing team's first owner at a new address instead: the way back in if the
@@ -55,6 +56,7 @@ if (existing) {
       teamName: args.teamName,
       ownerName: args.ownerName,
       ownerEmail: args.ownerEmail,
+      timeZone: args.timeZone,
       now,
     }),
   );

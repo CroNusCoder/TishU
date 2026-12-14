@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   bad_move: "That can't be moved there.",
   bad_origin: "That request came from another site, so it was blocked.",
   bad_ttl: "Pick one of the times offered.",
+  // Sign-in outcomes (step 1.06). They reach the sign-in screen in its address, not as API replies.
+  cancelled: "Sign-in was cancelled. Try again when you're ready.",
   file_size_unknown: "That file's size couldn't be read. Try again.",
   file_type: "That kind of file can't be uploaded.",
   forbidden: "You don't have access to that.",
@@ -25,10 +27,12 @@ const MESSAGES: Record<string, string> = {
   server_error: "Something went wrong on our side. Try again in a minute.",
   taken: "That's already taken.",
   too_large: "That's too big to send.",
+  too_many: "Too many sign-in tries. Wait a few minutes and try again.",
   too_many_attempts: "Too many tries. Wait a few minutes and try again.",
   too_many_searches: "Too many searches at once. Wait a moment and try again.",
   too_many_uploads: "Too many uploads at once. Wait a moment and try again.",
   unauthorized: "Sign in to continue.",
+  unavailable: "Sign-in isn't set up here yet.",
 };
 
 export function errorMessage(code: string) {

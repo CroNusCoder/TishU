@@ -8,4 +8,6 @@ const file = ".wrangler/seed.sql";
 writeFileSync(file, buildSeed(Date.now()).join("\n"));
 execSync(`pnpm exec wrangler d1 execute DB --local --file=${file}`, { stdio: "inherit" });
 
-console.log(`\nSigned out? Open /signin locally and sign in as ${SEED_OWNER_EMAIL}.\n`);
+console.log(
+  `\nSigned out? Open /signin locally and choose Continue with Google and use ${SEED_OWNER_EMAIL}.\n`,
+);
