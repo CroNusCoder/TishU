@@ -1,9 +1,7 @@
 import {
   createCommentResponseSchema,
   FILE_PICKER_ACCEPT,
-  fileBadge,
   formatDueIn,
-  formatFileSize,
   formatZonedDateTime,
   formatZonedTime,
   idResponseSchema,
@@ -33,6 +31,7 @@ import {
   MoreIcon,
   PaperclipIcon,
 } from "@/components/icons";
+import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -40,7 +39,7 @@ import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { uploadFile, UploadError } from "@/lib/files";
 import { guideProse } from "@/lib/guides";
-import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { DUE_TEXT, dueTone, invalidateTask, STATUS_LABELS, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -576,11 +575,6 @@ function useUpload(taskId: string) {
   });
 }
 
-function fileBadgeTone(type: string) {
-  if (type === "application/pdf") return "bg-danger-soft text-danger";
-  return type.startsWith("image/") ? "bg-accent text-link" : "bg-muted text-secondary-foreground";
-}
-
 function FilesBlock({
   task,
   upload,
@@ -603,35 +597,25 @@ function FilesBlock({
       <h2 className={sectionTitle}>Files</h2>
       <div className="flex flex-col gap-2">
         {task.files.map((file) => {
-          const canDelete = managesTeam(me) || file.uploadedBy === me?.member.id;
+          const mine = file.uploadedBy === me?.member.id;
+          // The server decides too: the uploader until it's handed in for review, or anyone who may edit the task.
+          const canDelete = task.can.edit || (mine && !file.submissionId);
           return (
             <div
               key={file.id}
               data-testid="file"
               className="flex items-center gap-2.5 rounded-md border border-border px-3 py-2.5"
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex size-[34px] flex-none items-center justify-center rounded-sm text-[10px] font-bold",
-                  fileBadgeTone(file.type),
-                )}
-              >
-                {fileBadge(file.filename)}
-              </span>
-              <a
-                href={`/api/files/${file.id}`}
-                target={file.type.startsWith("image/") ? "_blank" : undefined}
-                rel="noopener"
-                className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-foreground no-underline hover:text-foreground"
-              >
-                <span className="truncate text-base font-medium">{file.filename}</span>
-                <span className="text-xs text-muted-foreground">
-                  {formatFileSize(file.size)} ·{" "}
-                  {file.uploadedBy === me?.member.id ? "You" : file.uploadedByName} ·{" "}
-                  {commentTime(file.createdAt, now, timeZone)}
-                </span>
-              </a>
+              <FileLink
+                file={file}
+                detail={
+                  <>
+                    {mine ? "You" : file.uploadedByName} ·{" "}
+                    {commentTime(file.createdAt, now, timeZone)}
+                    {file.submissionId && " · Handed in"}
+                  </>
+                }
+              />
               {canDelete && (
                 <button
                   type="button"

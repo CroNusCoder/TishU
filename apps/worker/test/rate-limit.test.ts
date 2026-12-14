@@ -128,6 +128,20 @@ describe("security headers", () => {
     expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000");
   });
 
+  it("the Worker adds the same page headers as _headers, so pages keep them with the Worker in front", async () => {
+    const { PAGE_HEADERS } = await import("../src/page-headers");
+    for (const [name, value] of Object.entries(PAGE_HEADERS)) {
+      expect(pageHeaders).toContain(`${name}: ${value}`);
+    }
+    const lines = pageHeaders.split("\n").filter((line) => /^\s+\S+:/.test(line));
+    expect(lines).toHaveLength(Object.keys(PAGE_HEADERS).length);
+    const res = await call("/tasks");
+    expect(res.headers.get("content-security-policy")).toBe(
+      PAGE_HEADERS["Content-Security-Policy"],
+    );
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+
   it("pages get a strict CSP from _headers: no inline script, no other origins", () => {
     const csp = /Content-Security-Policy: (.*)/.exec(pageHeaders)?.[1] ?? "";
     expect(csp).toContain("default-src 'none'");

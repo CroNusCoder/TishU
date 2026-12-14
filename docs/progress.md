@@ -38,7 +38,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.03 · Reminders, daily summary and nudges
 - [x] 2.04 · Prompts
 - [x] 2.05 · Prompt results
-- [ ] 2.06 · Attachments
+- [x] 2.06 · Attachments
 - [ ] 2.07 · Search
 - [ ] 2.08 · Calendar and availability
 - [ ] 2.09 · Templates and playbooks

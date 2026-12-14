@@ -20,7 +20,7 @@ import {
   setTaskGuidesRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, asc, count, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
@@ -360,6 +360,7 @@ tasks.get("/:id", async (c) => {
           uploadedBy: attachments.uploadedBy,
           uploadedByName: members.name,
           createdAt: attachments.createdAt,
+          submissionId: attachments.submissionId,
         })
         .from(attachments)
         .innerJoin(members, eq(members.id, attachments.uploadedBy))
@@ -598,12 +599,30 @@ tasks.post("/:id/submit", async (c) => {
       ),
   ]);
   const round = (rounds?.n ?? 0) + 1;
+  const submissionId = ulid(now);
+
+  // Files handed in must be on this task, uploaded by the person handing in, and not handed in before.
+  if (body.fileIds.length > 0) {
+    const handedIn = await db
+      .select({ id: attachments.id })
+      .from(attachments)
+      .where(
+        and(
+          eq(attachments.teamId, auth.team.id),
+          eq(attachments.taskId, task.id),
+          eq(attachments.uploadedBy, actor.id),
+          isNull(attachments.submissionId),
+          inArray(attachments.id, body.fileIds),
+        ),
+      );
+    if (handedIn.length !== body.fileIds.length) throw apiError(400, "bad_files");
+  }
 
   await db
     .batch([
       // Goes first: a second hand-in racing this one for the same round fails here, before the task changes.
       db.insert(submissions).values({
-        id: ulid(now),
+        id: submissionId,
         teamId: auth.team.id,
         taskId: task.id,
         memberId: actor.id,
@@ -616,8 +635,24 @@ tasks.post("/:id/submit", async (c) => {
         .update(tasksTable)
         .set({ status: "submitted", doneAt: null, updatedAt: now })
         .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+      db
+        .update(attachments)
+        .set({ submissionId })
+        .where(
+          and(
+            eq(attachments.teamId, auth.team.id),
+            eq(attachments.taskId, task.id),
+            eq(attachments.uploadedBy, actor.id),
+            isNull(attachments.submissionId),
+            inArray(attachments.id, body.fileIds.length > 0 ? body.fileIds : [""]),
+          ),
+        ),
       touchTeam(db, auth.team.id, now),
-      audit(db, auth, "task.submitted", task.id, now, { round, links: body.links.length }),
+      audit(db, auth, "task.submitted", task.id, now, {
+        round,
+        links: body.links.length,
+        ...(body.fileIds.length > 0 && { files: body.fileIds.length }),
+      }),
       // Handed in, so the deadline reminders stop.
       ...rewriteReminders(db, { ...task, status: "submitted" }, now),
     ])

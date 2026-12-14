@@ -8,12 +8,17 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    // Every request reaches the Worker first, so the files hostname (step 2.06) can refuse to serve pages. The
+    // Worker hands everything else on the app's hostname to ASSETS.
+    "binding": "ASSETS",
+    "run_worker_first": true,
   },
   "observability": { "enabled": true },
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ENVIRONMENT": "local",
+    // Step 2.06: files download from here only. *.localhost reaches this machine in every browser.
+    "FILES_ORIGIN": "http://files.localhost:8787",
     "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
     "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
   },
@@ -45,6 +50,8 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "staging",
+        // Set to "https://files-staging.<domain>" once that hostname is connected (docs/deploy-setup.md).
+        "FILES_ORIGIN": "",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
         "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
       },
@@ -84,6 +91,8 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",
+        // Set to "https://files.<domain>" once that hostname is connected (docs/deploy-setup.md).
+        "FILES_ORIGIN": "",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
         "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
       },

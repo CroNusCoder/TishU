@@ -1,7 +1,7 @@
 // Creates the local-only secrets file on first run, and adds any local secret it's missing. It is gitignored, and
 // its values are never printed.
 /* global console */
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -27,6 +27,11 @@ if (!has("VAPID_PRIVATE_KEY")) {
     .toString("base64url");
   lines.push(`VAPID_PUBLIC_KEY=${publicKey}`);
   lines.push(`VAPID_PRIVATE_KEY=${pair.privateKey.export({ format: "jwk" }).d}`);
+}
+
+// Signs the short-lived download links for the files hostname (step 2.06).
+if (!has("FILES_SIGNING_KEY")) {
+  lines.push(`FILES_SIGNING_KEY=${randomBytes(32).toString("base64url")}`);
 }
 
 if (lines.length > 0) {

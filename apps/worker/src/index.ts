@@ -6,7 +6,10 @@ import { isFileUpload, writeGuard } from "./auth/guards";
 import { scheduled } from "./cron";
 import { requireAuth } from "./auth/sessions";
 import { errorMessage } from "./lib/errors";
+import { filesHost } from "./files-host";
+import { isFilesHost } from "./files-link";
 import { describeError } from "./lib/http";
+import { withPageHeaders } from "./page-headers";
 import { log, newRequestId, withRequestId } from "./lib/log";
 import { limitByIp, limitBySession, limitPublic } from "./lib/rate-limit";
 import { logout, me, signOut } from "./routes/auth";
@@ -137,4 +140,22 @@ app.onError((error, c) => {
 // Named so the security gate test can list every route (test/routes.test.ts).
 export { app };
 export { PushBatches } from "./push-batches";
-export default { fetch: app.fetch, scheduled };
+
+/**
+ * Every request reaches the Worker first (wrangler.jsonc). The files hostname gets only signed file links; the app's
+ * hostname never serves file bytes (its /f/ paths are a 404), keeps /api for the API and hands the rest to the
+ * built web app.
+ */
+export async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  if (isFilesHost(url, env)) return filesHost.fetch(request, env, ctx);
+  // Anything that looks like the API, in any case or with doubled slashes, goes to the API and gets its 404s,
+  // never the web app's index page.
+  if (/^\/+api(\/|$)/i.test(url.pathname)) return app.fetch(request, env, ctx);
+  if (url.pathname === "/f" || url.pathname.startsWith("/f/")) {
+    return withPageHeaders(new Response("Not found", { status: 404 }), env.ENVIRONMENT === "local");
+  }
+  return withPageHeaders(await env.ASSETS.fetch(request), env.ENVIRONMENT === "local");
+}
+
+export default { fetch: route, scheduled } satisfies ExportedHandler<Env>;
