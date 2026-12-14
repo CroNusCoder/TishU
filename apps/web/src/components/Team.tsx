@@ -372,6 +372,8 @@ export function Team() {
   const seesSkills = useCan("tag_skills");
   // Step 3.01: the Claude connector is for owners and admins.
   const usesConnector = useCan("use_connector");
+  // Step 3.02: last week's review, for everyone but guests.
+  const seesReview = useCan("see_weekly_review");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -444,6 +446,14 @@ export function Team() {
                   className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
                 >
                   Certificates and portfolio
+                </Link>
+              )}
+              {seesReview && (
+                <Link
+                  to="/review"
+                  className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
+                >
+                  Weekly review
                 </Link>
               )}
             </section>

@@ -583,9 +583,13 @@ describe("each team on its own clock (step 2.03)", () => {
       Object.fromEntries(
         (await teamJobs(db(), team.teamId)).map((job) => [job.name.split(":")[2], job.at]),
       );
-    expect(await jobs(kolkata)).toEqual({ day: at("09:00"), summary: at("09:00") });
+    expect(await jobs(kolkata)).toEqual({
+      day: at("09:00"),
+      summary: at("09:00"),
+      review: at("09:00"),
+    });
     // 9 AM in Kolkata is 11:30 PM in New York: its day's jobs ran, and its summary isn't due.
-    expect(await jobs(newYork)).toEqual({ day: at("09:00") });
+    expect(await jobs(newYork)).toEqual({ day: at("09:00"), review: at("09:00") });
     expect(zonedDay(at("09:00"), NY)).toBe("2026-06-09");
   });
 

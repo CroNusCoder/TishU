@@ -35,6 +35,8 @@ import { Route as AppHandoverIdRouteImport } from './routes/_app/handover.$id'
 import { Route as AppPromptsIndexRouteImport } from './routes/_app/prompts.index'
 import { Route as AppPromptsIdRouteImport } from './routes/_app/prompts.$id'
 import { Route as AppPromptsNewRouteImport } from './routes/_app/prompts.new'
+import { Route as AppReviewIndexRouteImport } from './routes/_app/review.index'
+import { Route as AppReviewIdRouteImport } from './routes/_app/review.$id'
 import { Route as AppTasksIndexRouteImport } from './routes/_app/tasks.index'
 import { Route as AppTasksIdRouteImport } from './routes/_app/tasks.$id'
 import { Route as AppTasksCalendarRouteImport } from './routes/_app/tasks.calendar'
@@ -177,6 +179,16 @@ const AppPromptsNewRoute = AppPromptsNewRouteImport.update({
   path: '/prompts/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReviewIndexRoute = AppReviewIndexRouteImport.update({
+  id: '/review/',
+  path: '/review/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReviewIdRoute = AppReviewIdRouteImport.update({
+  id: '/review/$id',
+  path: '/review/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTasksIndexRoute = AppTasksIndexRouteImport.update({
   id: '/tasks/',
   path: '/tasks/',
@@ -261,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/handover/$id': typeof AppHandoverIdRoute
   '/prompts/$id': typeof AppPromptsIdRoute
   '/prompts/new': typeof AppPromptsNewRoute
+  '/review/$id': typeof AppReviewIdRoute
   '/tasks/$id': typeof AppTasksIdRoute
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
@@ -268,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/certificates/': typeof AppCertificatesIndexRoute
   '/guides/': typeof AppGuidesIndexRoute
   '/prompts/': typeof AppPromptsIndexRoute
+  '/review/': typeof AppReviewIndexRoute
   '/tasks/': typeof AppTasksIndexRoute
   '/templates/': typeof AppTemplatesIndexRoute
   '/admin/handover/$id': typeof AppAdminHandoverIdRoute
@@ -300,6 +314,7 @@ export interface FileRoutesByTo {
   '/handover/$id': typeof AppHandoverIdRoute
   '/prompts/$id': typeof AppPromptsIdRoute
   '/prompts/new': typeof AppPromptsNewRoute
+  '/review/$id': typeof AppReviewIdRoute
   '/tasks/$id': typeof AppTasksIdRoute
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
@@ -307,6 +322,7 @@ export interface FileRoutesByTo {
   '/certificates': typeof AppCertificatesIndexRoute
   '/guides': typeof AppGuidesIndexRoute
   '/prompts': typeof AppPromptsIndexRoute
+  '/review': typeof AppReviewIndexRoute
   '/tasks': typeof AppTasksIndexRoute
   '/templates': typeof AppTemplatesIndexRoute
   '/admin/handover/$id': typeof AppAdminHandoverIdRoute
@@ -341,6 +357,7 @@ export interface FileRoutesById {
   '/_app/handover/$id': typeof AppHandoverIdRoute
   '/_app/prompts/$id': typeof AppPromptsIdRoute
   '/_app/prompts/new': typeof AppPromptsNewRoute
+  '/_app/review/$id': typeof AppReviewIdRoute
   '/_app/tasks/$id': typeof AppTasksIdRoute
   '/_app/tasks/calendar': typeof AppTasksCalendarRoute
   '/_app/tasks/new': typeof AppTasksNewRoute
@@ -348,6 +365,7 @@ export interface FileRoutesById {
   '/_app/certificates/': typeof AppCertificatesIndexRoute
   '/_app/guides/': typeof AppGuidesIndexRoute
   '/_app/prompts/': typeof AppPromptsIndexRoute
+  '/_app/review/': typeof AppReviewIndexRoute
   '/_app/tasks/': typeof AppTasksIndexRoute
   '/_app/templates/': typeof AppTemplatesIndexRoute
   '/_app/admin_/handover/$id': typeof AppAdminHandoverIdRoute
@@ -382,6 +400,7 @@ export interface FileRouteTypes {
     | '/handover/$id'
     | '/prompts/$id'
     | '/prompts/new'
+    | '/review/$id'
     | '/tasks/$id'
     | '/tasks/calendar'
     | '/tasks/new'
@@ -389,6 +408,7 @@ export interface FileRouteTypes {
     | '/certificates/'
     | '/guides/'
     | '/prompts/'
+    | '/review/'
     | '/tasks/'
     | '/templates/'
     | '/admin/handover/$id'
@@ -421,6 +441,7 @@ export interface FileRouteTypes {
     | '/handover/$id'
     | '/prompts/$id'
     | '/prompts/new'
+    | '/review/$id'
     | '/tasks/$id'
     | '/tasks/calendar'
     | '/tasks/new'
@@ -428,6 +449,7 @@ export interface FileRouteTypes {
     | '/certificates'
     | '/guides'
     | '/prompts'
+    | '/review'
     | '/tasks'
     | '/templates'
     | '/admin/handover/$id'
@@ -461,6 +483,7 @@ export interface FileRouteTypes {
     | '/_app/handover/$id'
     | '/_app/prompts/$id'
     | '/_app/prompts/new'
+    | '/_app/review/$id'
     | '/_app/tasks/$id'
     | '/_app/tasks/calendar'
     | '/_app/tasks/new'
@@ -468,6 +491,7 @@ export interface FileRouteTypes {
     | '/_app/certificates/'
     | '/_app/guides/'
     | '/_app/prompts/'
+    | '/_app/review/'
     | '/_app/tasks/'
     | '/_app/templates/'
     | '/_app/admin_/handover/$id'
@@ -671,6 +695,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPromptsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/review/': {
+      id: '/_app/review/'
+      path: '/review'
+      fullPath: '/review/'
+      preLoaderRoute: typeof AppReviewIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/review/$id': {
+      id: '/_app/review/$id'
+      path: '/review/$id'
+      fullPath: '/review/$id'
+      preLoaderRoute: typeof AppReviewIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/': {
       id: '/_app/tasks/'
       path: '/tasks'
@@ -776,6 +814,7 @@ interface AppRouteChildren {
   AppHandoverIdRoute: typeof AppHandoverIdRoute
   AppPromptsIdRoute: typeof AppPromptsIdRoute
   AppPromptsNewRoute: typeof AppPromptsNewRoute
+  AppReviewIdRoute: typeof AppReviewIdRoute
   AppTasksIdRoute: typeof AppTasksIdRoute
   AppTasksCalendarRoute: typeof AppTasksCalendarRoute
   AppTasksNewRoute: typeof AppTasksNewRoute
@@ -783,6 +822,7 @@ interface AppRouteChildren {
   AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute
   AppGuidesIndexRoute: typeof AppGuidesIndexRoute
   AppPromptsIndexRoute: typeof AppPromptsIndexRoute
+  AppReviewIndexRoute: typeof AppReviewIndexRoute
   AppTasksIndexRoute: typeof AppTasksIndexRoute
   AppTemplatesIndexRoute: typeof AppTemplatesIndexRoute
   AppAdminHandoverIdRoute: typeof AppAdminHandoverIdRoute
@@ -811,6 +851,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppHandoverIdRoute: AppHandoverIdRoute,
   AppPromptsIdRoute: AppPromptsIdRoute,
   AppPromptsNewRoute: AppPromptsNewRoute,
+  AppReviewIdRoute: AppReviewIdRoute,
   AppTasksIdRoute: AppTasksIdRoute,
   AppTasksCalendarRoute: AppTasksCalendarRoute,
   AppTasksNewRoute: AppTasksNewRoute,
@@ -818,6 +859,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCertificatesIndexRoute: AppCertificatesIndexRoute,
   AppGuidesIndexRoute: AppGuidesIndexRoute,
   AppPromptsIndexRoute: AppPromptsIndexRoute,
+  AppReviewIndexRoute: AppReviewIndexRoute,
   AppTasksIndexRoute: AppTasksIndexRoute,
   AppTemplatesIndexRoute: AppTemplatesIndexRoute,
   AppAdminHandoverIdRoute: AppAdminHandoverIdRoute,

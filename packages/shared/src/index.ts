@@ -30,6 +30,7 @@ export * from "./team";
 export * from "./templates";
 export * from "./timezone";
 export * from "./waitlist";
+export * from "./weekly-review";
 
 import { z } from "zod";
 

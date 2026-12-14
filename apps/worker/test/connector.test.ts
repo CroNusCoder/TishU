@@ -1,7 +1,15 @@
 import { exports } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { auditLog, connectorGrants, connectorTokens, members, tasks } from "../src/db/schema";
+import { ulid } from "ulid";
+import {
+  auditLog,
+  connectorGrants,
+  connectorTokens,
+  members,
+  tasks,
+  weeklyReviews,
+} from "../src/db/schema";
 import { as, call, db, errorBody, makeTeam, randomIp } from "./helpers";
 
 /**
@@ -654,6 +662,41 @@ describe("tools", () => {
     expect(res.isError).toBe(false);
     expect(res.text).toContain("Has email");
     expect(res.text).not.toContain("secret.person");
+  });
+
+  it("reads the weekly review, drafts included, and says when there is none", async () => {
+    const team = await makeTeam();
+    const { tokens } = await connect(team.adminId);
+    const none = await tool(tokens.access_token, "get_weekly_review");
+    expect(none.isError).toBe(false);
+    expect(none.text).toContain("There is no weekly review yet");
+    const reviewId = ulid();
+    await db()
+      .insert(weeklyReviews)
+      .values({
+        id: reviewId,
+        teamId: team.teamId,
+        weekStart: "2026-11-30",
+        compiledAt: Date.now(),
+        notesMd: "Keep going",
+        facts: {
+          version: 1,
+          approved: [{ projectId: team.projectA, memberId: team.internId, count: 2, firstTime: 1 }],
+          slipped: [],
+          slippedCut: false,
+          red: [],
+          blocked: [],
+          noCheckins: [team.memberId],
+        },
+      });
+    const res = await tool(tokens.access_token, "get_weekly_review", { week: "2026-11-30" });
+    expect(res.isError).toBe(false);
+    expect(res.text).toContain("still a draft");
+    expect(res.text).toContain("Intern");
+    expect(res.text).toContain("Keep going");
+    expect(res.text).toContain(`/review/${reviewId}`);
+    const missing = await tool(tokens.access_token, "get_weekly_review", { week: "2026-11-23" });
+    expect(missing.text).toContain("no review for the week starting 2026-11-23");
   });
 
   it("pages long lists", async () => {

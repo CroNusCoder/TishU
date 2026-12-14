@@ -50,7 +50,8 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
       members_can_edit_prompts: 1,
       members_can_assign: 0,
       members_can_write_guides: 0,
-      created_at: now,
+      // Started a few weeks back, so the cron puts last week's review together (step 3.02).
+      created_at: now - 60 * DAY,
     }),
   );
 
