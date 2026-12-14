@@ -23,7 +23,7 @@ test.afterEach(async ({ request }) => {
 async function leaver(browser: Browser, request: APIRequestContext) {
   const made = await request.post("/api/projects", {
     headers: ORIGIN,
-    data: { name: `Handover desk ${Date.now()}`, status: "active" },
+    data: { name: `Handover desk ${Date.now()}`, status: "live" },
   });
   expect(made.status()).toBe(201);
   const { id: projectId } = (await made.json()) as { id: string };
