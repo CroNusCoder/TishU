@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BOARD_COLUMNS,
   cardAction,
+  homeAction,
   dueText,
   dueTone,
   filterOptions,
@@ -113,6 +114,42 @@ describe("board columns", () => {
     }
     expect(inColumn("doing", "changes_requested")).toBe(true);
     expect(inColumn("review", "submitted")).toBe(true);
+  });
+});
+
+describe("homeAction", () => {
+  const intern = person("m-intern", "member");
+  const boss = person("m-boss", "owner");
+  const reviewed = { assigneeId: "m-intern", createdBy: "m-boss", reviewerId: "m-boss" };
+
+  it("lets the assignee hand in a to-do from Home when someone else checks it", () => {
+    expect(homeAction(intern, task({ ...reviewed, status: "todo" }))).toEqual({
+      kind: "open",
+      label: "Hand in",
+    });
+    expect(homeAction(intern, task({ ...reviewed, status: "doing" }))).toEqual({
+      kind: "open",
+      label: "Hand in",
+    });
+  });
+
+  it("ticks a to-do done when nobody reviews it, and gives the reviewer the tick too", () => {
+    expect(homeAction(intern, task({ ...reviewed, reviewerId: null, status: "todo" }))).toEqual({
+      kind: "status",
+      label: "Mark done",
+      status: "done",
+    });
+    expect(homeAction(boss, task({ ...reviewed, status: "todo" }))).toEqual({
+      kind: "status",
+      label: "Mark done",
+      status: "done",
+    });
+  });
+
+  it("offers nothing on someone else's to-do that the member can't finish", () => {
+    expect(
+      homeAction(intern, task({ ...reviewed, assigneeId: "m-other", status: "todo" })),
+    ).toBeNull();
   });
 });
 

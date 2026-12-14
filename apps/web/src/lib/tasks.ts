@@ -88,6 +88,21 @@ export function cardAction(
   }
 }
 
+/**
+ * Home shows only the step that finishes a task: the tick box, or Hand in when someone else checks the work. Work not
+ * started yet can be finished straight from Home too, so a to-do gets the same step it would get once started.
+ */
+export function homeAction(
+  actor: Actor | null,
+  task: Pick<TaskSummary, "status" | "projectId" | "createdBy" | "assigneeId" | "reviewerId">,
+): CardAction | null {
+  if (task.status === "todo") {
+    const next = cardAction(actor, { ...task, status: "doing" });
+    if (next && !(next.kind === "status" && next.status !== "done")) return next;
+  }
+  return cardAction(actor, task);
+}
+
 /** Days are the team's days: pass the team's timezone (screens get it from `useTeamTimeZone`). */
 export function dueTone(
   task: Pick<TaskSummary, "status" | "dueAt">,

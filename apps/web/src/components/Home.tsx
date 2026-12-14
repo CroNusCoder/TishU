@@ -30,7 +30,7 @@ import { api } from "@/lib/api";
 import { ListSkeleton } from "@/components/Skeleton";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
-import { type CardAction, cardAction, useSetTaskStatus } from "@/lib/tasks";
+import { type CardAction, homeAction, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
 export const homeQuery = {
@@ -303,7 +303,7 @@ export function Home() {
                     task={task}
                     due={section.due(task)}
                     color={section.color}
-                    action={cardAction(actor, task)}
+                    action={homeAction(actor, task)}
                     onAction={(action) => act(task, action)}
                   />
                 ))}

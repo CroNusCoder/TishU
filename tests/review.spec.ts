@@ -68,7 +68,10 @@ test("member submits, reviewer asks for changes, member resubmits, reviewer appr
   // The member hands in from the task, with one checklist item still open.
   const member = intern.page;
   await member.goto(`/tasks/${id}`);
-  await member.getByRole("checkbox", { name: "Reverse a list" }).check();
+  // The tick waits for the server before the box changes, so click and then wait for it rather than `check()`.
+  const reverse = member.getByRole("checkbox", { name: "Reverse a list" });
+  await reverse.click();
+  await expect(reverse).toBeChecked();
   await expect(member.getByTestId("checklist-warning")).toHaveText(
     "1 checklist item is still open. You can hand in anyway.",
   );
