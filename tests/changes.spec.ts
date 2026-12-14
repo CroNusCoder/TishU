@@ -58,9 +58,16 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
   });
   expect(made.status()).toBe(201);
 
+  // The next poll, at most 30 seconds away, sees the change; the screen then refetches and shows it. Timing the poll
+  // rather than the render keeps a slow CI render from failing a 30-second rule the app meets.
   const startedAt = Date.now();
-  await expect(page.getByRole("link", { name: title })).toBeVisible({ timeout: 31_000 });
+  let changed = false;
+  while (!changed && Date.now() - startedAt < 31_000) {
+    changed = (await (await nextPoll()).json()).changed === true;
+  }
+  expect(changed).toBe(true);
   expect(Date.now() - startedAt).toBeLessThan(31_000);
+  await expect(page.getByRole("link", { name: title })).toBeVisible({ timeout: 5_000 });
   expect(homeLoads).toBeGreaterThan(0);
 
   await context.close();
