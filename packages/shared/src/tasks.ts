@@ -15,11 +15,27 @@ const detailsSchema = z.string().trim().max(10_000).nullable();
 const dueAtSchema = z.number().int().positive().nullable();
 const labelSchema = z.string().trim().min(1).max(200);
 
+/** A task's short name, its team's prefix and its number, as in KOV-42 (step 1.10). */
+export const taskKey = (prefix: string | null, number: number) => `${prefix ?? "TSK"}-${number}`;
+
+/** KOV-42 in a path: 2 to 4 capitals, a dash, a number. Lower case is accepted and read as capitals. */
+export const taskKeySchema = z
+  .string()
+  .regex(/^[A-Za-z]{2,4}-[1-9][0-9]{0,8}$/)
+  .transform((value) => {
+    const [prefix = "", number = "0"] = value.toUpperCase().split("-");
+    return { prefix, number: Number(number) };
+  });
+
 export const createTaskRequestSchema = z.object({
   projectId: idSchema,
   title: titleSchema,
   details: detailsSchema.optional(),
+  /** Markdown: what the finished work looks like. */
+  doneExample: detailsSchema.optional(),
   assigneeId: idSchema.nullable().optional(),
+  /** Who checks the work. Left out, it's the person creating the task. */
+  reviewerId: idSchema.nullable().optional(),
   priority: taskPrioritySchema.optional(),
   dueAt: dueAtSchema.optional(),
   promptVersionId: idSchema.nullable().optional(),
@@ -36,7 +52,9 @@ export const updateTaskRequestSchema = z
     projectId: idSchema.optional(),
     title: titleSchema.optional(),
     details: detailsSchema.optional(),
+    doneExample: detailsSchema.optional(),
     assigneeId: idSchema.nullable().optional(),
+    reviewerId: idSchema.nullable().optional(),
     priority: taskPrioritySchema.optional(),
     dueAt: dueAtSchema.optional(),
     promptVersionId: idSchema.nullable().optional(),
@@ -49,6 +67,7 @@ export type UpdateTaskRequest = z.input<typeof updateTaskRequestSchema>;
 
 export const createTaskResponseSchema = z.object({
   id: z.string(),
+  key: z.string(),
   assigneeId: z.string().nullable(),
 });
 
@@ -64,6 +83,9 @@ export const listTasksQuerySchema = z
 
 export const taskSummarySchema = z.object({
   id: z.string(),
+  /** Its number on the team, shown with the prefix as `key`, such as KOV-42. */
+  number: z.number(),
+  key: z.string(),
   title: z.string(),
   status: taskStatusSchema,
   priority: taskPrioritySchema,
@@ -111,6 +133,9 @@ export type TaskComment = z.infer<typeof commentSchema>;
 
 export const taskDetailSchema = taskSummarySchema.extend({
   details: z.string().nullable(),
+  doneExample: z.string().nullable(),
+  reviewerId: z.string().nullable(),
+  reviewerName: z.string().nullable(),
   createdByName: z.string(),
   /** Names from the top of the tree down, leaving out anything this member can't see. */
   projectPath: z.array(z.string()),

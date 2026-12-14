@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
+  dueBucketIn,
+  homeWeekEnd,
   endOfIstDay,
   isTimeZone,
   istDay,
@@ -189,5 +192,27 @@ describe("team slug and task prefix", () => {
     expect(taskPrefixFromSlug("ai")).toBe("AI");
     expect(taskPrefixFromSlug("42-labs")).toBe("LAB");
     expect(taskPrefixFromSlug("x1")).toBe("TSK");
+  });
+});
+
+describe("Home's days in the team's timezone (step 1.10)", () => {
+  it("addDays moves across months and years", () => {
+    expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("puts 23:30 local on today, wherever UTC is, for two zones", () => {
+    const nyNow = Date.UTC(2026, 5, 10, 14, 0); // 10:00 New York
+    expect(dueBucketIn(Date.UTC(2026, 5, 11, 3, 30), nyNow, "America/New_York")).toBe("today");
+    const kolkataNow = Date.UTC(2026, 5, 10, 4, 30); // 10:00 Kolkata
+    expect(dueBucketIn(Date.UTC(2026, 5, 10, 18, 0), kolkataNow, "Asia/Kolkata")).toBe("today");
+    expect(dueBucketIn(Date.UTC(2026, 5, 10, 18, 31), kolkataNow, "Asia/Kolkata")).toBe("week");
+  });
+
+  it("overdue before now, later after the 7th day", () => {
+    const now = Date.UTC(2026, 5, 10, 4, 30);
+    expect(dueBucketIn(now - 1, now, "Asia/Kolkata")).toBe("overdue");
+    expect(homeWeekEnd(now, "Asia/Kolkata")).toBe(Date.UTC(2026, 5, 17, 18, 29, 59, 999));
+    expect(dueBucketIn(homeWeekEnd(now, "Asia/Kolkata") + 1, now, "Asia/Kolkata")).toBe("later");
   });
 });

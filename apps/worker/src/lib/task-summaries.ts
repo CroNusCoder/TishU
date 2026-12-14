@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { inIds } from "../auth/access";
 import type { Db } from "../db/client";
-import { members, projects, prompts, promptVersions, tasks } from "../db/schema";
+import { members, projects, prompts, promptVersions, tasks, teams } from "../db/schema";
 
 const MAX_TASKS = 200;
 
@@ -17,6 +17,9 @@ export function selectTaskSummaries(
   return db
     .select({
       id: tasks.id,
+      // Every task has a number from migration 0009 on; coalesce only keeps the type honest.
+      number: sql<number>`coalesce(${tasks.number}, 0)`.mapWith(Number),
+      key: sql<string>`coalesce(${teams.taskPrefix}, 'TSK') || '-' || coalesce(${tasks.number}, 0)`,
       title: tasks.title,
       status: tasks.status,
       priority: tasks.priority,
@@ -32,6 +35,7 @@ export function selectTaskSummaries(
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(teams, eq(teams.id, tasks.teamId))
     .leftJoin(members, eq(members.id, tasks.assigneeId))
     .leftJoin(promptVersions, eq(promptVersions.id, tasks.promptVersionId))
     .leftJoin(prompts, eq(prompts.id, promptVersions.promptId))

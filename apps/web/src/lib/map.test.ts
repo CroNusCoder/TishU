@@ -43,6 +43,8 @@ const NOW = Date.UTC(2026, 5, 10, 9, 30);
 
 const task = (fields: Partial<TaskSummary>): TaskSummary => ({
   id: "t",
+  number: 1,
+  key: "TSK-1",
   title: "T",
   status: "todo",
   priority: "normal",

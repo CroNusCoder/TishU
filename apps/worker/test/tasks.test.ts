@@ -6,9 +6,9 @@ import {
   startOfIstDay,
   type TaskDetail,
 } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mentions, tasks, teams } from "../src/db/schema";
+import { auditLog, mentions, tasks, teams } from "../src/db/schema";
 import { as, db, makeTeam } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
@@ -648,5 +648,265 @@ describe("a calendar month's tasks", () => {
     const titles = (await list(team.adminId, "?dueFrom=1000&dueBefore=2000")).map((t) => t.title);
     expect(titles.sort()).toEqual(["Inside", "Start"]);
     expect((await as(team.adminId, "/api/tasks?dueFrom=soon")).status).toBe(400);
+  });
+});
+
+describe("task numbers (step 1.10)", () => {
+  const withPrefix = async (prefix: string) => {
+    const team = await makeTeam();
+    await db().update(teams).set({ taskPrefix: prefix }).where(eq(teams.id, team.teamId));
+    return team;
+  };
+  const createKeyed = async (who: string, body: Record<string, unknown>) => {
+    const res = await as(who, "/api/tasks", { body });
+    expect(res.status).toBe(201);
+    return (await res.json()) as { id: string; key: string };
+  };
+
+  it("numbers each team's tasks from 1 and shows them with the team's prefix", async () => {
+    const kovaan = await withPrefix("KOV");
+    const other = await withPrefix("OTH");
+    const first = await createKeyed(kovaan.adminId, { projectId: kovaan.projectA, title: "One" });
+    const second = await createKeyed(kovaan.adminId, { projectId: kovaan.projectA, title: "Two" });
+    const elsewhere = await createKeyed(other.adminId, { projectId: other.projectA, title: "One" });
+    expect([first.key, second.key, elsewhere.key]).toEqual(["KOV-1", "KOV-2", "OTH-1"]);
+
+    const shown = await detail(kovaan.adminId, second.id);
+    expect(shown.number).toBe(2);
+    expect(shown.key).toBe("KOV-2");
+    const listed = (await list(kovaan.adminId)) as unknown as { key: string }[];
+    expect(listed.map((task) => task.key).sort()).toEqual(["KOV-1", "KOV-2"]);
+  });
+
+  it("a team made before prefixes existed shows TSK", async () => {
+    const team = await makeTeam();
+    const { key } = await createKeyed(team.adminId, { projectId: team.projectA, title: "T" });
+    expect(key).toBe("TSK-1");
+  });
+
+  it("20 tasks made at the same moment get 20 different numbers, and the counter ends at 20", async () => {
+    const team = await withPrefix("RAC");
+    const made = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        createKeyed(team.adminId, { projectId: team.projectA, title: `T${i}` }),
+      ),
+    );
+    const numbers = made.map((task) => Number(task.key.split("-")[1])).sort((a, b) => a - b);
+    expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    const [row] = await db().select().from(teams).where(eq(teams.id, team.teamId));
+    expect(row?.taskSeq).toBe(20);
+  });
+
+  it("can be fetched by its key, in either case, and works for every task route", async () => {
+    const team = await withPrefix("KOV");
+    const { id } = await createKeyed(team.adminId, { projectId: team.projectA, title: "By key" });
+    const upper = await as(team.adminId, "/api/tasks/KOV-1");
+    const lower = await as(team.adminId, "/api/tasks/kov-1");
+    expect([upper.status, lower.status]).toEqual([200, 200]);
+    expect(((await upper.json()) as TaskDetail).id).toBe(id);
+    expect(((await lower.json()) as TaskDetail).id).toBe(id);
+    const comment = await as(team.adminId, "/api/tasks/KOV-1/comments", { body: { body: "Hi" } });
+    expect(comment.status).toBe(201);
+  });
+
+  it("a key is a 404 when it isn't this team's, doesn't exist, is archived or is hidden from you", async () => {
+    const team = await withPrefix("KOV");
+    const other = await withPrefix("OTH");
+    await createKeyed(other.adminId, { projectId: other.projectA, title: "Theirs" });
+    const { id } = await createKeyed(team.adminId, { projectId: team.projectB, title: "Hidden" });
+    const notFound = async (who: string, key: string) =>
+      expect((await as(who, `/api/tasks/${key}`)).status).toBe(404);
+
+    await notFound(team.adminId, "OTH-1"); // another team's prefix
+    await notFound(team.adminId, "KOV-99"); // no such number
+    await notFound(team.adminId, "KOV-0");
+    await notFound(team.adminId, "KOV-1x");
+    await notFound(team.adminId, "K-1");
+    await notFound(team.internId, "KOV-1"); // project B isn't the intern's
+    await as(team.adminId, `/api/tasks/${id}/archive`, { body: {} });
+    await notFound(team.adminId, "KOV-1");
+  });
+});
+
+describe("reviewer and what done looks like (step 1.10)", () => {
+  const patch = (who: string, id: string, body: unknown) =>
+    as(who, `/api/tasks/${id}`, { method: "PATCH", body });
+
+  it("the reviewer defaults to whoever made the task, and both fields come back", async () => {
+    const team = await makeTeam();
+    const id = await create(team.adminId, {
+      projectId: team.projectA,
+      title: "Write the guide",
+      doneExample: "A page a first-year can follow alone.",
+    });
+    const shown = await detail(team.adminId, id);
+    expect(shown.reviewerId).toBe(team.adminId);
+    expect(shown.reviewerName).toBe("Admin");
+    expect(shown.doneExample).toBe("A page a first-year can follow alone.");
+  });
+
+  it("can be set, changed and cleared by someone who may edit the task", async () => {
+    const team = await makeTeam();
+    const id = await create(team.adminId, {
+      projectId: team.projectA,
+      title: "T",
+      reviewerId: team.internId,
+    });
+    expect((await detail(team.adminId, id)).reviewerId).toBe(team.internId);
+    expect((await patch(team.adminId, id, { reviewerId: null, doneExample: "Done" })).status).toBe(
+      200,
+    );
+    const shown = await detail(team.adminId, id);
+    expect(shown.reviewerId).toBeNull();
+    expect(shown.doneExample).toBe("Done");
+    expect((await patch(team.adminId, id, { doneExample: "" })).status).toBe(200);
+    expect((await detail(team.adminId, id)).doneExample).toBeNull();
+  });
+
+  it("the assignee can't change the reviewer or what done looks like", async () => {
+    const team = await makeTeam();
+    const id = await create(team.adminId, {
+      projectId: team.projectA,
+      title: "T",
+      assigneeId: team.internId,
+    });
+    expect((await patch(team.internId, id, { reviewerId: team.internId })).status).toBe(403);
+    expect((await patch(team.internId, id, { doneExample: "Easy" })).status).toBe(403);
+  });
+
+  it("the reviewer has to be able to see the task, also after a move", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam();
+    // The intern can see project A only.
+    expect(
+      (
+        await as(team.adminId, "/api/tasks", {
+          body: { projectId: team.projectB, title: "T", reviewerId: team.internId },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(team.adminId, "/api/tasks", {
+          body: { projectId: team.projectA, title: "T", reviewerId: other.adminId },
+        })
+      ).status,
+    ).toBe(400);
+    const id = await create(team.adminId, {
+      projectId: team.projectA,
+      title: "T",
+      reviewerId: team.internId,
+    });
+    expect((await patch(team.adminId, id, { projectId: team.projectB })).status).toBe(400);
+    expect((await detail(team.adminId, id)).projectId).toBe(team.projectA);
+  });
+});
+
+describe("every write leaves an audit row (step 1.10)", () => {
+  const actions = async (teamId: string, taskId: string) =>
+    (
+      await db()
+        .select()
+        .from(auditLog)
+        .where(and(eq(auditLog.teamId, teamId), eq(auditLog.targetId, taskId)))
+        .orderBy(asc(auditLog.id))
+    ).map((row) => ({
+      action: row.action,
+      actor: row.actorId,
+      kind: row.targetKind,
+      detail: row.detail,
+    }));
+
+  it("covers create, change, checklist, comment and archive, with who did it", async () => {
+    const team = await makeTeam();
+    const id = await create(team.adminId, {
+      projectId: team.projectA,
+      title: "T",
+      assigneeId: team.internId,
+    });
+    await as(team.internId, `/api/tasks/${id}`, { method: "PATCH", body: { status: "doing" } });
+    // Saving the same status again changes nothing, so its row lists no fields.
+    await as(team.adminId, `/api/tasks/${id}`, { method: "PATCH", body: { title: "T2" } });
+    const item = await as(team.adminId, `/api/tasks/${id}/checklist`, { body: { label: "Step" } });
+    const { id: itemId } = (await item.json()) as { id: string };
+    await as(team.internId, `/api/tasks/${id}/checklist/${itemId}`, {
+      method: "PATCH",
+      body: { done: true },
+    });
+    await as(team.adminId, `/api/tasks/${id}/checklist/${itemId}`, { method: "DELETE" });
+    await as(team.internId, `/api/tasks/${id}/comments`, { body: { body: "Done, @Admin" } });
+    await as(team.adminId, `/api/tasks/${id}/archive`, { body: {} });
+
+    const rows = await actions(team.teamId, id);
+    expect(rows.map((row) => [row.action, row.actor])).toEqual([
+      ["task.created", team.adminId],
+      ["task.updated", team.internId],
+      ["task.updated", team.adminId],
+      ["checklist.added", team.adminId],
+      ["checklist.updated", team.internId],
+      ["checklist.removed", team.adminId],
+      ["comment.added", team.internId],
+      ["task.archived", team.adminId],
+    ]);
+    expect(rows.every((row) => row.kind === "task")).toBe(true);
+    expect(rows[1]?.detail).toEqual({ fields: ["status"], status: "doing" });
+    expect(rows[2]?.detail).toEqual({ fields: ["title"] });
+    // Words people wrote stay out of the audit log.
+    expect(JSON.stringify(rows)).not.toContain("Done, @Admin");
+  });
+
+  it("a refused write leaves none", async () => {
+    const team = await makeTeam();
+    const id = await create(team.adminId, { projectId: team.projectA, title: "T" });
+    expect(
+      (await as(team.internId, `/api/tasks/${id}`, { method: "PATCH", body: { title: "No" } }))
+        .status,
+    ).toBe(403);
+    expect((await actions(team.teamId, id)).map((row) => row.action)).toEqual(["task.created"]);
+  });
+});
+
+describe("Home in the team's own timezone (step 1.10)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function teamIn(timezone: string, now: number) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const team = await makeTeam();
+    await db().update(teams).set({ timezone }).where(eq(teams.id, team.teamId));
+    const add = (title: string, dueAt: number) =>
+      create(team.adminId, { projectId: team.projectA, title, dueAt, assigneeId: team.internId });
+    const titles = async () => {
+      const body = await home(team.internId);
+      return {
+        today: body.today.map((t) => t.title),
+        week: body.week.map((t) => t.title),
+      };
+    };
+    return { add, titles };
+  }
+
+  it("in New York, a task due 23:30 local is today, though it's tomorrow in UTC", async () => {
+    // 10:00 on 10 June 2026 in New York (UTC-4).
+    const { add, titles } = await teamIn("America/New_York", Date.UTC(2026, 5, 10, 14, 0));
+    await add("Late tonight", Date.UTC(2026, 5, 11, 3, 30)); // 23:30 New York, 03:30 UTC next day
+    await add("Just after midnight", Date.UTC(2026, 5, 11, 4, 10)); // 00:10 New York, 11 June
+    expect(await titles()).toEqual({ today: ["Late tonight"], week: ["Just after midnight"] });
+  });
+
+  it("in Kolkata, the same two instants are both tomorrow", async () => {
+    // 19:30 on 10 June 2026 in Kolkata (UTC+5:30).
+    const { add, titles } = await teamIn("Asia/Kolkata", Date.UTC(2026, 5, 10, 14, 0));
+    await add("Late tonight", Date.UTC(2026, 5, 11, 3, 30)); // 09:00 Kolkata, 11 June
+    await add("Just after midnight", Date.UTC(2026, 5, 11, 4, 10));
+    expect(await titles()).toEqual({ today: [], week: ["Late tonight", "Just after midnight"] });
+  });
+
+  it("the week ends after the 7th local day, even across a clock change", async () => {
+    // 12:00 on 1 November 2026 in New York, the day clocks go back an hour.
+    const { add, titles } = await teamIn("America/New_York", Date.UTC(2026, 10, 1, 17, 0));
+    await add("Last minute of day 7", Date.UTC(2026, 10, 9, 4, 59)); // 23:59 EST on 8 Nov
+    await add("Day 8", Date.UTC(2026, 10, 9, 5, 30)); // 00:30 EST on 9 Nov
+    expect(await titles()).toEqual({ today: [], week: ["Last minute of day 7"] });
   });
 });

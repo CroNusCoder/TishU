@@ -4,6 +4,7 @@ import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import type { Db } from "./db/client";
 import {
+  auditLog,
   members,
   prompts,
   promptVersions,
@@ -14,6 +15,7 @@ import {
   templates,
 } from "./db/schema";
 import { notify, type Runtime } from "./notify";
+import { nextTaskNumber } from "./lib/task-numbers";
 import { remindersFor } from "./reminders";
 import { addToSearch } from "./search";
 
@@ -81,6 +83,8 @@ export async function createTasksFrom(
       title: step.title,
       assigneeId,
       createdBy,
+      // Whoever the tasks are made for checks the work, as with a task made by hand.
+      reviewerId: createdBy,
       dueAt: istDateTime(addIstDays(startDay, step.dayOffset), time),
       promptVersionId: step.promptId ? (versions.get(step.promptId) ?? null) : null,
       createdAt: now,
@@ -90,7 +94,24 @@ export async function createTasksFrom(
 
   await db.batch([
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, template.teamId)),
-    ...rows.map((row) => db.insert(tasks).values(row)),
+    // Each task takes the next number in turn (step 1.10).
+    ...rows.flatMap((row) => {
+      const numbering = nextTaskNumber(db, template.teamId);
+      return [numbering.bump, db.insert(tasks).values({ ...row, number: numbering.number })];
+    }),
+    ...rows.map((row) =>
+      db.insert(auditLog).values({
+        id: ulid(now),
+        teamId: row.teamId,
+        actorId: actor?.id ?? null,
+        source: actor ? "web" : "cron",
+        action: "task.created",
+        targetKind: "task",
+        targetId: row.id,
+        detail: { template: template.id },
+        at: now,
+      }),
+    ),
     ...rows.map((row) =>
       addToSearch(db, {
         kind: "task",

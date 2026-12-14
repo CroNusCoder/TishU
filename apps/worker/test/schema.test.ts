@@ -3,6 +3,7 @@ import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
 import migration0005 from "../migrations/0005_teams_users_task_numbers.sql?raw";
 import migration0006 from "../migrations/0006_roles_and_invites.sql?raw";
+import migration0009 from "../migrations/0009_task_numbers.sql?raw";
 import { buildSeed } from "../src/db/seed";
 
 const names = async (type: "table" | "index") => {
@@ -421,5 +422,67 @@ describe("seed", () => {
         "INSERT INTO members (id, team_id, name, role, created_at) VALUES ('x', 'no-such-team', 'X', 'intern', 0)",
       ).run(),
     ).rejects.toThrow(/FOREIGN KEY/);
+  });
+});
+
+describe("migration 0009 on tasks that already exist", () => {
+  const statements = migration0009
+    .split("--> statement-breakpoint")
+    .map((sql) => sql.replace(/^\s*--.*$/gm, "").trim())
+    .filter(Boolean);
+
+  it("numbers each team's tasks in the order they were made, after any number already given", async () => {
+    const now = 1_000;
+    const team = (id: string, seq: number, prefix: string | null) =>
+      env.DB.prepare(
+        "INSERT INTO teams (id, name, task_prefix, task_seq, changed_at, created_at) VALUES (?, 'T', ?, ?, 0, 0)",
+      ).bind(id, prefix, seq);
+    const project = (id: string, teamId: string) =>
+      env.DB.prepare(
+        "INSERT INTO projects (id, team_id, name, created_at) VALUES (?, ?, 'P', 0)",
+      ).bind(id, teamId);
+    const member = (id: string, teamId: string) =>
+      env.DB.prepare(
+        "INSERT INTO members (id, team_id, name, role, status, created_at) VALUES (?, ?, 'M', 'owner', 'active', 0)",
+      ).bind(id, teamId);
+    const task = (id: string, teamId: string, createdAt: number, number: number | null) =>
+      env.DB.prepare(
+        "INSERT INTO tasks (id, team_id, project_id, created_by, title, number, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).bind(id, teamId, `P${teamId}`, `M${teamId}`, id, number, createdAt, createdAt);
+
+    await env.DB.batch([
+      team("A", 0, "AAA"),
+      team("B", 5, null),
+      project("PA", "A"),
+      project("PB", "B"),
+      member("MA", "A"),
+      member("MB", "B"),
+      task("a-late", "A", now + 2, null),
+      task("a-early", "A", now, null),
+      task("a-tie-2", "A", now + 1, null),
+      task("a-tie-1", "A", now + 1, null),
+      task("b-numbered", "B", now, 5),
+      task("b-new", "B", now + 1, null),
+    ]);
+    await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
+
+    const { results: rows } = await env.DB.prepare(
+      "SELECT id, number FROM tasks WHERE team_id IN ('A', 'B') ORDER BY team_id, number",
+    ).all();
+    expect(rows).toEqual([
+      { id: "a-early", number: 1 },
+      { id: "a-tie-1", number: 2 },
+      { id: "a-tie-2", number: 3 },
+      { id: "a-late", number: 4 },
+      { id: "b-numbered", number: 5 },
+      { id: "b-new", number: 6 },
+    ]);
+    const { results: teamRows } = await env.DB.prepare(
+      "SELECT id, task_seq, task_prefix FROM teams WHERE id IN ('A', 'B') ORDER BY id",
+    ).all();
+    expect(teamRows).toEqual([
+      { id: "A", task_seq: 4, task_prefix: "AAA" },
+      { id: "B", task_seq: 6, task_prefix: "TSK" },
+    ]);
   });
 });

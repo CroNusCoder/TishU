@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runCron } from "../src/cron";
 import { buildSeed } from "../src/db/seed";
-import { notifications, reminders, tasks, templates, teams } from "../src/db/schema";
+import { auditLog, notifications, reminders, tasks, templates, teams } from "../src/db/schema";
 import type { Runtime } from "../src/notify";
 import { as, db, makeTeam } from "./helpers";
 
@@ -178,6 +178,27 @@ describe("use template", () => {
     });
   });
 
+  it("numbers the tasks in turn after the team's last one, and records each with the template", async () => {
+    const { team, id } = await setUp();
+    await as(team.adminId, "/api/tasks", { body: { projectId: team.projectA, title: "Before" } });
+    await use(team, id);
+    const rows = await taskRows(team.teamId);
+    expect(rows.map((row) => row.number).sort()).toEqual([1, 2, 3, 4]);
+    expect(rows.find((row) => row.title === "Before")?.number).toBe(1);
+    expect(rows.every((row) => row.title === "Before" || row.reviewerId === team.adminId)).toBe(
+      true,
+    );
+    const [counter] = await db().select().from(teams).where(eq(teams.id, team.teamId));
+    expect(counter?.taskSeq).toBe(4);
+
+    const audit = await db().select().from(auditLog).where(eq(auditLog.teamId, team.teamId));
+    const fromTemplate = audit.filter((row) => row.detail?.template === id);
+    expect(fromTemplate).toHaveLength(3);
+    expect(
+      fromTemplate.every((row) => row.action === "task.created" && row.actorId === team.adminId),
+    ).toBe(true);
+  });
+
   it("gives each task its prompt's current version, at the moment it's used", async () => {
     const { team, id, promptId } = await setUp();
     await as(team.adminId, `/api/prompts/${promptId}`, { method: "PATCH", body: { body: "V2" } });
@@ -311,6 +332,20 @@ describe("weekly repeats", () => {
       createdBy: team.adminId,
     });
     expect(await nextRun(id)).toBe(FRI_JUNE_19);
+  });
+
+  it("a repeat's tasks are numbered too, and recorded as made by the schedule", async () => {
+    const { team } = await setUp();
+    await runCron(runtime(), FRI_JUNE_12 - 24 * 3_600_000);
+    const [row] = await taskRows(team.teamId);
+    expect(row?.number).toBe(1);
+    const audit = await db()
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.targetId, row?.id ?? ""));
+    expect(audit.map((entry) => [entry.action, entry.actorId, entry.source])).toEqual([
+      ["task.created", null, "cron"],
+    ]);
   });
 
   it("makes one set a week, week after week, whatever runs in between", async () => {
