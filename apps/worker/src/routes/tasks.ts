@@ -18,6 +18,7 @@ import {
   taskKeySchema,
   updateChecklistItemRequestSchema,
   setTaskGuidesRequestSchema,
+  setTaskSkillsRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -44,6 +45,12 @@ import {
 } from "../db/schema";
 import { apiError, describeError, isUniqueViolation, parseJson, parseQuery } from "../lib/http";
 import { checkPickedGuides, replacePickedGuides, resolveTaskGuides } from "../lib/guides";
+import {
+  insertTaskSkills,
+  loadTaskSkills,
+  replaceTaskSkills,
+  resolveSkillRefs,
+} from "../lib/skills";
 import { loadTaskReview, mayReview, maySubmit, moverFor } from "../lib/review";
 import { nextTaskNumber } from "../lib/task-numbers";
 import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
@@ -105,6 +112,7 @@ type TaskAction =
   | "checklist.removed"
   | "comment.added"
   | "task.guides_set"
+  | "task.skills_set"
   | "task.submitted"
   | "task.reviewed";
 
@@ -236,6 +244,13 @@ tasks.post("/", async (c) => {
   if (reviewerId !== null) await checkAssignee(db, auth, reviewerId, body.projectId);
   if (body.promptVersionId) await checkPromptVersion(db, auth.team.id, body.promptVersionId);
   const guideIds = await checkPickedGuides(db, auth, body.guideIds ?? []);
+  if (body.skills?.length) await ensure(auth, "tag_skills");
+  const skillIds = await resolveSkillRefs(
+    db,
+    { teamId: auth.team.id, memberId: auth.member.id },
+    body.skills ?? [],
+    now,
+  );
 
   const id = ulid(now);
   const remindBefore = body.remindBefore ?? true;
@@ -283,6 +298,7 @@ tasks.post("/", async (c) => {
     ...guideIds.map((guideId) =>
       db.insert(taskGuides).values({ teamId: auth.team.id, taskId: id, guideId }),
     ),
+    ...insertTaskSkills(db, auth.team.id, id, skillIds),
     touchTeam(db, auth.team.id, now),
     audit(db, auth, "task.created", id, now),
   ]);
@@ -398,6 +414,7 @@ tasks.get("/:id", async (c) => {
     guides: resolved,
     // Picked guides that were archived since drop out of the block; the editor shows only the live ones.
     guideIds: resolved.filter((guide) => guide.source === "linked").map((guide) => guide.id),
+    skills: await loadTaskSkills(db, teamId, task.id),
     people: await loadPeopleWhoCanSee(db, teamId, task.projectId),
     remindBefore: task.remindBefore,
     remindAtDeadline: task.remindAtDeadline,
@@ -760,6 +777,33 @@ tasks.put("/:id/guides", async (c) => {
     audit(db, auth, "task.guides_set", task.id, now, { guideIds }),
   ]);
   return c.json({ guideIds });
+});
+
+/** Replaces a task's skills (step 2.10): picked from the team's list or typed in. Needs the right to edit the task. */
+tasks.put("/:id/skills", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, setTaskSkillsRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  await ensure(auth, "edit_task", taskResource(task, "details"));
+  await ensure(auth, "tag_skills");
+  const skillIds = await resolveSkillRefs(
+    db,
+    { teamId: auth.team.id, memberId: auth.member.id },
+    body.skills,
+    now,
+  );
+  await db.batch([
+    ...replaceTaskSkills(db, auth.team.id, task.id, skillIds),
+    db
+      .update(tasksTable)
+      .set({ updatedAt: now })
+      .where(and(eq(tasksTable.id, task.id), eq(tasksTable.teamId, auth.team.id))),
+    touchTeam(db, auth.team.id, now),
+    audit(db, auth, "task.skills_set", task.id, now, { skillIds }),
+  ]);
+  return c.json({ skills: await loadTaskSkills(db, auth.team.id, task.id) });
 });
 
 tasks.post("/:id/archive", async (c) => {

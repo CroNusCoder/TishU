@@ -134,6 +134,13 @@
       "when": 1797272135819,
       "tag": "0018_templates_playbooks",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797273226838,
+      "tag": "0019_skills",
+      "breakpoints": true
     }
   ]
 }

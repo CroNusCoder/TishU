@@ -94,6 +94,10 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
     rule: "the assignee, when there's a reviewer",
   },
   "POST /api/tasks/:id/review": { access: "session", rule: 'can("review_submission")' },
+  "PUT /api/tasks/:id/skills": {
+    access: "session",
+    rule: 'can("edit_task", details) and can("tag_skills")',
+  },
   "PUT /api/tasks/:id/guides": {
     access: "session",
     rule: 'can("edit_task", details) and can read each guide',
@@ -133,10 +137,23 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "POST /api/availability": { access: "session", rule: 'can("set_availability")' },
   "DELETE /api/availability/:id": { access: "session", rule: 'can("set_availability")' },
   "GET /api/templates": { access: "session", rule: "the team's templates" },
-  "POST /api/templates": { access: "session", rule: 'can("team_settings")' },
-  "PUT /api/templates/:id": { access: "session", rule: 'can("team_settings")' },
-  "POST /api/templates/:id/archive": { access: "session", rule: 'can("team_settings")' },
+  "POST /api/templates": { access: "session", rule: 'can("manage_templates")' },
+  "PUT /api/templates/:id": { access: "session", rule: 'can("manage_templates")' },
+  "POST /api/templates/:id/archive": { access: "session", rule: 'can("manage_templates")' },
   "POST /api/templates/:id/use": { access: "session", rule: 'can("create_task")' },
+  "GET /api/skills": { access: "session", rule: 'can("tag_skills")' },
+  "GET /api/skills/map": {
+    access: "session",
+    rule: 'can("tag_skills"); counts by can("see_skill_counts"), grid by can("see_skill_grid")',
+  },
+  "GET /api/skills/people/:memberId": {
+    access: "session",
+    rule: 'can("tag_skills"); a live member of the team; counts by can("see_skill_counts")',
+  },
+  "GET /api/skills/suggest": {
+    access: "session",
+    rule: 'can("create_task") for someone else in a project they can see',
+  },
 };
 
 /** Middleware entries, not routes. */

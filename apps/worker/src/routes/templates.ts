@@ -24,6 +24,7 @@ import {
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import { runtimeFor } from "../notify";
+import { loadSkillNames, resolveSkillRefGroups } from "../lib/skills";
 import { createTasksFrom, DEFAULT_DUE_TIME } from "../templates";
 import type { AppEnv } from "../types";
 
@@ -91,8 +92,8 @@ async function checkReferences(db: Db, auth: AuthContext, body: Body) {
   }
 }
 
-function rowFields(body: Body, now: number, timeZone: string) {
-  const steps: TemplateStep[] = body.steps.map((step) => ({
+function rowFields(body: Body, skillIds: string[][], now: number, timeZone: string) {
+  const steps: TemplateStep[] = body.steps.map((step, index) => ({
     dayOffset: step.dayOffset,
     title: step.title,
     ...(step.description ? { description: step.description } : {}),
@@ -101,6 +102,7 @@ function rowFields(body: Body, now: number, timeZone: string) {
     ...(step.forNewPerson ? { forNewPerson: true as const } : {}),
     ...(step.guideId ? { guideId: step.guideId } : {}),
     ...(step.promptId ? { promptId: step.promptId } : {}),
+    ...(skillIds[index]?.length ? { skillIds: skillIds[index] } : {}),
   }));
   const repeat = body.repeat ?? null;
   return {
@@ -112,6 +114,15 @@ function rowFields(body: Body, now: number, timeZone: string) {
     nextRunAt: repeat ? nextWeeklyIn(now, repeat.weekday, repeat.time, timeZone) : null,
   };
 }
+
+/** The skills on each step, as ids; typed names are added to the team's list (step 2.10). */
+const stepSkills = (db: Db, auth: AuthContext, body: Body, now: number) =>
+  resolveSkillRefGroups(
+    db,
+    { teamId: auth.team.id, memberId: auth.member.id },
+    body.steps.map((step) => step.skills),
+    now,
+  );
 
 async function findTemplate(db: Db, teamId: string, rawId: string) {
   const id = idSchema.safeParse(rawId);
@@ -160,6 +171,11 @@ templates.get("/", async (c) => {
       .where(eq(projects.teamId, team.id)),
   ]);
 
+  const skillNames = await loadSkillNames(
+    db,
+    team.id,
+    rows.flatMap((row) => row.steps.flatMap((step) => step.skillIds ?? [])),
+  );
   // A guide that lives in a project they can't see shows as no guide, as it would on the task.
   const visibleGuide = (id: string | undefined) =>
     guideRows.find(
@@ -183,6 +199,11 @@ templates.get("/", async (c) => {
       forNewPerson: step.forNewPerson === true,
       guideId: visibleGuide(step.guideId)?.id ?? null,
       guideTitle: visibleGuide(step.guideId)?.title ?? null,
+      // A skill removed from the list since drops off quietly.
+      skills: (step.skillIds ?? []).flatMap((skillId) => {
+        const name = skillNames.get(skillId);
+        return name ? [{ id: skillId, name }] : [];
+      }),
       promptId: step.promptId ?? null,
       promptTitle: promptRows.find((p) => p.id === step.promptId)?.title ?? null,
     })),
@@ -203,6 +224,7 @@ templates.post("/", requireCan("manage_templates"), async (c) => {
   const db = getDb(c.env);
   const now = Date.now();
   await checkReferences(db, c.var.auth, body);
+  const skillIds = await stepSkills(db, c.var.auth, body, now);
 
   const id = ulid(now);
   await db.batch([
@@ -211,7 +233,7 @@ templates.post("/", requireCan("manage_templates"), async (c) => {
       teamId: team.id,
       createdBy: member.id,
       createdAt: now,
-      ...rowFields(body, now, team.timezone),
+      ...rowFields(body, skillIds, now, team.timezone),
     }),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
   ]);
@@ -225,11 +247,12 @@ templates.put("/:id", requireCan("manage_templates"), async (c) => {
   const now = Date.now();
   const template = await findTemplate(db, team.id, c.req.param("id"));
   await checkReferences(db, c.var.auth, body);
+  const skillIds = await stepSkills(db, c.var.auth, body, now);
 
   await db.batch([
     db
       .update(templatesTable)
-      .set(rowFields(body, now, team.timezone))
+      .set(rowFields(body, skillIds, now, team.timezone))
       .where(and(eq(templatesTable.id, template.id), eq(templatesTable.teamId, team.id))),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
   ]);

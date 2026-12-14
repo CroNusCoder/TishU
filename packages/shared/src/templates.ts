@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isIsoDay } from "./dates";
 import { idSchema, type Role, roleSchema } from "./members";
+import { skillRefsSchema, skillSchema } from "./skills";
 
 export const MAX_TEMPLATE_STEPS = 25;
 export const MAX_STEP_CHECKLIST = 10;
@@ -24,6 +25,8 @@ const stepSchema = z.object({
   forNewPerson: z.boolean().default(false),
   guideId: idSchema.nullable().optional(),
   promptId: idSchema.nullable().optional(),
+  /** Skills each task from this step carries (step 2.10). */
+  skills: skillRefsSchema.default([]),
 });
 
 const repeatSchema = z.object({
@@ -90,6 +93,7 @@ export const templateSchema = z.object({
       forNewPerson: z.boolean(),
       guideId: z.string().nullable(),
       guideTitle: z.string().nullable(),
+      skills: z.array(skillSchema),
       promptId: z.string().nullable(),
       promptTitle: z.string().nullable(),
     }),

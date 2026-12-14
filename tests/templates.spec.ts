@@ -104,7 +104,7 @@ test("a playbook gives someone their first week when they first sign in", async 
   await page.getByLabel("Template name").fill(name);
   await page.getByLabel("Step 1 task").fill("Set up your laptop");
   await page.getByLabel("Step 1 person").selectOption({ label: "The new person" });
-  await page.getByRole("button", { name: "Description, checklist and guide" }).click();
+  await page.getByRole("button", { name: "Description, checklist, guide and skills" }).click();
   await page.getByLabel("Step 1 description").fill("Get the app running locally.");
   await page.getByLabel("Step 1 checklist").fill("Install Node\nClone the repo");
   await page.getByRole("button", { name: "+ Add a step" }).click();

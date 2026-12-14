@@ -357,7 +357,8 @@ describe("seed", () => {
     expect(await count("SELECT count(*) n FROM members WHERE role = 'owner'")).toBe(1);
     expect(await count("SELECT count(*) n FROM members WHERE role = 'lead'")).toBe(1);
     expect(await count("SELECT count(*) n FROM members WHERE role = 'member'")).toBe(3);
-    expect(await count("SELECT count(*) n FROM tasks")).toBe(5);
+    expect(await count("SELECT count(*) n FROM tasks")).toBe(11);
+    expect(await count("SELECT count(*) n FROM skills")).toBe(7);
   });
 
   it("sets up the team for Asia/Kolkata, with numbered tasks and fake emails", async () => {
@@ -368,12 +369,12 @@ describe("seed", () => {
       slug: "kovaan",
       task_prefix: "KOV",
       timezone: "Asia/Kolkata",
-      task_seq: 5,
+      task_seq: 11,
     });
     const { results: numbers } = await env.DB.prepare(
       "SELECT number FROM tasks ORDER BY number",
     ).all<{ number: number }>();
-    expect(numbers.map((t) => t.number)).toEqual([1, 2, 3, 4, 5]);
+    expect(numbers.map((t) => t.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     const { results: emails } = await env.DB.prepare("SELECT email FROM members").all<{
       email: string;
     }>();

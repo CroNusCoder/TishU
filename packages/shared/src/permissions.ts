@@ -27,6 +27,9 @@ export const ACTIONS = [
   "see_availability",
   "set_availability",
   "manage_templates",
+  "tag_skills",
+  "see_skill_counts",
+  "see_skill_grid",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -162,6 +165,11 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   set_availability: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: no },
   // Step 2.09: owners, admins and leads write templates and playbooks.
   manage_templates: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
+  // Skill map (step 2.10). Everyone but guests picks skills for the tasks they may edit. A person's counts are for
+  // themselves and for the people who hand out work; other members see only which skills are top.
+  tag_skills: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  see_skill_counts: { owner: yes, admin: yes, lead: yes, member: themselves, guest: no },
+  see_skill_grid: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

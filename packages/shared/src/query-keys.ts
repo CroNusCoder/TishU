@@ -26,4 +26,9 @@ export const queryKeys = {
   guide: (id: string) => ["guide", id] as const,
   prompt: (id: string) => ["prompt", id] as const,
   projectPeople: (id: string) => ["projects", id, "people"] as const,
+  skills: ["skills"],
+  skillMap: ["skills", "map"],
+  skillRecord: (memberId: string) => ["skills", "record", memberId] as const,
+  skillSuggestions: (projectId: string, skillIds: string, dueAt: number | null) =>
+    ["skills", "suggest", projectId, skillIds, dueAt] as const,
 } as const;

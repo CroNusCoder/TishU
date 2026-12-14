@@ -396,6 +396,8 @@ export type TemplateStep = {
   forNewPerson?: true;
   guideId?: string;
   promptId?: string;
+  /** Step 2.10: skill ids each task from this step carries. */
+  skillIds?: string[];
 };
 export type TemplateRepeat = { weekday: number; time: string };
 
@@ -578,6 +580,39 @@ export const taskGuides = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.taskId, t.guideId] }),
     index("task_guides_guide_idx").on(t.guideId),
+  ],
+);
+
+/** The team's skill names (step 2.10). `nameKey` is the lowercased name, so "React" and "react" are one skill. */
+export const skills = sqliteTable(
+  "skills",
+  {
+    id: id(),
+    teamId: teamId(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    createdBy: text("created_by").references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("skills_team_name_idx").on(t.teamId, t.nameKey)],
+);
+
+/** Up to five skills per task (step 2.10). A person's record is counted from these and the task's status. */
+export const taskSkills = sqliteTable(
+  "task_skills",
+  {
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    skillId: text("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.skillId] }),
+    index("task_skills_skill_idx").on(t.skillId),
+    index("task_skills_team_idx").on(t.teamId),
   ],
 );
 
