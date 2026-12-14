@@ -176,13 +176,17 @@ describe("every /api route", () => {
     const { token } = await signIn(team.adminId);
     const auth = { authorization: `Bearer ${token}` };
     // Use up this session's limit (300 a minute in tests, as on staging and production), from many addresses.
-    let limited = false;
-    for (let i = 0; i < 700 && !limited; i += 1) {
-      limited = (await call("/api/me", { headers: auth })).status === 429;
-    }
-    expect(limited).toBe(true);
+    const useUpLimit = async () => {
+      for (let i = 0; i < 700; i += 1) {
+        if ((await call("/api/me", { headers: auth })).status === 429) return true;
+      }
+      return false;
+    };
+    expect(await useUpLimit()).toBe(true);
     for (const [method, path] of sessionRoutes) {
-      const res = await send(method, path, auth);
+      let res = await send(method, path, auth);
+      // The limit counts per minute, so a new minute can start partway through the list: use it up again and retry.
+      if (res.status !== 429 && (await useUpLimit())) res = await send(method, path, auth);
       expect(res.status, `${method} ${path}`).toBe(429);
     }
   });
