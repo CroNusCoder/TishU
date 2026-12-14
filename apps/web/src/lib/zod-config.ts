@@ -1,6 +1,5 @@
 import { config } from "zod";
 
-// Zod's faster object parser is built with `new Function`. The app's CSP refuses that, and Zod's probe for it shows up
-// as a CSP violation in the console even though Zod catches it. This must run before any schema is built, so main.tsx
-// imports it first.
+// @tishu/shared turns off Zod's eval-built parser before its own schemas (packages/shared/src/zod-setup.ts). This
+// repeats it for the app's own schemas, so it doesn't depend on which chunk the bundler runs first.
 config({ jitless: true });

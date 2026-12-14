@@ -1,3 +1,6 @@
+// Must stay first: it sets Zod up before any schema below is built.
+import "./zod-setup";
+
 export * from "./api";
 export * from "./auth";
 export * from "./checkins";
