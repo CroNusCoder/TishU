@@ -140,7 +140,7 @@ function UseTemplate({ template }: { template: Template }) {
           type="button"
           disabled={use.isPending || !chosen || !startDay}
           onClick={() => use.mutate()}
-          className="h-[50px] cursor-pointer rounded-md bg-primary text-[16px] font-semibold text-primary-foreground disabled:opacity-50"
+          className="h-[50px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           Create {count} {count === 1 ? "task" : "tasks"}
         </button>
@@ -181,7 +181,7 @@ export function Templates() {
           {isAdmin && (
             <Link
               to="/templates/new"
-              className="flex min-h-11 items-center gap-1 rounded-md bg-primary px-3 text-base font-semibold text-primary-foreground no-underline hover:text-primary-foreground"
+              className="flex min-h-11 items-center gap-1 rounded-md bg-button hover:bg-button-hover px-3 text-base font-semibold text-button-foreground no-underline hover:text-button-foreground"
             >
               <PlusIcon size={16} />
               New

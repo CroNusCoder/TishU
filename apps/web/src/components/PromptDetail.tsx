@@ -132,7 +132,7 @@ export function PromptDetail({ id }: { id: string }) {
               search={{}}
               className={cn(
                 twoButtons,
-                "bg-primary text-primary-foreground hover:text-primary-foreground",
+                "bg-button hover:bg-button-hover text-button-foreground hover:text-button-foreground",
               )}
             >
               <PencilIcon size={17} />

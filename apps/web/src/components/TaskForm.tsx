@@ -459,7 +459,7 @@ export function TaskForm({
         <button
           type="submit"
           disabled={save.isPending || !title.trim() || !chosenProject}
-          className="h-[52px] w-full cursor-pointer rounded-lg bg-primary text-[16px] font-semibold text-primary-foreground disabled:opacity-50"
+          className="h-[52px] w-full cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           {task ? "Save changes" : "Assign task"}
         </button>

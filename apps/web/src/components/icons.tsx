@@ -165,3 +165,25 @@ export const ProjectsIcon = ({ size }: IconProps) => (
     <path d="M9 12h3M12 6v12M12 6h3M12 18h3" />
   </Icon>
 );
+
+export const LibraryIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2" />
+    <path d="M6 21h13M9 7h6" />
+  </Icon>
+);
+
+export const MapIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <circle cx="12" cy="5" r="2" />
+    <circle cx="5" cy="19" r="2" />
+    <circle cx="19" cy="19" r="2" />
+    <path d="M12 7v5M5 17v-2a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2" />
+  </Icon>
+);
+
+export const ShieldIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z" />
+  </Icon>
+);

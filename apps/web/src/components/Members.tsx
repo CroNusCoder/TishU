@@ -277,7 +277,7 @@ function AddMemberForm({
       <button
         type="submit"
         disabled={add.isPending}
-        className="min-h-12 cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground disabled:opacity-50"
+        className="min-h-12 cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50"
       >
         Generate codes
       </button>
@@ -357,7 +357,7 @@ function CodesView({
           onClick={() => {
             void navigator.clipboard.writeText(message).then(() => setCopied(true));
           }}
-          className="min-h-[46px] cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground"
+          className="min-h-[46px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground"
         >
           {copied ? "Copied" : "Copy message"}
         </button>
@@ -441,7 +441,7 @@ export function Members() {
               setCodes(null);
               setFormKey((k) => k + 1);
             }}
-            className="min-h-11 cursor-pointer rounded-lg bg-primary px-4 text-base font-semibold text-primary-foreground"
+            className="min-h-11 cursor-pointer rounded-lg bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground"
           >
             + Add member
           </button>

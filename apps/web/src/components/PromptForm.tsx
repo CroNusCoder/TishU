@@ -117,7 +117,7 @@ export function PromptForm({ prompt }: { prompt?: PromptDetail }) {
         <button
           type="submit"
           disabled={save.isPending || !title.trim() || !body}
-          className="h-[52px] w-full cursor-pointer rounded-lg bg-primary text-[16px] font-semibold text-primary-foreground disabled:opacity-50"
+          className="h-[52px] w-full cursor-pointer rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground disabled:opacity-50"
         >
           {prompt ? "Save changes" : "Add prompt"}
         </button>

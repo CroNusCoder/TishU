@@ -227,7 +227,7 @@ export function Projects() {
         <button
           type="submit"
           disabled={add.isPending}
-          className="min-h-11 cursor-pointer rounded-md bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-50"
+          className="min-h-11 cursor-pointer rounded-md bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground disabled:opacity-50"
         >
           Add project
         </button>

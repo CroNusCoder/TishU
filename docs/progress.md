@@ -2,7 +2,7 @@
 
 `[ ]` not started · `[~]` built, waiting for the owner's check · `[x]` committed · `[-]` skipped (say why)
 
-`/next` picks the first step below that is not `[x]` or `[-]`. Phase 7 is a parallel track: start it any time after 1.04 by naming a 7.xx step.
+`/next` picks the first step below that is not `[x]` or `[-]`. Phase 7 is a parallel track: start it any time after 1.04 by naming a 7.xx step. Sub-steps ending in `a` come from `docs/phases/additions-dec-12.md` and are built with their parent step.
 
 
 ## Phase 1 — Core workspace
@@ -10,7 +10,8 @@ File: `docs/phases/phase-1-core.md`
 
 - [x] 1.01 · Scaffold the monorepo
 - [x] 1.02 · Database, schema and seed data
-- [ ] 1.03 · Design tokens and the app shell
+- [~] 1.03 · Design tokens and the app shell
+  - [~] 1.03a · Near-black primary buttons
 - [ ] 1.04 · Deploys, domain and logs
 - [ ] 1.05 · Members, roles and invites
 - [ ] 1.06 · Google sign-in, sessions and the first owner
@@ -109,13 +110,18 @@ File: `docs/phases/phase-7-quick-send.md`
 - [ ] 7.01 · Quick Send as its own Worker
 - [ ] 7.02 · Limits and guards
 - [ ] 7.03 · Read once, for real
+  - [ ] 7.03a · Expiry countdown
 - [ ] 7.04 · Receive-first with a QR code
 - [ ] 7.05 · Public-computer hygiene
+  - [ ] 7.05a · Blur until Reveal
 - [ ] 7.06 · Files and images
 - [ ] 7.07 · One-time secrets for teams
+  - [ ] 7.07a · Optional PIN
 - [ ] 7.08 · The front door
+  - [ ] 7.08a · Recent sends list
 
 ## Notes
 <!-- Claude: add one line per step for decisions or deviations worth remembering, newest last. Notes from the older guide are in git history. -->
 - 1.01: brought up to date: 57 version ranges pinned to the lockfile's versions (nothing installed changed) and `saveExact` set; the extra root scripts stay and are listed in CLAUDE.md; no health page, as the real app replaced it.
 - 1.02: migration 0005 only adds (users, team slug/prefix/timezone/settings/task_seq, members.user_id, projects.owner_member_id, task number/done example/reviewer, audit source and targets); roles, statuses, sessions, renames and dropping codes wait for the steps that rewrite that code (1.05–1.13). Added columns stay nullable in the database, since rebuilding `teams` on D1 would cascade-delete everything. Unique (team, email) waits for 1.05. Weeks start on Monday. `CACHE` KV exists locally and on staging; production's comes in 1.04.
+- 1.03: one sidebar everywhere (Admin section for admins, not a separate admin sidebar); Library page holds Prompts and Templates; Quick Send stays a sidebar Tools link until 7.08. 1.03a near-black `button` tokens, AA checked in unit tests; brand blue kept only for three state markers. E2e now runs in CI on every PR (no browser can be installed in the build session). Differences from the designs: `docs/plans/1.03.md`.

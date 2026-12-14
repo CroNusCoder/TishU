@@ -129,7 +129,8 @@ test("the screens that read permissions work straight after joining, with no rel
   intern.page.on("pageerror", (error) => failures.push(error.message));
 
   const tabs = intern.page.getByRole("navigation", { name: "Main" });
-  await tabs.getByRole("link", { name: "Prompts" }).click();
+  await tabs.getByRole("link", { name: "Library" }).click();
+  await intern.page.getByRole("link", { name: /Prompts/ }).click();
   await expect(intern.page.getByRole("heading", { level: 1 })).toHaveText("Prompts");
   await expect(intern.page.getByRole("link", { name: "New", exact: true })).toBeVisible();
 

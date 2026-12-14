@@ -125,8 +125,10 @@ function FillForm({ prompt, version }: { prompt: PromptDetail; version?: number 
             if (variables.length > 0) saveAnswers.mutate();
           }}
           className={cn(
-            "flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-md text-[16px] font-semibold text-primary-foreground",
-            copied ? "bg-ok" : "bg-primary",
+            "flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-md text-[16px] font-semibold",
+            copied
+              ? "bg-ok text-button-foreground"
+              : "bg-button text-button-foreground hover:bg-button-hover",
           )}
         >
           <CopyIcon size={17} />

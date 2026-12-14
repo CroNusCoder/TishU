@@ -24,7 +24,7 @@ export function InstallCard({ beforeJoining = false }: { beforeJoining?: boolean
           <button
             type="button"
             onClick={option.install}
-            className="min-h-11 flex-none cursor-pointer rounded-lg bg-primary px-3.5 text-base font-semibold text-primary-foreground"
+            className="min-h-11 flex-none cursor-pointer rounded-lg bg-button hover:bg-button-hover px-3.5 text-base font-semibold text-button-foreground"
           >
             Install
           </button>

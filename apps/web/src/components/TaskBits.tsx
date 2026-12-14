@@ -56,7 +56,7 @@ export function NewTaskFab() {
   return (
     <Link
       to="/tasks/new"
-      className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-10 flex h-[52px] items-center gap-2 rounded-md bg-primary px-5 text-md font-semibold text-primary-foreground no-underline shadow-[0_1px_2px_rgba(15,15,15,0.08),0_6px_16px_rgba(15,15,15,0.10)] hover:text-primary-foreground md:hidden"
+      className="fixed right-5 bottom-[calc(92px+env(safe-area-inset-bottom))] z-10 flex h-[52px] items-center gap-2 rounded-md bg-button hover:bg-button-hover px-5 text-md font-semibold text-button-foreground no-underline shadow-[0_1px_2px_rgba(15,15,15,0.08),0_6px_16px_rgba(15,15,15,0.10)] hover:text-button-foreground md:hidden"
     >
       <PlusIcon size={18} />
       New task
@@ -68,7 +68,7 @@ export function NewTaskButton() {
   return (
     <Link
       to="/tasks/new"
-      className="hidden min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-base font-semibold text-primary-foreground no-underline hover:text-primary-foreground md:flex"
+      className="hidden min-h-11 items-center gap-1.5 rounded-lg bg-button hover:bg-button-hover px-4 text-base font-semibold text-button-foreground no-underline hover:text-button-foreground md:flex"
     >
       <PlusIcon size={16} />
       New task

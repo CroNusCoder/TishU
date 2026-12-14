@@ -159,7 +159,7 @@ function Checklist({ task }: { task: Task }) {
             <button
               type="submit"
               disabled={!label.trim() || add.isPending}
-              className="min-h-11 cursor-pointer rounded-md bg-primary px-3.5 text-base font-semibold text-primary-foreground disabled:opacity-50"
+              className="min-h-11 cursor-pointer rounded-md bg-button hover:bg-button-hover px-3.5 text-base font-semibold text-button-foreground disabled:opacity-50"
             >
               Add
             </button>
@@ -314,7 +314,7 @@ function CommentBox({ task, upload }: { task: Task; upload: ReturnType<typeof us
           type="submit"
           aria-label="Send comment"
           disabled={send.isPending || !text.trim()}
-          className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm bg-primary text-primary-foreground disabled:opacity-50"
+          className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-sm bg-button hover:bg-button-hover text-button-foreground disabled:opacity-50"
         >
           <ArrowIcon size={16} />
         </button>

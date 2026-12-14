@@ -118,7 +118,7 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
       <button
         type="submit"
         disabled={post.isPending || empty || !chosen}
-        className="min-h-[46px] cursor-pointer rounded-md bg-primary text-md font-semibold text-primary-foreground disabled:opacity-50"
+        className="min-h-[46px] cursor-pointer rounded-md bg-button hover:bg-button-hover text-md font-semibold text-button-foreground disabled:opacity-50"
       >
         {mine ? "Save changes" : "Post check-in"}
       </button>

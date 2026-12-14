@@ -15,6 +15,7 @@ import { Route as PairRouteImport } from './routes/pair'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
+import { Route as AppLibraryRouteImport } from './routes/_app/library'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
@@ -62,6 +63,11 @@ const AppAdminRoute = AppAdminRouteImport.update({
 const AppCheckinRoute = AppCheckinRouteImport.update({
   id: '/checkin',
   path: '/checkin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLibraryRoute = AppLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMapRoute = AppMapRouteImport.update({
@@ -166,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
   '/checkin': typeof AppCheckinRoute
+  '/library': typeof AppLibraryRoute
   '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
   '/search': typeof AppSearchRoute
@@ -191,6 +198,7 @@ export interface FileRoutesByTo {
   '/pair': typeof PairRoute
   '/admin': typeof AppAdminRoute
   '/checkin': typeof AppCheckinRoute
+  '/library': typeof AppLibraryRoute
   '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
   '/search': typeof AppSearchRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/pair': typeof PairRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/checkin': typeof AppCheckinRoute
+  '/_app/library': typeof AppLibraryRoute
   '/_app/map': typeof AppMapRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/search': typeof AppSearchRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/admin'
     | '/checkin'
+    | '/library'
     | '/map'
     | '/notifications'
     | '/search'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/admin'
     | '/checkin'
+    | '/library'
     | '/map'
     | '/notifications'
     | '/search'
@@ -300,6 +311,7 @@ export interface FileRouteTypes {
     | '/pair'
     | '/_app/admin'
     | '/_app/checkin'
+    | '/_app/library'
     | '/_app/map'
     | '/_app/notifications'
     | '/_app/search'
@@ -370,6 +382,13 @@ declare module '@tanstack/react-router' {
       path: '/checkin'
       fullPath: '/checkin'
       preLoaderRoute: typeof AppCheckinRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/library': {
+      id: '/_app/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof AppLibraryRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/map': {
@@ -511,6 +530,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppCheckinRoute: typeof AppCheckinRoute
+  AppLibraryRoute: typeof AppLibraryRoute
   AppMapRoute: typeof AppMapRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppSearchRoute: typeof AppSearchRoute
@@ -536,6 +556,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppCheckinRoute: AppCheckinRoute,
+  AppLibraryRoute: AppLibraryRoute,
   AppMapRoute: AppMapRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppSearchRoute: AppSearchRoute,

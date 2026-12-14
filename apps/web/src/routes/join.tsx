@@ -17,7 +17,7 @@ const ROLE_LABELS = { admin: "Admin", member: "Member", intern: "Intern" } as co
 const codeInput =
   "min-h-[58px] w-full rounded-md bg-card px-4 font-mono text-[22px] font-bold tracking-[0.06em] text-foreground uppercase";
 const bigButton =
-  "flex min-h-[54px] cursor-pointer items-center justify-center rounded-lg bg-primary text-[16px] font-semibold text-primary-foreground no-underline hover:text-primary-foreground disabled:opacity-50";
+  "flex min-h-[54px] cursor-pointer items-center justify-center rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground no-underline hover:text-button-foreground disabled:opacity-50";
 
 function joinErrorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 429) {

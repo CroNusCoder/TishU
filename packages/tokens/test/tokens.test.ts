@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dark, light, radius } from "../src/index";
+import { contrast, dark, light, luminance, radius } from "../src/index";
 
 const css = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
 
@@ -47,5 +47,48 @@ describe("tokens.css", () => {
       ok: "#1F7A45",
       "ok-soft": "#EDF3EC",
     });
+  });
+});
+
+describe("primary buttons (step 1.03a)", () => {
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ])("pass WCAG AA in %s mode, including on hover", (_name, colours) => {
+    expect(contrast(colours.button, colours["button-foreground"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colours["button-hover"], colours["button-foreground"])).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ])("are near-black or near-white, never pure, in %s mode", (_name, colours) => {
+    expect(colours.button).not.toBe("#000000");
+    expect(colours.button).not.toBe("#FFFFFF");
+    expect(colours.button).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it("is near-black in light mode and near-white in dark mode", () => {
+    expect(luminance(light.button)).toBeLessThan(0.03);
+    expect(luminance(dark.button)).toBeGreaterThan(0.75);
+  });
+
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ])("keeps the focus ring visible against the page in %s mode", (_name, colours) => {
+    // The ring sits 2px outside the button, so it is seen against the page and cards.
+    expect(contrast(colours.focus, colours.background)).toBeGreaterThanOrEqual(3);
+    expect(contrast(colours.focus, colours.card)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("contrast()", () => {
+  it("matches WCAG's reference values", () => {
+    expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
+    expect(contrast("#FFFFFF", "#FFFFFF")).toBeCloseTo(1, 5);
+    expect(contrast("#767676", "#FFFFFF")).toBeCloseTo(4.54, 2);
   });
 });
