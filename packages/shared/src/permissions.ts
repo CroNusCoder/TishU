@@ -18,6 +18,7 @@ export const ACTIONS = [
   "assign_task",
   "edit_task",
   "review_submission",
+  "resolve_blocked",
   "write_guides",
   "comment",
   "read_audit_log",
@@ -127,6 +128,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     member: namedReviewer,
     guest: no,
   },
+  // A blocked check-in is flagged for owners, admins and the lead of that branch, and they may mark it resolved (1.14).
+  resolve_blocked: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
   write_guides: {
     owner: yes,
     admin: yes,

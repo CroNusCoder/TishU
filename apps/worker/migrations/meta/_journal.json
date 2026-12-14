@@ -85,6 +85,13 @@
       "when": 1797262142624,
       "tag": "0011_submit_and_review",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797263449739,
+      "tag": "0012_checkin_flags",
+      "breakpoints": true
     }
   ]
 }

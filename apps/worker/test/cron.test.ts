@@ -12,6 +12,7 @@ import {
   reminders,
   sessions,
   tasks,
+  teams,
 } from "../src/db/schema";
 import type { Runtime } from "../src/notify";
 import { toBase64Url } from "../src/push";
@@ -449,7 +450,7 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
     expect(new Date(NUDGE).toISOString()).toBe("2026-06-10T13:30:00.000Z");
   });
 
-  it("reaches anyone who hasn't posted today, once", async () => {
+  it("reaches the leads and members who haven't posted today, once, and never the owner", async () => {
     const team = await makeTeam();
     await db().insert(checkins).values({
       id: ulid(),
@@ -462,7 +463,8 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
     await runCron(runtime(), NUDGE);
     await runCron(runtime(), NUDGE + 5 * MINUTE);
     expect(await inbox(team.internId, "nudge")).toHaveLength(1);
-    expect(await inbox(team.adminId, "nudge")).toHaveLength(1);
+    // Owners and admins aren't expected to post (step 1.14), so they aren't chased.
+    expect(await inbox(team.adminId, "nudge")).toEqual([]);
     expect(await inbox(team.memberId, "nudge")).toEqual([]);
   });
 
@@ -478,6 +480,37 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
     });
     await runCron(runtime(), NUDGE);
     expect(await inbox(team.internId, "nudge")).toHaveLength(1);
+  });
+
+  it("goes by each team's own day", async () => {
+    // 13:30 UTC is already 3:30 AM on June 11 in Kiritimati, and still 6:30 AM on June 10 in Los Angeles.
+    const ahead = await makeTeam();
+    const behind = await makeTeam();
+    await db()
+      .update(teams)
+      .set({ timezone: "Pacific/Kiritimati" })
+      .where(eq(teams.id, ahead.teamId));
+    await db()
+      .update(teams)
+      .set({ timezone: "America/Los_Angeles" })
+      .where(eq(teams.id, behind.teamId));
+    const checkIn = (team: typeof ahead, day: string) =>
+      db().insert(checkins).values({
+        id: ulid(),
+        teamId: team.teamId,
+        memberId: team.internId,
+        projectId: team.projectA,
+        day,
+        createdAt: NUDGE,
+      });
+    await checkIn(ahead, "2026-06-11");
+    await checkIn(behind, "2026-06-10");
+    await runCron(runtime(), NUDGE);
+    expect(await inbox(ahead.internId, "nudge")).toEqual([]);
+    expect(await inbox(behind.internId, "nudge")).toEqual([]);
+    // Their leads haven't posted on their own days, so they're nudged.
+    expect(await inbox(ahead.memberId, "nudge")).toHaveLength(1);
+    expect(await inbox(behind.memberId, "nudge")).toHaveLength(1);
   });
 
   it("not before 7 PM, and nobody who's been revoked or hasn't joined", async () => {

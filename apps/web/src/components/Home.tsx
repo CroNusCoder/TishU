@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { checkinSummary, todayQuery } from "@/components/CheckIn";
+import { checkinSummary, todayQuery } from "@/lib/checkins";
 import {
   BellIcon,
   CheckinIcon,

@@ -176,8 +176,10 @@ describe("D1 rows read", () => {
     const screen = ["/api/me", "/api/home", "/api/notifications/unread", "/api/checkins/today"];
     const full = await measure(team.internId, screen);
     console.log("ROWS whole Home screen, intern on one lab", JSON.stringify(full));
-    // 99 before step 1.13 added the To review list, one index probe. The Home load target itself is still under 100.
-    expect(full.rows).toBeLessThan(110);
+    // 99 before step 1.13 added the To review list, one index probe. Step 1.14 counts only the people who share a
+    // project with you, which reads their access rows (about 30 here, against 8 for the whole team's list before).
+    // The Home load target itself is still under 100.
+    expect(full.rows).toBeLessThan(125);
     const refetch = await measure(team.internId, screen.slice(1));
     console.log("ROWS Home refetch after a change", JSON.stringify(refetch));
     expect(refetch.rows).toBeLessThan(100);
