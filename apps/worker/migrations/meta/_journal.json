@@ -176,6 +176,13 @@
       "when": 1797282868368,
       "tag": "0024_mature_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797283827348,
+      "tag": "0025_round_rafael_vega",
+      "breakpoints": true
     }
   ]
 }

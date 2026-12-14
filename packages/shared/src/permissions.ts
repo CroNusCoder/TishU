@@ -41,6 +41,8 @@ export const ACTIONS = [
   "use_connector",
   "see_weekly_review",
   "manage_weekly_review",
+  "see_goals",
+  "manage_goals",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -225,6 +227,9 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // Owners and admins see the draft, write its notes and publish it. Guests are outside the team's rhythm.
   see_weekly_review: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   manage_weekly_review: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  // Goals (step 3.03): the quarter's few goals are the team's, so everyone in it reads them; owners and admins set them.
+  see_goals: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  manage_goals: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

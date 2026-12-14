@@ -324,6 +324,7 @@ describe("compiling", () => {
         },
       ],
       noCheckins: [quiet],
+      goals: [],
     });
   });
 

@@ -102,6 +102,14 @@ export const CalendarIcon = ({ size }: IconProps) => (
   </Icon>
 );
 
+export const GoalIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1" />
+  </Icon>
+);
+
 export const SearchIcon = ({ size }: IconProps) => (
   <Icon size={size}>
     <circle cx="11" cy="11" r="7" />

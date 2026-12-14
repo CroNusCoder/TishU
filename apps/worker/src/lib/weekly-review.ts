@@ -1,9 +1,12 @@
 import {
   addDays,
+  type GoalFact,
   HEALTH_RULES,
   MAX_SLIPPED,
   thisWeekIn,
+  quarterOfDay,
   type WeeklyReviewFacts,
+  weeklyReviewFactsSchema,
   zonedDay,
   zonedDaySpan,
 } from "@tishu/shared";
@@ -12,6 +15,7 @@ import { ulid } from "ulid";
 import type { Db } from "../db/client";
 import {
   checkins,
+  goals,
   members,
   reviews,
   submissions,
@@ -21,6 +25,7 @@ import {
   weeklyReviews,
 } from "../db/schema";
 import { EXPECTED_ROLES } from "./checkins";
+import { goalProgress } from "./goals";
 
 // Step 3.02: compiling last week's facts. Queries only, so a cron run stays inside its CPU budget.
 
@@ -301,14 +306,53 @@ async function noCheckinFacts(db: Db, teamId: string, week: Week) {
   return people.map((person) => person.id).filter((id) => !postedIds.has(id) && !awayAllWeek(id));
 }
 
+/**
+ * Step 3.03: the goals of the quarter the week ends in, with progress now and in last week's review. Progress counts
+ * tasks up to the moment of compiling, so "change since last week" compares one Monday's figure with the last.
+ */
+async function goalFacts(db: Db, teamId: string, week: Week, timeZone: string) {
+  const quarter = quarterOfDay(week.weekEnd);
+  const [rows, [lastReview]] = await Promise.all([
+    db
+      .select()
+      .from(goals)
+      .where(and(eq(goals.teamId, teamId), eq(goals.quarter, quarter), isNull(goals.archivedAt)))
+      .orderBy(asc(goals.createdAt))
+      .limit(50),
+    db
+      .select({ facts: weeklyReviews.facts })
+      .from(weeklyReviews)
+      .where(
+        and(
+          eq(weeklyReviews.teamId, teamId),
+          eq(weeklyReviews.weekStart, addDays(week.weekStart, -7)),
+        ),
+      ),
+  ]);
+  if (rows.length === 0) return [];
+  const progress = await goalProgress(db, teamId, rows, timeZone);
+  const before = lastReview ? weeklyReviewFactsSchema.safeParse(lastReview.facts) : null;
+  const previous = new Map(
+    (before?.success ? before.data.goals : []).map((goal) => [goal.goalId, goal.percent]),
+  );
+  return rows.map((row): GoalFact => ({
+    goalId: row.id,
+    title: row.title,
+    status: row.status,
+    percent: progress.get(row.id)?.percent ?? null,
+    previous: previous.get(row.id) ?? null,
+  }));
+}
+
 /** Last week's facts for one team. */
-export async function compileFacts(db: Db, teamId: string, week: Week) {
-  const [approved, slipped, red, blocked, noCheckins] = await Promise.all([
+export async function compileFacts(db: Db, teamId: string, week: Week, timeZone: string) {
+  const [approved, slipped, red, blocked, noCheckins, goalRows] = await Promise.all([
     approvedFacts(db, teamId, week),
     slippedFacts(db, teamId, week),
     redFacts(db, teamId, week),
     blockedFacts(db, teamId, week),
     noCheckinFacts(db, teamId, week),
+    goalFacts(db, teamId, week, timeZone),
   ]);
   const facts: WeeklyReviewFacts = {
     version: 1,
@@ -318,6 +362,7 @@ export async function compileFacts(db: Db, teamId: string, week: Week) {
     red,
     blocked,
     noCheckins,
+    goals: goalRows,
   };
   return facts;
 }
@@ -342,7 +387,7 @@ export async function compileWeeklyReview(
     .from(teams)
     .where(eq(teams.id, team.id));
   if (!row || row.createdAt > week.end) return false;
-  const facts = await compileFacts(db, team.id, week);
+  const facts = await compileFacts(db, team.id, week, team.timezone);
   const inserted = await db
     .insert(weeklyReviews)
     .values({

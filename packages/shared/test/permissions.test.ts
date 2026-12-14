@@ -487,6 +487,8 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "draft and publish the weekly review",
   ),
+  ...all("see_goals", { owner: T, admin: T, lead: T, member: T, guest: F }, "read the goals"),
+  ...all("manage_goals", { owner: T, admin: T, lead: F, member: F, guest: F }, "set the goals"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

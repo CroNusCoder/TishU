@@ -834,3 +834,47 @@ export const weeklyReviews = sqliteTable(
   },
   (t) => [uniqueIndex("weekly_reviews_team_week_idx").on(t.teamId, t.weekStart)],
 );
+
+/** Step 3.03: the quarter's goals. At most five on track or at risk at once, per quarter. */
+export const goals = sqliteTable(
+  "goals",
+  {
+    id: id(),
+    teamId: teamId(),
+    title: text("title").notNull(),
+    whyMd: text("why_md").notNull().default(""),
+    /** `YYYY-Qn`, a calendar quarter on the team's clock. */
+    quarter: text("quarter").notNull(),
+    ownerMemberId: text("owner_member_id").references(() => members.id),
+    progressMode: text("progress_mode", { enum: ["tasks", "manual"] }).notNull(),
+    manualPercent: integer("manual_percent"),
+    status: text("status", { enum: ["on_track", "at_risk", "done", "dropped"] })
+      .notNull()
+      .default("on_track"),
+    archivedAt: integer("archived_at"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => members.id),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("goals_team_quarter_idx").on(t.teamId, t.quarter)],
+);
+
+/** The branches a goal's progress counts, with every branch under them. */
+export const goalProjects = sqliteTable(
+  "goal_projects",
+  {
+    goalId: text("goal_id")
+      .notNull()
+      .references(() => goals.id),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    teamId: teamId(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.goalId, t.projectId] }),
+    index("goal_projects_team_idx").on(t.teamId),
+  ],
+);

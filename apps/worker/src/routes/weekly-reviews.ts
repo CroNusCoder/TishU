@@ -148,6 +148,13 @@ async function detailFor(
         stillBlocked: fact.until === null,
       })) ?? null,
     noCheckins: noCheckins?.map(person) ?? null,
+    goals: facts.goals.map((fact) => ({
+      id: fact.goalId,
+      title: fact.title,
+      status: fact.status,
+      percent: fact.percent,
+      change: fact.percent === null || fact.previous === null ? null : fact.percent - fact.previous,
+    })),
   };
 }
 

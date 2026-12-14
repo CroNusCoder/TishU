@@ -292,6 +292,24 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("manage_weekly_review") or 404; 409 once published',
   },
+  "ALL /api/goals/*": { access: "session", rule: 'can("see_goals") or 404, before any goal route' },
+  "GET /api/goals": {
+    access: "session",
+    rule: "the team's goals for one quarter; linked branches named only if the member sees them",
+  },
+  "GET /api/goals/:id": { access: "session", rule: "the team's goal, not archived, or 404" },
+  "POST /api/goals": {
+    access: "session",
+    rule: 'can("manage_goals") or 404; Zod body; 409 past five active goals a quarter',
+  },
+  "PUT /api/goals/:id": {
+    access: "session",
+    rule: 'can("manage_goals") or 404; the team\'s goal; 409 past five active goals a quarter',
+  },
+  "POST /api/goals/:id/archive": {
+    access: "session",
+    rule: 'can("manage_goals") or 404; the team\'s goal',
+  },
   "POST /api/connector/apps/:id/revoke": {
     access: "session",
     rule: 'can("use_connector") or 404; the team\'s grants only',

@@ -18,6 +18,7 @@ import { google } from "./routes/google";
 import { changes } from "./routes/changes";
 import { certificates, findPortfolio, portfolio, publicPages } from "./routes/certificates";
 import { handover } from "./routes/handover";
+import { goalRoutes } from "./routes/goals";
 import { weeklyReviewRoutes } from "./routes/weekly-reviews";
 import { getDb } from "./db/client";
 import { availability } from "./routes/availability";
@@ -161,6 +162,7 @@ app.route("/api/waitlist", waitlist);
 app.route("/api/oauth", oauth);
 app.route("/api/connector/consent", consent);
 app.route("/api/connector/apps", connectedApps);
+app.route("/api/goals", goalRoutes);
 app.route("/api/reviews", weeklyReviewRoutes);
 
 // Step 3.01: discovery documents and the MCP endpoint. Outside /api, so the session middleware never sees them.

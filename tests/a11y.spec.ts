@@ -239,6 +239,8 @@ const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ["projects", () => ({ path: "/admin/projects", ready: "Projects" })],
   ["certificates", () => ({ path: "/certificates", ready: "Certificates" })],
   ["review", () => ({ path: "/review", ready: "Weekly review" })],
+  ["goals", () => ({ path: "/goals", ready: "Goals" })],
+  ["newgoal", () => ({ path: "/goals/new", ready: "Add a goal" })],
   ["newcertificate", () => ({ path: "/certificates/new", ready: "Issue a certificate" })],
   [
     "certificate",

@@ -31,6 +31,7 @@ export * from "./templates";
 export * from "./timezone";
 export * from "./waitlist";
 export * from "./weekly-review";
+export * from "./goals";
 
 import { z } from "zod";
 

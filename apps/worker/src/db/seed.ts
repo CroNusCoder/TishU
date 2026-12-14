@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIME_ZONE,
   nextWeeklyIn,
+  quarterOf,
   slugFromName,
   type TaskStatus,
   taskPrefixFromSlug,
@@ -346,6 +347,55 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     ],
     undefined,
     { role: "member", projectId: codingLab },
+  );
+
+  // Two of this quarter's goals (step 3.03): one counted from tasks, one set by hand.
+  const quarter = quarterOf(now, DEFAULT_TIME_ZONE);
+  const addGoal = (
+    title: string,
+    fields: {
+      why: string;
+      owner: string;
+      mode: "tasks" | "manual";
+      percent?: number;
+      status?: string;
+    },
+    projectIds: string[],
+  ) => {
+    const id = ulid(now);
+    statements.push(
+      insert("goals", {
+        id,
+        team_id: teamId,
+        title,
+        why_md: fields.why,
+        quarter,
+        owner_member_id: fields.owner,
+        progress_mode: fields.mode,
+        manual_percent: fields.percent ?? null,
+        status: fields.status ?? "on_track",
+        created_by: owner,
+        created_at: now,
+        updated_at: now,
+      }),
+      ...projectIds.map((projectId) =>
+        insert("goal_projects", { goal_id: id, project_id: projectId, team_id: teamId }),
+      ),
+    );
+  };
+  addGoal(
+    "Open the Coding Lab to the first 200 students",
+    {
+      why: "Schools asked for it first, and it proves the lab format for the others.",
+      owner: lead,
+      mode: "tasks",
+    },
+    [codingLab],
+  );
+  addGoal(
+    "Run the first public contest",
+    { why: "Contests bring students in.", owner, mode: "manual", percent: 30, status: "at_risk" },
+    [contestPortal],
   );
 
   statements.push(...SEARCH_BACKFILL);

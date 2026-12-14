@@ -374,6 +374,7 @@ export function Team() {
   const usesConnector = useCan("use_connector");
   // Step 3.02: last week's review, for everyone but guests.
   const seesReview = useCan("see_weekly_review");
+  const seesGoals = useCan("see_goals");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -446,6 +447,14 @@ export function Team() {
                   className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
                 >
                   Certificates and portfolio
+                </Link>
+              )}
+              {seesGoals && (
+                <Link
+                  to="/goals"
+                  className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
+                >
+                  Goals
                 </Link>
               )}
               {seesReview && (
