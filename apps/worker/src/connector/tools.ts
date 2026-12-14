@@ -1,4 +1,6 @@
 import {
+  type WeeklyReviewDetail,
+  type WeeklyReviewsResponse,
   addDays,
   type Checkin,
   type ConnectorScope,
@@ -540,6 +542,81 @@ const readTools: Tool[] = [
         },
         link: link(ctx, "/team"),
         nextCursor: result.nextCursor,
+      };
+    },
+  },
+  {
+    name: "get_weekly_review",
+    title: "Get a weekly review",
+    description:
+      "Last week's review, or the week starting on a given Monday (YYYY-MM-DD): tasks approved, tasks that slipped, " +
+      "branches that turned red, blocked spells, people with no check-ins, and the notes. Says whether it is " +
+      "still a draft. " +
+      DATA_NOTE,
+    scope: "read",
+    readOnly: true,
+    input: z
+      .object({
+        week: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+      })
+      .strict(),
+    run: async (args: { week?: string }, ctx) => {
+      const list = await ctx.api<WeeklyReviewsResponse>("GET", "/api/reviews");
+      const found = args.week
+        ? list.reviews.find((review) => review.weekStart === args.week)
+        : list.reviews[0];
+      if (!found) {
+        return {
+          summary: args.week
+            ? `There is no review for the week starting ${args.week}.`
+            : "There is no weekly review yet. The first is compiled on the team's Monday.",
+          data: { weeks: list.reviews.slice(0, 10).map((review) => review.weekStart) },
+        };
+      }
+      const review = await ctx.api<WeeklyReviewDetail>("GET", `/api/reviews/${found.id}`);
+      return {
+        summary:
+          `The week of ${review.weekStart} to ${review.weekEnd}` +
+          `${review.publishedAt === null ? ", still a draft" : ""}: ${review.approvedTotal} tasks approved, ` +
+          `${review.slipped.length} slipped.`,
+        data: {
+          weekStart: review.weekStart,
+          weekEnd: review.weekEnd,
+          status: review.publishedAt === null ? "draft" : "published",
+          notes: review.notesMd,
+          approved: review.approved.map((row) => ({
+            project: row.project.name,
+            person: row.person.name,
+            count: row.count,
+            firstTime: row.firstTime,
+          })),
+          firstTimeRate: review.firstTimeRate,
+          slipped: review.slipped.map((task) => ({
+            key: task.key,
+            title: task.title,
+            project: task.project.name,
+            assignee: task.assignee?.name ?? null,
+            dueAt: new Date(task.dueAt).toISOString(),
+          })),
+          moreSlipped: review.slippedCut,
+          red: review.red.map((row) => ({
+            project: row.project.name,
+            longOverdueTasks: row.longOverdue,
+            blockedPeople: row.blocked,
+          })),
+          blocked: (review.blocked ?? []).map((row) => ({
+            person: row.person.name,
+            project: row.project.name,
+            from: row.fromDay,
+            hours: row.hours,
+            stillBlocked: row.stillBlocked,
+          })),
+          noCheckins: (review.noCheckins ?? []).map((person) => person.name),
+        },
+        link: link(ctx, `/review/${review.id}`),
       };
     },
   },

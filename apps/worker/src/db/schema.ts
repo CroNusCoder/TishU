@@ -813,3 +813,24 @@ export const connectorTokens = sqliteTable(
     index("connector_tokens_grant_idx").on(t.grantId),
   ],
 );
+
+/**
+ * Step 3.02: last week on one page. Compiled by the cron run on the team's Monday as a draft; owners and admins add
+ * notes and publish it. `facts` is `WeeklyReviewFacts` from packages/shared.
+ */
+export const weeklyReviews = sqliteTable(
+  "weekly_reviews",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** The Monday the week starts, on the team's clock. */
+    weekStart: text("week_start").notNull(),
+    facts: text("facts", { mode: "json" }).notNull().$type<unknown>(),
+    notesMd: text("notes_md").notNull().default(""),
+    compiledAt: integer("compiled_at").notNull(),
+    publishedAt: integer("published_at"),
+    // No foreign key: a review outlives who published it, and a team's rows go together.
+    publishedBy: text("published_by"),
+  },
+  (t) => [uniqueIndex("weekly_reviews_team_week_idx").on(t.teamId, t.weekStart)],
+);

@@ -477,6 +477,16 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "the Claude connector",
   ),
+  ...all(
+    "see_weekly_review",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "read a published weekly review",
+  ),
+  ...all(
+    "manage_weekly_review",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "draft and publish the weekly review",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

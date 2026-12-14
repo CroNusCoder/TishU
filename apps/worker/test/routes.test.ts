@@ -272,6 +272,26 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "PUT /mcp": { access: "public", rule: "405", limit: "oauth" },
   "PATCH /mcp": { access: "public", rule: "405", limit: "oauth" },
   "GET /api/connector/apps": { access: "session", rule: 'can("use_connector") or 404' },
+  "ALL /api/reviews/*": {
+    access: "session",
+    rule: 'can("see_weekly_review") or 404, before any review route',
+  },
+  "GET /api/reviews": {
+    access: "session",
+    rule: 'can("see_weekly_review") or 404; drafts only with can("manage_weekly_review")',
+  },
+  "GET /api/reviews/:id": {
+    access: "session",
+    rule: "the team's review; a draft needs manage_weekly_review; facts limited to projects they see",
+  },
+  "PUT /api/reviews/:id/notes": {
+    access: "session",
+    rule: 'can("manage_weekly_review") or 404; 409 once published',
+  },
+  "POST /api/reviews/:id/publish": {
+    access: "session",
+    rule: 'can("manage_weekly_review") or 404; 409 once published',
+  },
   "POST /api/connector/apps/:id/revoke": {
     access: "session",
     rule: 'can("use_connector") or 404; the team\'s grants only',

@@ -35,6 +35,7 @@ import { notify, notifyAdmins, pushBatchSender, type Runtime } from "./notify";
 import { sendPushes } from "./push";
 import { runRepeatingTemplates } from "./templates";
 import { log, newRequestId, withRequestId } from "./lib/log";
+import { compileWeeklyReview } from "./lib/weekly-review";
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -508,6 +509,11 @@ export async function runCron(runtime: Runtime, now: number) {
       }
     }
     await runTeamDay(runtime, team, now);
+    // Step 3.02: last week's review, on the team's Monday (or the next day the cron runs, if Monday was missed).
+    if (!(await doneToday(db, team, "review", now))) {
+      await compileWeeklyReview(db, team, now);
+      await saveRun(db, jobName(team, "review"), now);
+    }
   }
   budget.left -= await runRepeatingTemplates(runtime, now, budget.left);
   await runDaily(db, now);
