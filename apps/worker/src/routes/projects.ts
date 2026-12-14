@@ -2,6 +2,7 @@ import {
   can,
   createProjectRequestSchema,
   idSchema,
+  type MapOverlaysResponse,
   type ProjectOwnerOptionsResponse,
   type ProjectTreeResponse,
   updateProjectRequestSchema,
@@ -11,10 +12,11 @@ import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
-import { actorFor, ensure } from "../auth/permissions";
+import { actorFor, ensure, requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import { auditLog, members, projects as projectsTable, teams, unavailableDays } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
+import { loadMapOverlays } from "../lib/map-overlays";
 import { buildTree, loadTreeData } from "../lib/tree";
 import type { AppEnv } from "../types";
 
@@ -93,6 +95,13 @@ projects.get("/tree", async (c) => {
     actorFor(c.var.auth),
   ]);
   return c.json<ProjectTreeResponse>({ roots: buildTree(data, new Set(allowedIds), actor) });
+});
+
+/** Step 3.06: the map's overlays (guides, ending soon, workload, goals), limited to the projects this member sees. */
+projects.get("/overlays", requireCan("see_map_overlays"), async (c) => {
+  const { team, allowedProjectIds } = c.var.auth;
+  const overlays = await loadMapOverlays(getDb(c.env), team, await allowedProjectIds(), Date.now());
+  return c.json<MapOverlaysResponse>(overlays);
 });
 
 /** Who can be put in charge, for anyone who can manage at least one project. Everyone else gets a 404. */

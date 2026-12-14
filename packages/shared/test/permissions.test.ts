@@ -503,6 +503,11 @@ const CASES: Case[] = [
     projectId: null,
   }),
   ...all("see_shipped", { owner: T, admin: T, lead: T, member: T, guest: F }, "the shipped wall"),
+  ...all(
+    "see_map_overlays",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "the map overlays",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

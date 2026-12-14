@@ -22,11 +22,14 @@ import {
   STATUS_PILL,
 } from "@/lib/map";
 import { HealthDot } from "@/components/HealthDot";
+import type { OverlayMark } from "@/lib/map-overlays";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type BoxData = {
   project: ProjectNode;
+  /** Step 3.06: the overlay's word on this box, if any. */
+  mark: OverlayMark | undefined;
   summary: BranchSummary | undefined;
   isRoot: boolean;
   selected: boolean;
@@ -37,7 +40,7 @@ type BoxNode = Node<BoxData, "project">;
 const handle = "!min-h-0 !min-w-0 !size-px !border-0 !bg-transparent";
 
 function ProjectBox({ data }: NodeProps<BoxNode>) {
-  const { project, summary, isRoot, selected } = data;
+  const { project, summary, isRoot, selected, mark } = data;
   const branch = project.children.length;
   return (
     <>
@@ -47,11 +50,23 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         aria-pressed={selected}
         onClick={data.onSelect}
         className={cn(
-          "flex size-full cursor-pointer flex-col justify-center gap-0.5 rounded-lg px-4 text-left text-base leading-5 text-foreground",
+          "relative flex size-full cursor-pointer flex-col justify-center gap-0.5 rounded-lg px-4 text-left text-base leading-5 text-foreground",
           selected ? "border-2 border-primary bg-accent/30" : "border border-border bg-card",
           !project.canContribute && "border-dashed",
         )}
       >
+        {mark && (
+          <span
+            data-testid="map-mark"
+            className={cn(
+              "absolute -top-3 right-3 max-w-[85%] truncate rounded-full px-2 py-0.5 text-xs font-semibold shadow-sm",
+              mark.tone,
+            )}
+          >
+            <span className="sr-only">, </span>
+            {mark.text}
+          </span>
+        )}
         <span className="flex flex-wrap items-center gap-1.5">
           <HealthDot level={project.health.level} labelled={false} />
           <b className={cn("font-bold", isRoot ? "text-lg" : "text-md")}>{project.name}</b>
@@ -99,6 +114,7 @@ const NODE_TYPES = { project: ProjectBox };
 export default function MapCanvas({
   roots,
   summaries,
+  marks,
   selectedId,
   onSelect,
   canReorder,
@@ -106,6 +122,7 @@ export default function MapCanvas({
 }: {
   roots: ProjectNode[];
   summaries: Map<string, BranchSummary>;
+  marks: Map<string, OverlayMark>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   canReorder: boolean;
@@ -124,12 +141,13 @@ export default function MapCanvas({
         data: {
           project: node,
           summary: summaries.get(node.id),
+          mark: marks.get(node.id),
           isRoot: node.depth === 0,
           selected: node.id === selectedId,
           onSelect: () => onSelect(node.id),
         },
       })),
-    [placed, summaries, selectedId, onSelect],
+    [placed, summaries, marks, selectedId, onSelect],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode>(wanted);
   useEffect(() => setNodes(wanted), [wanted, setNodes]);

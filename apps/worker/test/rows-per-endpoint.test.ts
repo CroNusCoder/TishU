@@ -21,6 +21,8 @@ const LIMIT = 50;
 const OVER_50: Record<string, number> = {
   "owner /api/projects/tree": 105,
   "intern /api/projects/tree": 100,
+  "owner /api/projects/overlays": 90,
+  "intern /api/projects/overlays": 85,
   "owner /api/tasks?scope=everyone": 120,
   "owner /api/tasks/:id": 130,
   "intern /api/tasks/:id": 125,
@@ -78,6 +80,8 @@ describe("D1 rows read per request, seeded team", () => {
       "/api/team",
       "/api/devices",
       "/api/projects/tree",
+      "/api/projects/overlays",
+      "/api/shipped",
       `/api/projects/${ids.projectId}`,
       `/api/projects/${ids.projectId}/people`,
       "/api/tasks?scope=mine",
