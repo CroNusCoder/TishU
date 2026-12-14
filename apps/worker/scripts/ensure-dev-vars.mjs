@@ -1,11 +1,33 @@
-// Creates the local-only secrets file on first run. It is gitignored, and its values are never printed.
+// Creates the local-only secrets file on first run, and adds any local secret it's missing. It is gitignored, and
+// its values are never printed.
 /* global console */
-import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const path = fileURLToPath(import.meta.resolve("../.dev.vars"));
-if (!existsSync(path)) {
-  writeFileSync(path, `CODE_PEPPER=${randomBytes(32).toString("base64")}\n`);
-  console.log("Created apps/worker/.dev.vars with a new local CODE_PEPPER.");
+const current = existsSync(path) ? readFileSync(path, "utf8") : "";
+const has = (name) => new RegExp(`^${name}=`, "m").test(current);
+const lines = [];
+
+if (!has("CODE_PEPPER")) lines.push(`CODE_PEPPER=${randomBytes(32).toString("base64")}`);
+
+// A fresh VAPID pair for this machine, so push works locally and in CI's end-to-end tests. Both halves go here, since
+// .dev.vars overrides the public key in wrangler.jsonc. Staging and production use their own keys (docs/deploy-setup.md).
+if (!has("VAPID_PRIVATE_KEY")) {
+  const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const publicKey = pair.publicKey
+    .export({ format: "der", type: "spki" })
+    .subarray(-65)
+    .toString("base64url");
+  lines.push(`VAPID_PUBLIC_KEY=${publicKey}`);
+  lines.push(`VAPID_PRIVATE_KEY=${pair.privateKey.export({ format: "jwk" }).d}`);
+}
+
+if (lines.length > 0) {
+  const gap = current === "" || current.endsWith("\n") ? "" : "\n";
+  appendFileSync(path, `${gap}${lines.join("\n")}\n`);
+  console.log(
+    `apps/worker/.dev.vars: added ${lines.map((line) => line.split("=")[0]).join(", ")}.`,
+  );
 }

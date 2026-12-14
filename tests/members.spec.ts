@@ -41,7 +41,10 @@ test("an admin adds a member, sees both codes once, regenerates and revokes", as
 test("the admin sidebar shows the team code, and your own row has no buttons", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByRole("complementary")).toContainText("KOVAAN-4821");
-  await expect(page.getByRole("complementary")).toContainText("Kovaan team · Admin");
+  await expect(page.getByRole("complementary")).toContainText("Kovaan team");
+  await expect(
+    page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Members" }),
+  ).toHaveAttribute("aria-current", "page");
   const you = page.getByRole("row", { name: /You/ });
   await expect(you).toContainText("Everything");
   await expect(you.getByRole("button")).toHaveCount(0);
