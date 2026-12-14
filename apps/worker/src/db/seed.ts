@@ -1,6 +1,6 @@
 import {
   DEFAULT_TIME_ZONE,
-  nextWeeklyAt,
+  nextWeeklyIn,
   slugFromName,
   type TaskStatus,
   taskPrefixFromSlug,
@@ -202,10 +202,13 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     "Review this {language} solution like a friendly TA. Point out bugs first, then style, then one tip to go further.",
   );
 
+  // A step's third item is its usual person, or "new" for the new person a playbook starts with.
+  type SeedStep = [number, string, string, { description?: string; checklist?: string[] }?];
   const addTemplate = (
     title: string,
-    steps: [number, string, string][],
+    steps: SeedStep[],
     repeat?: { weekday: number; time: string; projectId: string },
+    playbook?: { role: "member"; projectId: string },
   ) =>
     statements.push(
       insert("templates", {
@@ -213,22 +216,36 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
         team_id: teamId,
         title,
         steps: JSON.stringify(
-          steps.map(([dayOffset, stepTitle, defaultAssigneeId]) => ({
+          steps.map(([dayOffset, stepTitle, who, extra]) => ({
             dayOffset,
             title: stepTitle,
-            defaultAssigneeId,
+            ...(who === "new" ? { forNewPerson: true } : { defaultAssigneeId: who }),
+            ...extra,
           })),
         ),
         repeat_rule: repeat ? JSON.stringify({ weekday: repeat.weekday, time: repeat.time }) : null,
-        project_id: repeat?.projectId ?? null,
-        next_run_at: repeat ? nextWeeklyAt(now, repeat.weekday, repeat.time) : null,
+        project_id: repeat?.projectId ?? playbook?.projectId ?? null,
+        playbook_role: playbook?.role ?? null,
+        next_run_at: repeat
+          ? nextWeeklyIn(now, repeat.weekday, repeat.time, DEFAULT_TIME_ZONE)
+          : null,
         created_by: owner,
         created_at: now,
       }),
     );
   addTemplate("New lab content pack", [
-    [0, "Outline the lab’s topics", interns.bilal],
-    [2, "Question bank: 15 problems", interns.bilal],
+    [
+      0,
+      "Outline the lab’s topics",
+      interns.bilal,
+      { description: "One line per topic, in the order students meet them." },
+    ],
+    [
+      2,
+      "Question bank: 15 problems",
+      interns.bilal,
+      { checklist: ["5 easy", "5 medium", "5 hard", "Test cases for each"] },
+    ],
     [3, "Explainer prompts for each topic", interns.asha],
     [5, "Review everything", owner],
     [6, `Publish to ${names.team}OS`, interns.chitra],
@@ -248,6 +265,29 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     [2, "Load test with 300 dummy users", interns.bilal],
     [4, "Final check and go live", owner],
   ]);
+
+  addTemplate(
+    "First week: developer intern",
+    [
+      [
+        0,
+        "Set up your laptop and the repo",
+        "new",
+        {
+          description:
+            "Get the app running locally. Ask in the team chat if you get stuck for more than 30 minutes.",
+          checklist: ["Install Node and pnpm", "Clone the repo", "Run the app locally"],
+        },
+      ],
+      [0, "Welcome call with the new intern", lead],
+      [1, "Read the Coding Lab guide and try three problems", "new"],
+      [2, "First small fix: a typo or a broken link", "new"],
+      [3, "Pair on a real task with your lead", "new"],
+      [4, "Write what you learned this week", "new"],
+    ],
+    undefined,
+    { role: "member", projectId: codingLab },
+  );
 
   statements.push(...SEARCH_BACKFILL);
 

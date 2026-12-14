@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ListSkeleton } from "@/components/Skeleton";
+import { templatesQuery } from "@/components/Templates";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -264,6 +265,13 @@ function AddMemberForm({
   const [picked, setPicked] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [endsOn, setEndsOn] = useState("");
+  const [playbookId, setPlaybookId] = useState("");
+  const templates = useQuery(templatesQuery);
+  // Step 2.09: playbooks written for this role, whose project you can see.
+  const playbooks = (templates.data?.templates ?? []).filter(
+    (template) => template.playbook?.role === role && template.playbook.projectId !== null,
+  );
+  const playbook = playbooks.find((template) => template.id === playbookId);
 
   const add = useMutation({
     mutationFn: () =>
@@ -273,6 +281,7 @@ function AddMemberForm({
         role,
         projectIds: seesEverything(role) ? [] : picked,
         endsOn: endsOn || null,
+        playbookId: playbook?.id ?? null,
       }),
     onSuccess: (result) => onCreated(result.member),
   });
@@ -315,6 +324,29 @@ function AddMemberForm({
       <RolePicker value={role} allowed={allowedRoles} onChange={setRole} />
       {!seesEverything(role) && (
         <ProjectPicker projects={projects} picked={picked} onChange={setPicked} />
+      )}
+      {playbooks.length > 0 && (
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Start with playbook (optional)</span>
+          <select
+            value={playbook?.id ?? ""}
+            onChange={(e) => setPlaybookId(e.target.value)}
+            className={textInput}
+          >
+            <option value="">No playbook</option>
+            {playbooks.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.title}
+              </option>
+            ))}
+          </select>
+          {playbook && (
+            <span className="text-xs text-muted-foreground">
+              {playbook.steps.length} tasks on {playbook.playbook?.projectName}, starting the day
+              they first sign in. They&apos;ll be able to see that project.
+            </span>
+          )}
+        </label>
       )}
       <label className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Access ends (optional)</span>

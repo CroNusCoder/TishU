@@ -26,6 +26,7 @@ export const ACTIONS = [
   "edit_prompts",
   "see_availability",
   "set_availability",
+  "manage_templates",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -159,6 +160,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // outside the team's day-to-day. Everyone sets their own; owners and admins can set anyone's.
   see_availability: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   set_availability: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: no },
+  // Step 2.09: owners, admins and leads write templates and playbooks.
+  manage_templates: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

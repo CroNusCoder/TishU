@@ -169,6 +169,17 @@ export function zonedDateTime(day: string, time: string, timeZone: string) {
   return wall - offsetAt(guess - 3 * 60 * 60 * 1000, timeZone);
 }
 
+/**
+ * The next time a weekday and wall-clock time come round in `timeZone`, strictly after `now`. Sunday is 0. Each week is
+ * worked out from the calendar, so a repeat stays at 18:00 local time when the clocks change.
+ */
+export function nextWeeklyIn(now: number, weekday: number, time: string, timeZone: string) {
+  const today = zonedDay(now, timeZone);
+  const day = addDays(today, (weekday - weekdayOf(today) + 7) % 7);
+  const thisWeek = zonedDateTime(day, time, timeZone);
+  return thisWeek > now ? thisWeek : zonedDateTime(addDays(day, 7), time, timeZone);
+}
+
 /** The form values for an instant in `timeZone`: the reverse of `zonedDateTime`. */
 export function zonedInputValues(ms: number, timeZone: string) {
   const iso = new Date(wallClock(ms, timeZone)).toISOString();

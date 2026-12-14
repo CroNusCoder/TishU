@@ -41,7 +41,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.06 · Attachments
 - [x] 2.07 · Search
 - [x] 2.08 · Calendar and availability
-- [ ] 2.09 · Templates and playbooks
+- [x] 2.09 · Templates and playbooks
 - [ ] 2.10 · Skill map and assignee suggestions
 - [ ] 2.11 · Certificates, letters and portfolios
 - [ ] 2.12 · Handover on exit

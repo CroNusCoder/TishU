@@ -89,6 +89,11 @@ export const members = sqliteTable(
     notifySummary: integer("notify_summary", { mode: "boolean" }).notNull().default(true),
     notifyDone: integer("notify_done", { mode: "boolean" }).notNull().default(true),
     notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
+    /**
+     * Step 2.09: the playbook whose tasks they get when they first sign in (a `templates` id). Cleared in the same
+     * statement that claims it, so it fires once.
+     */
+    playbookId: text("playbook_id"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -384,7 +389,12 @@ export const attachments = sqliteTable(
 export type TemplateStep = {
   dayOffset: number;
   title: string;
+  description?: string;
+  checklist?: string[];
   defaultAssigneeId?: string;
+  /** Step 2.09: goes to "the new person" the template is used for. */
+  forNewPerson?: true;
+  guideId?: string;
   promptId?: string;
 };
 export type TemplateRepeat = { weekday: number; time: string };
@@ -397,8 +407,10 @@ export const templates = sqliteTable(
     title: text("title").notNull(),
     steps: text("steps", { mode: "json" }).notNull().$type<TemplateStep[]>(),
     repeatRule: text("repeat_rule", { mode: "json" }).$type<TemplateRepeat>(),
-    // Where a repeating template's tasks go, and when they're next due.
+    // Where a repeating template's or a playbook's tasks go, and when a repeat is next due.
     projectId: text("project_id").references(() => projects.id),
+    /** Step 2.09: set when this is the onboarding playbook offered for people added with this role. */
+    playbookRole: text("playbook_role", { enum: ["admin", "lead", "member"] }),
     nextRunAt: integer("next_run_at"),
     createdBy: text("created_by").references(() => members.id),
     archivedAt: integer("archived_at"),
