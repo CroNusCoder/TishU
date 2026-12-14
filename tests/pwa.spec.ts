@@ -113,6 +113,15 @@ test.describe("on the built app", () => {
     );
     await page.screenshot({ path: "tmp/update-available-390.png" });
 
+    // The new version's own page registers the new version's script, as a real deploy's would. Without this the
+    // reloaded page would register the old address and start a second update.
+    await page.addInitScript(() => {
+      const container = navigator.serviceWorker;
+      const register = container.register.bind(container);
+      container.register = (url, options) =>
+        register(String(url) === "/sw.js" ? "/sw.js?next" : url, options);
+    });
+
     await Promise.all([
       page.waitForEvent("load"),
       banner.getByRole("button", { name: "Reload" }).click(),
