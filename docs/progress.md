@@ -39,7 +39,7 @@ File: `docs/phases/phase-2-stickiness.md`
 - [x] 2.04 · Prompts
 - [x] 2.05 · Prompt results
 - [x] 2.06 · Attachments
-- [ ] 2.07 · Search
+- [x] 2.07 · Search
 - [ ] 2.08 · Calendar and availability
 - [ ] 2.09 · Templates and playbooks
 - [ ] 2.10 · Skill map and assignee suggestions

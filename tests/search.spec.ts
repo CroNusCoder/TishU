@@ -103,3 +103,41 @@ test("an intern can't find what's on projects they aren't on", async ({ browser,
   await expect(page.getByText("Nothing matches that.")).toBeVisible();
   await context.close();
 });
+
+test("finds a guide by a word inside it, and a task key jumps to the task", async ({
+  page,
+  request,
+}) => {
+  const { coding } = await projectIds(request);
+  const word = `Xxq${Date.now()}`;
+  const guide = await request.post("/api/guides", {
+    headers: ORIGIN,
+    data: { projectId: coding, title: "Grading rubric", body: `Mark the ${word} answers first.` },
+  });
+  expect(guide.status()).toBe(201);
+  const { id: guideId } = (await guide.json()) as { id: string };
+  const made = await request.post("/api/tasks", {
+    headers: ORIGIN,
+    data: { projectId: coding, title: `Jump target ${word}` },
+  });
+  const { id: taskId, key } = (await made.json()) as { id: string; key: string };
+
+  await page.goto("/search");
+  const box = page.getByLabel("Search everything");
+  await box.fill(word);
+  const found = page.getByTestId("search-guide");
+  await expect(found).toContainText("Grading rubric");
+  await expect(found).toContainText("Coding Lab");
+  await page.getByRole("button", { name: "Guides" }).click();
+  await expect(page.getByTestId("search-task")).toHaveCount(0);
+  await found.click();
+  await expect(page).toHaveURL(new RegExp(`/guides/${guideId}$`));
+
+  await page.goto("/search");
+  await box.fill(` ${key.toLowerCase()} `);
+  const jump = page.getByTestId("search-jump");
+  await expect(jump).toContainText(`Go to ${key}`);
+  await expect(jump).toContainText(`Jump target ${word}`);
+  await box.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+});

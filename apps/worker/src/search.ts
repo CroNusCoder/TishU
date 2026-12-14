@@ -6,7 +6,7 @@ import { attachments, comments } from "./db/schema";
 // Statements that keep `search_index` matching what's saved. Put them in the same batch as the save.
 // `ref_id` is an indexed column so a row can be found by MATCH: an unindexed FTS5 column would scan the table on every save.
 
-export type SearchKind = "task" | "prompt" | "comment" | "checkin" | "file";
+export type SearchKind = "task" | "prompt" | "guide" | "comment" | "checkin" | "file";
 
 // Described here and not in db/schema.ts, so drizzle-kit doesn't try to make it: it's an FTS5 table, created by migration 0004. Drizzle's D1
 // batch can't take raw statements with parameters, so these go through its query builder.
@@ -70,6 +70,25 @@ export const taskSearchText = (task: { title: string; details: string | null }) 
 
 export const promptSearchText = (prompt: { title: string; tag: string | null; body: string }) =>
   [prompt.title, prompt.tag, prompt.body].filter(Boolean).join(" ");
+
+export const guideSearchText = (guide: { title: string; body: string }) =>
+  [guide.title, guide.body].filter(Boolean).join(" ");
+
+/** Statements that put a guide in search as it now reads: the old row goes, the new one comes in. */
+export const replaceGuideInSearch = (
+  db: Db,
+  guide: { id: string; teamId: string; projectId: string | null; title: string; body: string },
+) =>
+  [
+    removeFromSearch(db, guide.id),
+    addToSearch(db, {
+      kind: "guide",
+      refId: guide.id,
+      teamId: guide.teamId,
+      projectId: guide.projectId,
+      text: guideSearchText(guide),
+    }),
+  ] as const;
 
 export const checkinSearchText = (checkin: {
   done: string | null;

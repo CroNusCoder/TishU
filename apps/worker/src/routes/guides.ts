@@ -10,6 +10,7 @@ import {
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
+import { removeFromSearch, replaceGuideInSearch } from "../search";
 import { inIds } from "../auth/access";
 import { allowed } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
@@ -178,6 +179,13 @@ guides.post("/", async (c) => {
       updatedBy: auth.member.id,
       at: now,
     }),
+    ...replaceGuideInSearch(db, {
+      id,
+      teamId: auth.team.id,
+      projectId: body.projectId,
+      title: body.title,
+      body: body.body,
+    }),
     audit(db, auth, "guide.created", id, now, { projectId: body.projectId }),
     touchTeam(db, auth.team.id, now),
   ]);
@@ -298,6 +306,13 @@ guides.patch("/:id", async (c) => {
             }),
           ]
         : []),
+      ...replaceGuideInSearch(db, {
+        id: guide.id,
+        teamId: auth.team.id,
+        projectId: moving ? (body.projectId ?? null) : guide.projectId,
+        title: body.title ?? guide.title,
+        body: textChanged ? (body.body ?? "") : guide.bodyMd,
+      }),
       audit(db, auth, "guide.updated", guide.id, now, changes),
       touchTeam(db, auth.team.id, now),
     ])
@@ -343,6 +358,13 @@ guides.post("/:id/restore", async (c) => {
       .update(guidesTable)
       .set({ version, bodyMd: old.body, updatedBy: auth.member.id, updatedAt: now })
       .where(and(eq(guidesTable.id, guide.id), eq(guidesTable.teamId, auth.team.id))),
+    ...replaceGuideInSearch(db, {
+      id: guide.id,
+      teamId: auth.team.id,
+      projectId: guide.projectId,
+      title: guide.title,
+      body: old.body,
+    }),
     audit(db, auth, "guide.restored", guide.id, now, { from: body.version, version }),
     touchTeam(db, auth.team.id, now),
   ]);
@@ -360,6 +382,7 @@ guides.post("/:id/archive", async (c) => {
       .update(guidesTable)
       .set({ archivedAt: now })
       .where(and(eq(guidesTable.id, guide.id), eq(guidesTable.teamId, auth.team.id))),
+    removeFromSearch(db, guide.id),
     audit(db, auth, "guide.archived", guide.id, now),
     touchTeam(db, auth.team.id, now),
   ]);
