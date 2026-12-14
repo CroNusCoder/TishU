@@ -16,6 +16,7 @@ export const NOTIFICATION_KINDS = [
   "code_unused",
   "nudge",
   "summary",
+  "invite_waiting",
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;

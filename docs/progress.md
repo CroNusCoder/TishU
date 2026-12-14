@@ -35,7 +35,7 @@ File: `docs/phases/phase-2-stickiness.md`
 
 - [x] 2.01 · Make it installable
 - [x] 2.02 · Web push
-- [ ] 2.03 · Reminders, daily summary and nudges
+- [x] 2.03 · Reminders, daily summary and nudges
 - [ ] 2.04 · Prompts
 - [ ] 2.05 · Prompt results
 - [ ] 2.06 · Attachments
