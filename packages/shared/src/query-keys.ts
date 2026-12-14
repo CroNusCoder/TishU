@@ -21,6 +21,8 @@ export const queryKeys = {
   prompts: ["prompts"],
   search: (query: string) => ["search", query] as const,
   templates: ["templates"],
+  guides: ["guides"],
+  guide: (id: string) => ["guide", id] as const,
   prompt: (id: string) => ["prompt", id] as const,
   projectPeople: (id: string) => ["projects", id, "people"] as const,
 } as const;

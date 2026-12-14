@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   invalid_code: "That code didn't work. Check it and try again.",
   json_required: "That request needs to be sent as JSON.",
   already_revoked: "That person's access is already turned off.",
+  edited_elsewhere: "Someone else saved this while you were editing. Reload to see their version.",
   email_taken: "Someone in this team already uses that email.",
   last_owner: "The team needs at least one owner, so this can't be changed.",
   method: "That action isn't allowed here.",

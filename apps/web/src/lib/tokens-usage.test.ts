@@ -27,6 +27,7 @@ const BRAND_FILLS = new Set([
   "components/Notifications.tsx:unread dot",
   "components/TaskForm.tsx:chosen assignee chip",
   "components/PromptDetail.tsx:current version chip",
+  "components/GuideDetail.tsx:current version chip",
 ]);
 
 describe("primary buttons", () => {

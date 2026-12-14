@@ -19,6 +19,7 @@ import { home } from "./routes/home";
 import { members } from "./routes/members";
 import { notifications } from "./routes/notifications";
 import { projects } from "./routes/projects";
+import { guides } from "./routes/guides";
 import { prompts } from "./routes/prompts";
 import { quicksend } from "./routes/quicksend";
 import { search } from "./routes/search";
@@ -116,6 +117,7 @@ app.route("/api/tasks", tasks);
 app.route("/api/files", files);
 app.route("/api/search", search);
 app.route("/api/prompts", prompts);
+app.route("/api/guides", guides);
 app.route("/api/checkins", checkins);
 app.route("/api/templates", templates);
 
