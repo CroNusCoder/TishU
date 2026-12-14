@@ -59,7 +59,7 @@ test("an owner reads the log, turns a comment into a decision, corrects it, and 
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Write a comment").fill(`We grade with the **${word}** judge from now on.`);
   await page.getByRole("button", { name: "Send comment" }).click();
-  await page.getByRole("link", { name: "Mark your comment as a decision" }).click();
+  await page.getByRole("link", { name: "Mark as decision: your comment" }).click();
   await expect(page.getByRole("heading", { name: "Record a decision" })).toBeVisible();
   await expect(page.getByLabel("What was decided, in a few words")).toHaveValue(
     `We grade with the ${word} judge from now on.`,

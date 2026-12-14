@@ -58,7 +58,7 @@ const decisionQuery = (id: string) => ({
 
 export function ReplacedBadge() {
   return (
-    <span className="flex-none rounded-md bg-muted px-2 py-0.5 text-sm font-semibold text-muted-foreground">
+    <span className="flex-none rounded-md bg-muted px-2 py-0.5 text-sm font-semibold text-foreground">
       Replaced
     </span>
   );
@@ -74,12 +74,12 @@ function metaLine(decision: Decision) {
 function DecisionCard({ decision }: { decision: Decision }) {
   return (
     <li className={card} data-testid="decision">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-md font-semibold break-words">
           <Link
             to="/decisions/$id"
             params={{ id: decision.id }}
-            className="text-foreground no-underline hover:underline"
+            className="flex min-h-11 items-center text-foreground no-underline hover:underline"
           >
             {decision.title}
           </Link>
