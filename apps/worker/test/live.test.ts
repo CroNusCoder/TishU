@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
-import { LIVE_CLOSE, liveEventSchema } from "@tishu/shared";
+import { LIVE_CLOSE, liveEventSchema, LIVE_SIGNED_OUT } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { members } from "../src/db/schema";
@@ -143,8 +143,11 @@ describe("the live connection", () => {
     const res = await as(team.adminId, `/api/members/${team.internId}/revoke`, { body: {} });
     expect(res.status).toBe(200);
     expect((await intern.closed).code).toBe(LIVE_CLOSE.signedOut);
+    // Told in a message first, in case the close frame is lost on the way.
+    expect(intern.messages.at(-1)).toBe(LIVE_SIGNED_OUT);
     await settle();
     expect(lead.isClosed()).toBe(false);
+    expect(lead.messages).not.toContain(LIVE_SIGNED_OUT);
     lead.ws.close();
   });
 

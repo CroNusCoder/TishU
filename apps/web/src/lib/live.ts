@@ -1,4 +1,4 @@
-import { LIVE_CLOSE, LIVE_PATH, LIVE_PING, parseLiveMessage } from "@tishu/shared";
+import { LIVE_CLOSE, LIVE_PATH, LIVE_PING, LIVE_SIGNED_OUT, parseLiveMessage } from "@tishu/shared";
 
 /** While the socket is up, the change poll still runs this often, for changes no write announces. */
 export const SAFETY_POLL_MS = 5 * 60_000;
@@ -97,19 +97,7 @@ export function startLive({
       return;
     }
     socket = current;
-    current.onopen = () => {
-      attempt = 0;
-      ping = timers.setInterval(() => current.send(LIVE_PING), PING_MS);
-      setConnected(true);
-    };
-    current.onmessage = ({ data }) => {
-      if (!parseLiveMessage(data) || refresh !== null) return;
-      refresh = timers.setTimeout(() => {
-        refresh = null;
-        onChange();
-      }, REFRESH_DELAY_MS);
-    };
-    current.onclose = ({ code }) => {
+    const gone = (code: number) => {
       if (socket !== current) return;
       socket = null;
       if (ping !== null) timers.clearInterval(ping);
@@ -120,6 +108,30 @@ export function startLive({
       const waitLong = code === LIVE_CLOSE.signedOut || code === LIVE_CLOSE.full;
       later(waitLong ? MAX_RETRY_MS : reconnectDelay(attempt++, random));
     };
+    current.onopen = () => {
+      attempt = 0;
+      ping = timers.setInterval(() => current.send(LIVE_PING), PING_MS);
+      setConnected(true);
+    };
+    current.onmessage = ({ data }) => {
+      if (data === LIVE_SIGNED_OUT) {
+        // The close frame may never arrive, so this end gives up now and asks the API, which sends it to sign-in.
+        gone(LIVE_CLOSE.signedOut);
+        try {
+          current.close(LIVE_CLOSE.signedOut);
+        } catch {
+          // Already closing.
+        }
+        onChange();
+        return;
+      }
+      if (!parseLiveMessage(data) || refresh !== null) return;
+      refresh = timers.setTimeout(() => {
+        refresh = null;
+        onChange();
+      }, REFRESH_DELAY_MS);
+    };
+    current.onclose = ({ code }) => gone(code);
   }
 
   connect();

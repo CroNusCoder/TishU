@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
+// LIVE_SIGNED_OUT in packages/shared/src/live.ts.
+const LIVE_SIGNED_OUT = "signed-out";
 
 /**
  * Step 3.08: with the live socket up, a change made in one browser shows in another in a few seconds, far sooner than
@@ -67,7 +69,7 @@ test("a change in one browser shows in another at once over the live socket", as
   await context.close();
 });
 
-test("a revoked member's socket closes", async ({ browser, request }) => {
+test("a revoked member is told on the socket and sent to sign-in", async ({ browser, request }) => {
   test.setTimeout(90_000);
   const options = await request.get("/api/members/options");
   const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
@@ -92,14 +94,19 @@ test("a revoked member's socket closes", async ({ browser, request }) => {
   await signIn(page, member.email);
   const socket = await opened;
   await page.waitForResponse((r) => r.url().includes("/api/changes"));
-  const closed = socket.waitForEvent("close", { timeout: 15_000 });
+  // The room says "signed-out" and closes its end. Through the local dev server the close frame itself doesn't reach
+  // the browser, so the test waits for the message; the worker's tests check the close code.
+  const told = socket.waitForEvent("framereceived", {
+    predicate: (frame) => frame.payload === LIVE_SIGNED_OUT,
+    timeout: 15_000,
+  });
 
   const revoked = await request.post(`/api/members/${member.id}/revoke`, {
     headers: ORIGIN,
     data: {},
   });
   expect(revoked.status()).toBe(200);
-  await closed;
+  await told;
   // The page asks again, is told the session is gone, and goes to sign-in.
   await page.waitForURL((url) => url.pathname === "/signin", { timeout: 15_000 });
   await context.close();
