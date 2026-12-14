@@ -1,5 +1,5 @@
 import "@xyflow/react/dist/style.css";
-import type { ProjectNode } from "@tishu/shared";
+import { HEALTH_LABELS, type ProjectNode } from "@tishu/shared";
 import {
   Background,
   type Node,
@@ -53,8 +53,10 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
         )}
       >
         <span className="flex flex-wrap items-center gap-1.5">
-          <HealthDot level={project.health.level} />
+          <HealthDot level={project.health.level} labelled={false} />
           <b className={cn("font-bold", isRoot ? "text-lg" : "text-md")}>{project.name}</b>
+          <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
+          <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
           {!isRoot && (
             <span
               className={cn(

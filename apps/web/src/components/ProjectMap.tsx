@@ -390,10 +390,11 @@ function FoldList({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-1.5">
-              <HealthDot level={node.health.level} />
+              <HealthDot level={node.health.level} labelled={false} />
               <b className={cn("font-bold", depth === 0 ? "text-[17px]" : "text-md")}>
                 {node.name}
               </b>
+              <span className="sr-only">{`, ${HEALTH_LABELS[node.health.level]}`}</span>
               <span
                 className={cn(
                   "rounded-[5px] px-1.5 py-px text-tab font-semibold",
