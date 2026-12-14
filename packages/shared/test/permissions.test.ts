@@ -324,6 +324,18 @@ const CASES: Case[] = [
     { projectId: ELSEWHERE, reviewerId: OTHER },
   ),
 
+  // Resolve a blocked check-in: owner, admin, lead in own branches (step 1.14).
+  ...all(
+    "resolve_blocked",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "in my own branch",
+    {
+      projectId: MINE,
+    },
+  ),
+  ...all("resolve_blocked", { owner: T, admin: T, lead: F, member: F, guest: F }, "elsewhere", {
+    projectId: ELSEWHERE,
+  }),
   // Write and link guides: owner, admin, lead in own branches, member only with the switch.
   ...all("write_guides", { owner: T, admin: T, lead: T, member: F, guest: F }, "in my own branch", {
     projectId: MINE,

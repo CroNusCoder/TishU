@@ -227,7 +227,10 @@ describe("Mark own tasks done, comment, check in: everyone", () => {
       body: { projectId: team.projectA, done: "Stuff" },
     });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(await res.json()).toEqual({
+      id: expect.any(String),
+      day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
   });
 
   it("a second check-in the same day replaces the first", async () => {

@@ -1,7 +1,7 @@
-import { istDateTime, type TodayResponse } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { istDateTime, type TodayResponse, zonedDateTime } from "@tishu/shared";
+import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkins, teams } from "../src/db/schema";
+import { auditLog, checkins, notifications, teams } from "../src/db/schema";
 import { as, call, db, makeTeam } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
@@ -29,17 +29,17 @@ const rowsFor = (memberId: string) =>
 const NEAR_MIDNIGHT = istDateTime("2026-06-10", "23:50");
 const JUST_AFTER = istDateTime("2026-06-11", "00:10");
 
-describe("one check-in per person per IST day", () => {
+describe("one check-in per person per team day (the default team is in India)", () => {
   it("23:50 and 00:10 IST are different days, though the same UTC date", async () => {
     expect(new Date(NEAR_MIDNIGHT).getUTCDate()).toBe(new Date(JUST_AFTER).getUTCDate());
     clock(NEAR_MIDNIGHT);
     const team = await makeTeam();
     const first = await post(team.internId, { projectId: team.projectA, done: "Late night" });
-    expect(await first.json()).toEqual({ day: "2026-06-10" });
+    expect(await first.json()).toMatchObject({ day: "2026-06-10" });
 
     clock(JUST_AFTER);
     const second = await post(team.internId, { projectId: team.projectA, done: "New day" });
-    expect(await second.json()).toEqual({ day: "2026-06-11" });
+    expect(await second.json()).toMatchObject({ day: "2026-06-11" });
 
     const rows = await rowsFor(team.internId);
     expect(rows.map((r) => [r.day, r.done]).sort()).toEqual([
@@ -77,7 +77,7 @@ describe("one check-in per person per IST day", () => {
       done: "x",
       day: "2020-01-01",
     });
-    expect(await res.json()).toEqual({ day: "2026-06-10" });
+    expect(await res.json()).toMatchObject({ day: "2026-06-10" });
   });
 
   it("blank fields are stored as nothing", async () => {
@@ -158,8 +158,8 @@ describe("today's feed", () => {
     const intern = await today(team.internId);
     expect(namesIn(intern)).toEqual(["Intern"]);
     expect(JSON.stringify(intern)).not.toContain("Secret blocker");
-    // The count is the team's, but it says nothing about what was written.
-    expect(intern.posted).toBe(2);
+    // Counts and names are only of people who share a project with them: here, nobody else.
+    expect(intern).toMatchObject({ expected: 1, posted: 1, missing: [] });
     expect(intern.mine?.done).toBe("Mine");
 
     const member = await today(team.memberId);
@@ -212,5 +212,304 @@ describe("the blocked alert links to the check-in screen", () => {
       groups: { items: { kind: string; link: string }[] }[];
     };
     expect(groups[0]?.items[0]).toMatchObject({ kind: "blocked", link: "/checkin" });
+  });
+});
+
+describe("the day is the team's own (step 1.14)", () => {
+  const zone = (teamId: string, timezone: string) =>
+    db().update(teams).set({ timezone }).where(eq(teams.id, teamId));
+
+  it("one instant is a different day for a team in New York and one in India", async () => {
+    // 03:00 UTC on June 10: 08:30 in Kolkata, 23:00 the evening before in New York.
+    const instant = Date.UTC(2026, 5, 10, 3, 0);
+    clock(instant);
+    const india = await makeTeam();
+    const newYork = await makeTeam();
+    await zone(newYork.teamId, "America/New_York");
+
+    expect(
+      await (await post(india.internId, { projectId: india.projectA, done: "x" })).json(),
+    ).toMatchObject({
+      day: "2026-06-10",
+    });
+    expect(
+      await (await post(newYork.internId, { projectId: newYork.projectA, done: "x" })).json(),
+    ).toMatchObject({
+      day: "2026-06-09",
+    });
+    expect(await today(newYork.adminId)).toMatchObject({
+      day: "2026-06-09",
+      timeZone: "America/New_York",
+      posted: 1,
+    });
+
+    // Half past midnight in New York is a new day there, and still the same day in India.
+    clock(zonedDateTime("2026-06-10", "00:30", "America/New_York"));
+    await post(newYork.internId, { projectId: newYork.projectA, done: "Next day" });
+    await post(india.internId, { projectId: india.projectA, done: "Same day" });
+    expect((await rowsFor(newYork.internId)).map((r) => r.day).sort()).toEqual([
+      "2026-06-09",
+      "2026-06-10",
+    ]);
+    const indiaRows = await rowsFor(india.internId);
+    expect(indiaRows.map((r) => [r.day, r.done])).toEqual([["2026-06-10", "Same day"]]);
+    expect((await today(newYork.adminId)).feed.map((c) => c.done)).toEqual(["Next day"]);
+  });
+
+  it("a team ahead of UTC by 14 hours is already on tomorrow", async () => {
+    clock(Date.UTC(2026, 5, 10, 13, 30));
+    const team = await makeTeam();
+    await zone(team.teamId, "Pacific/Kiritimati");
+    expect(
+      await (await post(team.internId, { projectId: team.projectA, done: "x" })).json(),
+    ).toMatchObject({
+      day: "2026-06-11",
+    });
+  });
+
+  it("an edit keeps when it was first posted and says when it changed", async () => {
+    clock(istDateTime("2026-06-10", "10:00"));
+    const team = await makeTeam();
+    await post(team.internId, { projectId: team.projectA, done: "First" });
+    expect((await today(team.internId)).mine).toMatchObject({ updatedAt: null });
+    clock(istDateTime("2026-06-10", "18:00"));
+    await post(team.internId, { projectId: team.projectA, done: "Second" });
+    expect((await today(team.internId)).mine).toMatchObject({
+      done: "Second",
+      createdAt: istDateTime("2026-06-10", "10:00"),
+      updatedAt: istDateTime("2026-06-10", "18:00"),
+    });
+  });
+});
+
+describe("who is counted, and whose names you see", () => {
+  it("owners, admins and guests aren't expected; leads and members are", async () => {
+    const team = await makeTeam();
+    await team.addMember("Second admin", "admin");
+    const guest = await team.addMember("Guest", "guest");
+    await team.grant(guest, team.projectA);
+    const body = await today(team.adminId);
+    expect(body.missing.map((m) => m.name)).toEqual(["Intern", "Member"]);
+    expect(body.expected).toBe(2);
+  });
+
+  it("guests can't post", async () => {
+    const team = await makeTeam();
+    const guest = await team.addMember("Guest", "guest");
+    await team.grant(guest, team.projectA);
+    expect((await post(guest, { projectId: team.projectA, done: "x" })).status).toBe(403);
+  });
+
+  it("a member sees only people who share a project with them, through access above it too", async () => {
+    const team = await makeTeam();
+    const child = await team.addProject("Child", team.projectA);
+    const onChild = await team.addMember("On child", "member");
+    await team.grant(onChild, child);
+    const onB = await team.addMember("On B", "member");
+    await team.grant(onB, team.projectB);
+    // The lead is in charge of A, so they can see everything in it.
+    await team.own(team.memberId, team.projectA);
+
+    // The intern has A, and so the child under it: they see who's on the child, and the lead in charge of A.
+    const intern = await today(team.internId);
+    expect(intern.missing.map((m) => m.name)).toEqual(["Intern", "Member", "On child"]);
+
+    // On child sees the intern too (A is above the child), but not who's on B.
+    const child1 = await today(onChild);
+    expect(child1.missing.map((m) => m.name)).toEqual(["Intern", "Member", "On child"]);
+
+    const b = await today(onB);
+    expect(b.missing.map((m) => m.name)).toEqual(["On B"]);
+    expect(JSON.stringify(b)).not.toContain("Intern");
+
+    // The owner sees everyone.
+    expect((await today(team.adminId)).missing.map((m) => m.name)).toEqual([
+      "Intern",
+      "Member",
+      "On B",
+      "On child",
+    ]);
+  });
+
+  it("someone who has posted on a project you can't see still counts as posted, without their words", async () => {
+    const team = await makeTeam();
+    await team.grant(team.memberId, team.projectA);
+    await team.grant(team.memberId, team.projectB);
+    await post(team.memberId, { projectId: team.projectB, done: "Secret B work" });
+    const intern = await today(team.internId);
+    expect(intern).toMatchObject({ expected: 2, posted: 1 });
+    expect(intern.missing.map((m) => m.name)).toEqual(["Intern"]);
+    expect(JSON.stringify(intern)).not.toContain("Secret B work");
+  });
+});
+
+describe("blocked check-ins are flagged for owners, admins and the branch lead", () => {
+  async function setUp() {
+    const team = await makeTeam();
+    // The lead runs A; another lead runs B and can see nothing of A.
+    await team.own(team.memberId, team.projectA);
+    const otherLead = await team.addMember("Other lead", "lead");
+    await team.own(otherLead, team.projectB);
+    const admin = await team.addMember("Second admin", "admin");
+    return { ...team, otherLead, admin };
+  }
+  const resolve = (who: string, id: string) =>
+    as(who, `/api/checkins/${id}/resolve`, { method: "POST", body: {} });
+  const blockedInbox = async (memberId: string) =>
+    db()
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.memberId, memberId), eq(notifications.kind, "blocked")));
+
+  it("reaches the owner, the admins and the lead of that branch, and nobody else", async () => {
+    const team = await setUp();
+    await post(team.internId, { projectId: team.projectA, blocked: "Waiting for the API key" });
+    for (const who of [team.adminId, team.admin, team.memberId]) {
+      expect(await blockedInbox(who)).toHaveLength(1);
+    }
+    expect(await blockedInbox(team.otherLead)).toEqual([]);
+    expect(await blockedInbox(team.internId)).toEqual([]);
+  });
+
+  it("a lead in charge of a project higher up counts as that branch's lead", async () => {
+    const team = await setUp();
+    const child = await team.addProject("Child", team.projectB);
+    await team.grant(team.internId, child);
+    await post(team.internId, { projectId: child, blocked: "Stuck" });
+    expect(await blockedInbox(team.otherLead)).toHaveLength(1);
+    expect(await blockedInbox(team.memberId)).toEqual([]);
+  });
+
+  it("shows in the flagged list for those who may resolve it", async () => {
+    const team = await setUp();
+    await post(team.internId, { projectId: team.projectA, blocked: "Stuck" });
+    for (const who of [team.adminId, team.admin, team.memberId]) {
+      const body = await today(who);
+      expect(body.flagged).toHaveLength(1);
+      expect(body.flagged[0]).toMatchObject({
+        memberName: "Intern",
+        isBlocked: true,
+        canResolve: true,
+      });
+    }
+    expect((await today(team.otherLead)).flagged).toEqual([]);
+    const intern = await today(team.internId);
+    expect(intern.flagged).toEqual([]);
+    expect(intern.mine).toMatchObject({ isBlocked: true, canResolve: false });
+  });
+
+  it("yesterday's stays flagged today; the day before drops off", async () => {
+    clock(istDateTime("2026-06-09", "18:00"));
+    const team = await setUp();
+    await post(team.internId, { projectId: team.projectA, blocked: "Two days ago" });
+    clock(istDateTime("2026-06-10", "18:00"));
+    await post(team.memberId, { projectId: team.projectA, blocked: "Yesterday" });
+    clock(istDateTime("2026-06-11", "09:00"));
+    const body = await today(team.adminId);
+    expect(body.flagged.map((c) => [c.day, c.blocked])).toEqual([["2026-06-10", "Yesterday"]]);
+  });
+
+  it("clears when they post a check-in that doesn't say they're blocked, keeping the words", async () => {
+    clock(istDateTime("2026-06-10", "18:00"));
+    const team = await setUp();
+    await post(team.internId, { projectId: team.projectA, blocked: "Stuck" });
+    clock(istDateTime("2026-06-11", "18:00"));
+    expect((await today(team.adminId)).flagged).toHaveLength(1);
+    await post(team.internId, { projectId: team.projectA, done: "Unstuck" });
+    expect((await today(team.adminId)).flagged).toEqual([]);
+    const old = (await rowsFor(team.internId)).find((r) => r.day === "2026-06-10");
+    expect(old).toMatchObject({ blocked: "Stuck", isBlocked: false, resolvedBy: null });
+  });
+
+  it("editing today's to take the blocker out clears it too", async () => {
+    const team = await setUp();
+    await post(team.internId, { projectId: team.projectA, blocked: "Stuck" });
+    await post(team.internId, { projectId: team.projectA, done: "Sorted it myself" });
+    expect((await today(team.adminId)).flagged).toEqual([]);
+  });
+
+  it("the branch lead marks it resolved: the flag goes, the words and who resolved it stay", async () => {
+    const team = await setUp();
+    const res = await post(team.internId, { projectId: team.projectA, blocked: "Stuck" });
+    const { id } = (await res.json()) as { id: string };
+    const answer = await resolve(team.memberId, id);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ id, isBlocked: false });
+
+    const body = await today(team.adminId);
+    expect(body.flagged).toEqual([]);
+    expect(body.feed[0]).toMatchObject({
+      blocked: "Stuck",
+      isBlocked: false,
+      resolvedByName: "Member",
+      canResolve: false,
+    });
+    const audit = await db().select().from(auditLog).where(eq(auditLog.targetId, id));
+    expect(audit).toMatchObject([{ action: "checkin.resolved", actorId: team.memberId }]);
+
+    // A second tap changes nothing and keeps the first name.
+    expect((await resolve(team.adminId, id)).status).toBe(200);
+    expect((await today(team.adminId)).feed[0]?.resolvedByName).toBe("Member");
+  });
+
+  it("saving again with the same blocker keeps it resolved; new words raise it again, and tell people again", async () => {
+    const team = await setUp();
+    const { id } = (await (
+      await post(team.internId, { projectId: team.projectA, blocked: "Stuck" })
+    ).json()) as {
+      id: string;
+    };
+    await resolve(team.adminId, id);
+    await post(team.internId, { projectId: team.projectA, blocked: "Stuck", done: "Some work" });
+    expect((await today(team.adminId)).flagged).toEqual([]);
+    expect(await blockedInbox(team.memberId)).toHaveLength(1);
+
+    await post(team.internId, { projectId: team.projectA, blocked: "Stuck on something else" });
+    const body = await today(team.adminId);
+    expect(body.flagged).toHaveLength(1);
+    expect(body.flagged[0]).toMatchObject({ resolvedByName: null, resolvedAt: null });
+    expect(await blockedInbox(team.memberId)).toHaveLength(2);
+  });
+
+  it("who may resolve: not the person, not a member, not a lead elsewhere", async () => {
+    const team = await setUp();
+    const onA = await team.addMember("Also on A", "member");
+    await team.grant(onA, team.projectA);
+    await team.grant(team.otherLead, team.projectA);
+    const { id } = (await (
+      await post(team.internId, { projectId: team.projectA, blocked: "Stuck" })
+    ).json()) as {
+      id: string;
+    };
+    expect((await resolve(team.internId, id)).status).toBe(403);
+    expect((await resolve(onA, id)).status).toBe(403);
+    // The other lead can see A (given it) but isn't in charge of it.
+    expect((await resolve(team.otherLead, id)).status).toBe(403);
+    expect((await today(team.adminId)).flagged).toHaveLength(1);
+  });
+
+  it("is a 404 where they can't see the project, and for another team's", async () => {
+    const team = await setUp();
+    const { id } = (await (
+      await post(team.internId, { projectId: team.projectA, blocked: "Stuck" })
+    ).json()) as {
+      id: string;
+    };
+    expect((await resolve(team.otherLead, id)).status).toBe(404);
+    const other = await makeTeam();
+    expect((await resolve(other.adminId, id)).status).toBe(404);
+    expect((await resolve(team.adminId, "01HZZZZZZZZZZZZZZZZZZZZZZZ")).status).toBe(404);
+  });
+
+  it("a check-in that never said they were blocked can't be resolved", async () => {
+    const team = await setUp();
+    const { id } = (await (
+      await post(team.internId, { projectId: team.projectA, done: "Fine" })
+    ).json()) as {
+      id: string;
+    };
+    const res = await resolve(team.adminId, id);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "not_blocked" });
   });
 });

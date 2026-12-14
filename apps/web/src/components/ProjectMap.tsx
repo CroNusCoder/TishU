@@ -1,6 +1,6 @@
 import {
   type Checkin,
-  formatIstTime,
+  formatZonedTime,
   idResponseSchema,
   listTasksResponseSchema,
   type ProjectNode,
@@ -11,7 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { todayQuery } from "@/components/CheckIn";
+import { todayQuery } from "@/lib/checkins";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
@@ -30,7 +30,7 @@ import {
   STATUS_PILL,
   summarise,
 } from "@/lib/map";
-import { useMe, managesTeam } from "@/lib/me";
+import { useMe, managesTeam, useTeamTimeZone } from "@/lib/me";
 import { DUE_CHIP, DUE_TEXT, dueText, dueTone, STATUS_LABELS as TASK_STATUS } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -128,6 +128,7 @@ function SidePanel({
   canReorder: boolean;
   onMove: (direction: -1 | 1) => void;
 }) {
+  const timeZone = useTeamTimeZone();
   const crumbs = ancestors(roots, project.id);
   const siblings = siblingsOf(roots, project.id);
   const position = siblings.findIndex((sibling) => sibling.id === project.id);
@@ -221,7 +222,7 @@ function SidePanel({
                   <span>
                     <b className="font-semibold">{checkin.memberName}</b>{" "}
                     <span className="text-muted-foreground">
-                      · {checkin.projectName} · {formatIstTime(checkin.createdAt)}
+                      · {checkin.projectName} · {formatZonedTime(checkin.createdAt, timeZone)}
                     </span>
                   </span>
                   {checkin.done && <span>{checkin.done}</span>}

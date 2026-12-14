@@ -1,29 +1,25 @@
 import {
   type Checkin,
-  formatIstDay,
-  formatIstTime,
+  CHECKIN_TEXT_MAX,
+  formatZonedTime,
+  formatZonedWeekdayDay,
+  postCheckinResponseSchema,
   queryKeys,
-  startOfIstDay,
-  type TodayResponse,
-  todayResponseSchema,
+  resolveCheckinResponseSchema,
+  zonedDaySpan,
+  ApiError,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { z } from "zod";
 import { BackIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { blockedState, todayQuery } from "@/lib/checkins";
 import { useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
-export const todayQuery = {
-  queryKey: queryKeys.checkinsToday,
-  queryFn: () => api.get(todayResponseSchema, "/api/checkins/today"),
-};
-
-const postedResponse = z.object({ day: z.string() });
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const textField = "rounded-md border border-border bg-background px-3 text-md text-foreground";
 
@@ -39,7 +35,12 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
 
   const post = useMutation({
     mutationFn: () =>
-      api.post(postedResponse, "/api/checkins", { projectId: chosen, done, blocked, next }),
+      api.post(postCheckinResponseSchema, "/api/checkins", {
+        projectId: chosen,
+        done,
+        blocked,
+        next,
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.checkinsToday });
       onPosted();
@@ -85,7 +86,7 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
       <label className="flex flex-col gap-1.5">
         <span className={fieldLabel}>What did you get done?</span>
         <textarea
-          maxLength={2000}
+          maxLength={CHECKIN_TEXT_MAX}
           value={done}
           onChange={(e) => setDone(e.target.value)}
           className={cn(textField, "min-h-16 resize-none py-2.5")}
@@ -94,7 +95,7 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
       <label className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Anything blocking you?</span>
         <input
-          maxLength={2000}
+          maxLength={CHECKIN_TEXT_MAX}
           placeholder="Nothing"
           value={blocked}
           onChange={(e) => setBlocked(e.target.value)}
@@ -104,7 +105,7 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
       <label className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Plan for tomorrow</span>
         <input
-          maxLength={2000}
+          maxLength={CHECKIN_TEXT_MAX}
           value={next}
           onChange={(e) => setNext(e.target.value)}
           className={cn(textField, "h-11")}
@@ -126,7 +127,51 @@ function CheckinForm({ mine, onPosted }: { mine: Checkin | null; onPosted: () =>
   );
 }
 
-function FeedCard({ checkin }: { checkin: Checkin }) {
+function ResolveButton({ checkin }: { checkin: Checkin }) {
+  const queryClient = useQueryClient();
+  const resolve = useMutation({
+    mutationFn: () =>
+      api.post(resolveCheckinResponseSchema, `/api/checkins/${checkin.id}/resolve`, {}),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.checkinsToday }),
+  });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        disabled={resolve.isPending}
+        onClick={() => resolve.mutate()}
+        aria-label={`Mark resolved: ${checkin.memberName}`}
+        className="min-h-11 cursor-pointer self-start rounded-md border border-border bg-card px-3.5 text-sm font-semibold text-foreground disabled:opacity-50"
+      >
+        Mark resolved
+      </button>
+      {resolve.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {resolve.error instanceof ApiError && resolve.error.detail
+            ? resolve.error.detail
+            : "That didn\u2019t save. Check your connection and try again."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FeedCard({
+  checkin,
+  timeZone,
+  showDay = false,
+  resolvable = true,
+}: {
+  checkin: Checkin;
+  timeZone: string;
+  showDay?: boolean;
+  /** The feed leaves the button to the Blocked list above it, so it shows once. */
+  resolvable?: boolean;
+}) {
+  const state = blockedState(checkin);
+  const when = showDay
+    ? `${formatZonedWeekdayDay(checkin.createdAt, timeZone)}, ${formatZonedTime(checkin.createdAt, timeZone)}`
+    : formatZonedTime(checkin.createdAt, timeZone);
   return (
     <article
       data-testid="checkin"
@@ -137,19 +182,32 @@ function FeedCard({ checkin }: { checkin: Checkin }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-semibold">{checkin.memberName}</span>
           <span className="text-xs text-muted-foreground">
-            {checkin.projectName} · {formatIstTime(checkin.createdAt)}
+            {checkin.projectName} · {when}
+            {checkin.updatedAt !== null && " · edited"}
           </span>
         </div>
       </div>
-      <div className="flex flex-col gap-1.5 text-base leading-normal break-words">
+      {/* Plain text, as typed: nothing here becomes HTML. */}
+      <div className="flex flex-col gap-1.5 text-base leading-normal break-words whitespace-pre-line">
         {checkin.done && (
           <div>
             <span className="text-muted-foreground">Done:</span> {checkin.done}
           </div>
         )}
         {checkin.blocked && (
-          <div className="rounded-sm bg-danger-soft px-2 py-1.5 text-danger">
+          <div
+            data-testid="checkin-blocked"
+            className={cn(
+              "rounded-sm px-2 py-1.5",
+              state.tone === "blocked"
+                ? "bg-danger-soft text-danger"
+                : "bg-muted text-secondary-foreground",
+            )}
+          >
             <b className="font-semibold">Blocked:</b> {checkin.blocked}
+            {state.note && (
+              <span className="mt-1 block text-sm text-muted-foreground">{state.note}</span>
+            )}
           </div>
         )}
         {checkin.next && (
@@ -158,6 +216,7 @@ function FeedCard({ checkin }: { checkin: Checkin }) {
           </div>
         )}
       </div>
+      {resolvable && checkin.canResolve && <ResolveButton checkin={checkin} />}
     </article>
   );
 }
@@ -181,7 +240,8 @@ export function CheckIn() {
         <h1 className="text-stat font-bold tracking-[-0.02em]">Daily check-in</h1>
         {data && (
           <div className="text-base text-muted-foreground">
-            {formatIstDay(startOfIstDay(data.day))} · {data.posted} of {data.expected} posted
+            {formatZonedWeekdayDay(zonedDaySpan(data.day, data.timeZone).start, data.timeZone)} ·{" "}
+            {data.posted} of {data.expected} posted
           </div>
         )}
       </header>
@@ -199,7 +259,8 @@ export function CheckIn() {
           (mine && !editing ? (
             <section className="flex items-center gap-2.5 rounded-lg bg-ok-soft p-3.5 text-base font-semibold text-ok">
               <span className="min-w-0 flex-1">
-                Posted at {formatIstTime(mine.createdAt)} · shows on {mine.projectName} in the map
+                Posted at {formatZonedTime(mine.createdAt, data.timeZone)} · shows on{" "}
+                {mine.projectName} in the map
               </span>
               <button
                 type="button"
@@ -213,11 +274,34 @@ export function CheckIn() {
             <CheckinForm mine={mine} onPosted={() => setEditing(false)} />
           ))}
 
+        {data && data.flagged.length > 0 && (
+          <section aria-labelledby="flagged-title" className="flex flex-col gap-2.5">
+            <h2 id="flagged-title" className="mx-1 text-sm font-semibold text-danger">
+              Blocked, waiting for you
+            </h2>
+            {data.flagged.map((checkin) => (
+              <FeedCard
+                key={checkin.id}
+                checkin={checkin}
+                timeZone={data.timeZone}
+                showDay={checkin.day !== data.day}
+              />
+            ))}
+          </section>
+        )}
+
         {data && (
-          <section className="flex flex-col gap-2.5">
-            <h2 className="mx-1 text-sm font-semibold text-muted-foreground">Team today</h2>
+          <section aria-labelledby="team-today" className="flex flex-col gap-2.5">
+            <h2 id="team-today" className="mx-1 text-sm font-semibold text-muted-foreground">
+              Team today
+            </h2>
             {data.feed.map((checkin) => (
-              <FeedCard key={checkin.memberId} checkin={checkin} />
+              <FeedCard
+                key={checkin.id}
+                checkin={checkin}
+                timeZone={data.timeZone}
+                resolvable={false}
+              />
             ))}
             {data.missing.map((person) => (
               <div
@@ -230,9 +314,7 @@ export function CheckIn() {
                   size={30}
                   className="bg-muted text-secondary-foreground"
                 />
-                <span className="min-w-0 flex-1">
-                  {person.name} hasn’t posted yet. Reminder goes out at 7 PM.
-                </span>
+                <span className="min-w-0 flex-1">{person.name} hasn’t posted yet.</span>
               </div>
             ))}
             {data.feed.length === 0 && data.missing.length === 0 && (
@@ -243,15 +325,4 @@ export function CheckIn() {
       </div>
     </div>
   );
-}
-
-/** "2 of 3 posted · Ananya is blocked". Names only those whose projects you can see. */
-export function checkinSummary(today: TodayResponse) {
-  const blocked = today.feed.filter((checkin) => checkin.blocked);
-  const count = `${today.posted} of ${today.expected} posted`;
-  if (blocked.length === 0) return count;
-  const first = blocked[0]?.memberName.split(/\s+/)[0] ?? "";
-  return blocked.length === 1
-    ? `${count} · ${first} is blocked`
-    : `${count} · ${blocked.length} people are blocked`;
 }

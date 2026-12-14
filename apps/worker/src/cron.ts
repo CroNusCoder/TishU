@@ -7,6 +7,7 @@ import {
   isQuietHour,
   istDay,
   quietHoursEnd,
+  zonedDay,
 } from "@tishu/shared";
 import { and, asc, eq, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { ulid } from "ulid";
@@ -24,6 +25,7 @@ import {
   tasks,
   teams,
 } from "./db/schema";
+import { EXPECTED_ROLES } from "./lib/checkins";
 import { describeError } from "./lib/http";
 import { notify, notifyAdmins, type Runtime } from "./notify";
 import { sendPushes } from "./push";
@@ -282,25 +284,37 @@ async function sendSummaries(runtime: Runtime, now: number, budget: Budget, sinc
   }
 }
 
-/** At 7 PM IST, anyone who hasn't posted today's check-in. */
+/**
+ * At 7 PM IST, the leads and members who haven't posted today's check-in. "Today" is each team's own day (step 1.14),
+ * so the query brings each person's latest check-in day and their team's zone, and the comparison happens here.
+ */
 async function sendNudges(runtime: Runtime, now: number, budget: Budget, since: number) {
   const { db } = runtime;
   if (budget.left <= 0) return;
-  const today = istDay(now);
 
-  const people = await db.all<{ id: string; team_id: string }>(sql`
-    SELECT m.id, m.team_id FROM members m
-    WHERE m.status = 'active'
-      AND NOT EXISTS (
-        SELECT 1 FROM ${checkins} c WHERE c.member_id = m.id AND c.day = ${today}
-      )
+  const people = await db.all<{
+    id: string;
+    team_id: string;
+    timezone: string;
+    last_day: string | null;
+  }>(sql`
+    SELECT m.id, m.team_id, t.timezone,
+      (SELECT MAX(c.day) FROM ${checkins} c WHERE c.member_id = m.id) AS last_day
+    FROM members m
+    CROSS JOIN teams t ON t.id = m.team_id
+    WHERE m.status = 'active' AND m.role IN (${sql.join(
+      EXPECTED_ROLES.map((role) => sql`${role}`),
+      sql`, `,
+    )})
       AND NOT EXISTS (
         SELECT 1 FROM notifications n
         WHERE n.member_id = m.id AND n.kind = 'nudge' AND n.created_at >= ${since}
       )
-    LIMIT ${budget.left}`);
+    ORDER BY m.id`);
 
   for (const person of people) {
+    if (budget.left <= 0) return;
+    if (person.last_day === zonedDay(now, person.timezone)) continue;
     await notify(
       runtime,
       { teamId: person.team_id, actorId: null, memberIds: [person.id] },

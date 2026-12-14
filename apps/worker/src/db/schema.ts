@@ -417,7 +417,16 @@ export const checkins = sqliteTable(
     done: text("done"),
     blocked: text("blocked"),
     next: text("next"),
+    /**
+     * Step 1.14: the flag owners, admins and the branch lead see. Set when a check-in says what blocks them; cleared
+     * when they post one that doesn't, or when someone who may resolve it marks it resolved. The words stay.
+     */
+    isBlocked: integer("is_blocked", { mode: "boolean" }).notNull().default(false),
+    // No foreign key: SQLite can't add one with ON DELETE through ALTER TABLE, and a team's rows go together.
+    resolvedBy: text("resolved_by"),
+    resolvedAt: integer("resolved_at"),
     createdAt: createdAt(),
+    updatedAt: integer("updated_at"),
   },
   (t) => [
     uniqueIndex("checkins_member_day_idx").on(t.memberId, t.day),

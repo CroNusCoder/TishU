@@ -3,7 +3,7 @@ import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
-test("an intern posts, blocked: the admin is told, and it shows on Home, the feed and the map", async ({
+test("an intern posts, blocked: the admin is told, clears it, and it shows on Home, the feed and the map", async ({
   browser,
   page,
   request,
@@ -67,6 +67,26 @@ test("an intern posts, blocked: the admin is told, and it shows on Home, the fee
   await expect(page.getByRole("link", { name: /Daily check-in/ })).toContainText(
     `${firstName} is blocked`,
   );
+
+  // The owner sees it waiting for them on the check-in screen, and clears it.
+  await page.goto("/checkin");
+  const waiting = page.getByRole("region", { name: "Blocked, waiting for you" });
+  await expect(waiting.getByTestId("checkin").filter({ hasText: name })).toContainText(
+    "Blocked: Need the upload format.",
+  );
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "tmp/checkin-390-flagged.png" });
+  await waiting.getByRole("button", { name: `Mark resolved: ${name}` }).click();
+  const teamToday = page.getByRole("region", { name: "Team today" });
+  await expect(
+    teamToday.getByTestId("checkin").filter({ hasText: name }).getByTestId("checkin-blocked"),
+  ).toContainText("Resolved by");
+  await expect(page.getByRole("button", { name: `Mark resolved: ${name}` })).toHaveCount(0);
+
+  // The intern sees it was resolved, and keeps their words.
+  await intern.reload();
+  await expect(mine.getByTestId("checkin-blocked")).toContainText("Resolved by");
+  await expect(mine).toContainText("Blocked: Need the upload format.");
 
   // And it shows in the map's side panel for its project, and up the branch.
   await page.setViewportSize({ width: 1280, height: 860 });

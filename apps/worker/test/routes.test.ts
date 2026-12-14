@@ -124,6 +124,7 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "POST /api/guides/:id/archive": { access: "session", rule: 'can("write_guides")' },
   "GET /api/checkins/today": { access: "session", rule: "own check-in" },
   "POST /api/checkins": { access: "session", rule: 'can("comment")' },
+  "POST /api/checkins/:id/resolve": { access: "session", rule: 'can("resolve_blocked")' },
   "GET /api/templates": { access: "session", rule: "the team's templates" },
   "POST /api/templates": { access: "session", rule: 'can("team_settings")' },
   "PUT /api/templates/:id": { access: "session", rule: 'can("team_settings")' },
