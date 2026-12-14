@@ -27,6 +27,7 @@ import {
   unavailableDays,
 } from "./db/schema";
 import { EXPECTED_ROLES } from "./lib/checkins";
+import { FALLBACK_BATCH, handOverLeftovers } from "./lib/handover";
 import { describeError } from "./lib/http";
 import { notify, notifyAdmins, pushBatchSender, type Runtime } from "./notify";
 import { sendPushes } from "./push";
@@ -457,6 +458,8 @@ async function runTeamDay(runtime: Runtime, team: Team, now: number) {
   if (await doneToday(runtime.db, team, "day", now)) return;
   const handled = await endInternships(runtime.db, now, team.id);
   if (handled >= END_INTERNSHIPS_BATCH) return;
+  // Step 2.12: whatever people who have left still hold goes to the branch owner above it.
+  if ((await handOverLeftovers(runtime, team.id, now)) >= FALLBACK_BATCH) return;
   await tellOwnersAboutWaitingInvites(runtime, team, now);
   await saveRun(runtime.db, jobName(team, "day"), now);
 }

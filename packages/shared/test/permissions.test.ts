@@ -438,6 +438,29 @@ const CASES: Case[] = [
     "someone else's",
     { memberId: OTHER },
   ),
+  ...all("read_handover", { owner: T, admin: T, lead: T, member: T, guest: F }, "their own", {
+    memberId: ME,
+    memberProjectIds: [],
+  }),
+  ...all(
+    "read_handover",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "someone in their branch",
+    { memberId: OTHER, memberProjectIds: [MINE] },
+  ),
+  ...all(
+    "read_handover",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "someone outside their branches",
+    { memberId: OTHER, memberProjectIds: [ELSEWHERE] },
+  ),
+  ...all("write_handover", { owner: T, admin: T, lead: T, member: T, guest: F }, "their own", {
+    memberId: ME,
+  }),
+  ...all("write_handover", { owner: T, admin: T, lead: F, member: F, guest: F }, "someone else's", {
+    memberId: OTHER,
+    memberProjectIds: [MINE],
+  }),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

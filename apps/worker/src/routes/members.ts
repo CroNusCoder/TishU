@@ -2,6 +2,9 @@ import {
   addMemberRequestSchema,
   canManageRole,
   editMemberRequestSchema,
+  handOverRequestSchema,
+  type HandOverResponse,
+  type HandoverPlanResponse,
   idSchema,
   isManager,
   type ListMembersResponse,
@@ -22,9 +25,20 @@ import {
   projects,
   pushSubscriptions,
   sessions,
+  tasks,
   teams,
   templates,
 } from "../db/schema";
+import {
+  branchCandidates,
+  heldWorkOf,
+  loadHeldWork,
+  type Moves,
+  moveStatements,
+  taskCandidates,
+  tellReceivers,
+} from "../lib/handover";
+import { runtimeFor } from "../notify";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
 
@@ -406,4 +420,169 @@ members.post("/:id/reset-sign-in", async (c) => {
   ]);
 
   return c.json<MemberResponse>({ member: await getSummary(db, team.id, target.id, now) });
+});
+
+/**
+ * Step 2.12: the handover wizard's view of someone about to be ended or revoked: their open tasks, the hand-ins
+ * waiting on their review and the branches they own, with who may take each.
+ */
+members.get("/:id/handover", async (c) => {
+  const { member: actor, team } = c.var.auth;
+  const db = getDb(c.env);
+  const target = await findTeamMember(db, team.id, c.req.param("id"));
+  checkCanManage(actor, target);
+  const work = await heldWorkOf(db, team.id, target, true);
+  const projectIds = [
+    ...new Set([...work.openTasks, ...work.waitingReview].map((task) => task.projectId)),
+  ];
+  const taskCandidatesByProject = Object.fromEntries(
+    await Promise.all(
+      projectIds.map(
+        async (projectId) =>
+          [projectId, await taskCandidates(db, team.id, projectId, target.id)] as const,
+      ),
+    ),
+  );
+  return c.json<HandoverPlanResponse>({
+    ...work,
+    taskCandidates: taskCandidatesByProject,
+    branchCandidates: await branchCandidates(db, team.id, target.id),
+  });
+});
+
+/**
+ * Moves the work the owner or admin chose, then ends or revokes the person. Only what was chosen moves; anything left
+ * goes to the branch owner after the end date (the cron's fallback). Every pick is checked against what they hold now
+ * and who may take it, so a stale wizard is refused rather than half applied.
+ */
+members.post("/:id/handover", async (c) => {
+  const { member: actor, team } = c.var.auth;
+  const body = await parseJson(c, handOverRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const target = await findTeamMember(db, team.id, c.req.param("id"));
+  checkCanManage(actor, target);
+  if (body.action === "revoke" && target.status === "revoked") {
+    throw apiError(409, "already_revoked");
+  }
+  if (body.action === "end" && !["invited", "active"].includes(target.status)) {
+    throw apiError(409, "already_ended");
+  }
+  await checkNotLastOwner(db, team.id, target);
+
+  const held = await loadHeldWork(db, team.id, target.id);
+  const openById = new Map(held.openTasks.map((task) => [task.id, task]));
+  const reviewById = new Map(held.waitingReview.map((task) => [task.id, task]));
+  const branchById = new Map(held.branches.map((branch) => [branch.id, branch]));
+  const candidates = new Map<string, Set<string>>();
+  const mayTake = async (projectId: string, toId: string) => {
+    if (!candidates.has(projectId)) {
+      const people = await taskCandidates(db, team.id, projectId, target.id);
+      candidates.set(projectId, new Set(people.map((p) => p.id)));
+    }
+    return candidates.get(projectId)?.has(toId) === true;
+  };
+  const leads = new Set((await branchCandidates(db, team.id, target.id)).map((p) => p.id));
+
+  for (const move of body.tasks) {
+    const task = openById.get(move.taskId);
+    if (!task || !(await mayTake(task.projectId, move.toId))) throw apiError(400, "bad_handover");
+  }
+  for (const move of body.reviews) {
+    const task = reviewById.get(move.taskId);
+    if (!task || !(await mayTake(task.projectId, move.toId))) throw apiError(400, "bad_handover");
+  }
+  for (const move of body.branches) {
+    if (!branchById.has(move.projectId) || !leads.has(move.toId)) {
+      throw apiError(400, "bad_handover");
+    }
+  }
+
+  const taskRows =
+    body.tasks.length === 0
+      ? []
+      : await db
+          .select({
+            id: tasks.id,
+            title: tasks.title,
+            projectId: tasks.projectId,
+            status: tasks.status,
+            dueAt: tasks.dueAt,
+            remindBefore: tasks.remindBefore,
+            remindAtDeadline: tasks.remindAtDeadline,
+          })
+          .from(tasks)
+          .where(
+            and(
+              eq(tasks.teamId, team.id),
+              inArray(
+                tasks.id,
+                body.tasks.map((move) => move.taskId),
+              ),
+            ),
+          );
+  const rowById = new Map(taskRows.map((row) => [row.id, row]));
+  const moves: Moves = {
+    tasks: body.tasks.flatMap((move) => {
+      const task = rowById.get(move.taskId);
+      return task ? [{ task, toId: move.toId }] : [];
+    }),
+    reviews: body.reviews.map((move) => ({
+      task: reviewById.get(move.taskId) ?? { id: move.taskId, title: "" },
+      toId: move.toId,
+    })),
+    branches: body.branches.map((move) => ({
+      branch: branchById.get(move.projectId) ?? { id: move.projectId, name: "" },
+      toId: move.toId,
+    })),
+  };
+
+  const ids = { teamId: team.id, actorId: actor.id, target: target.id };
+  const leave =
+    body.action === "revoke"
+      ? [
+          db
+            .update(membersTable)
+            .set({
+              status: "revoked" as const,
+              // Checked above: someone already revoked is refused.
+              statusBeforeRevoke: target.status as Exclude<typeof target.status, "revoked">,
+            })
+            .where(eq(membersTable.id, target.id)),
+          audit(db, ids, "member.revoked", now),
+        ]
+      : [
+          db
+            .update(membersTable)
+            .set({
+              status: "ended" as const,
+              endsOn: target.endsOn !== null && target.endsOn <= now ? target.endsOn : now,
+            })
+            .where(eq(membersTable.id, target.id)),
+          audit(db, ids, "member.ended", now),
+        ];
+  await db.batch([
+    ...moveStatements(
+      db,
+      { teamId: team.id, fromId: target.id, actorId: actor.id, reason: body.action },
+      moves,
+      now,
+    ),
+    ...leave,
+    ...signOutEverywhere(db, target.id),
+  ]);
+  await tellReceivers(
+    runtimeFor(c),
+    { teamId: team.id, actorId: actor.id, fromName: target.name, after: false },
+    moves,
+    now,
+  );
+
+  const total = held.openTasks.length + held.waitingReview.length + held.branches.length;
+  const moved = moves.tasks.length + moves.reviews.length + moves.branches.length;
+  return c.json<HandOverResponse>({
+    member: await getSummary(db, team.id, target.id, now),
+    moved,
+    left: total - moved,
+  });
 });

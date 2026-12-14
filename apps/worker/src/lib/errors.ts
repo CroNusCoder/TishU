@@ -21,6 +21,9 @@ const MESSAGES: Record<string, string> = {
   invalid_code: "That code didn't work. Check it and try again.",
   json_required: "That request needs to be sent as JSON.",
   already_revoked: "That person's access is already turned off.",
+  already_ended: "That person has already left the team.",
+  bad_handover:
+    "Something in this handover has changed since you opened it. Reload and choose again.",
   edited_elsewhere: "Someone else saved this while you were editing. Reload to see their version.",
   status_not_allowed:
     "This task can't move to that status right now. Reload to see where it stands.",

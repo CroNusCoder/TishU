@@ -27,6 +27,7 @@ import {
   stretchedLink,
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { WrapUpCards } from "@/components/Handover";
 import { ListSkeleton } from "@/components/Skeleton";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
@@ -259,6 +260,7 @@ export function Home() {
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
         {me && managesTeam(me) && me.projects.length === 0 && <FirstProjectCard />}
+        <WrapUpCards />
         <CheckinCard />
         {data && (
           <div className="grid grid-cols-3 gap-2.5">

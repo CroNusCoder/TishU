@@ -84,7 +84,6 @@ function MemberRow({
   canManage,
   onEdit,
   onReset,
-  onRevoke,
   onRestore,
 }: {
   member: MemberSummary;
@@ -92,7 +91,6 @@ function MemberRow({
   canManage: boolean;
   onEdit: () => void;
   onReset: () => void;
-  onRevoke: () => void;
   onRestore: () => void;
 }) {
   const status = statusOf(member);
@@ -153,13 +151,32 @@ function MemberRow({
                 Restore
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={onRevoke}
-                className={cn(smallButton, "ml-1.5 text-danger")}
-              >
-                Revoke
-              </button>
+              <>
+                {(member.status === "active" || member.status === "invited") && (
+                  <Link
+                    to="/admin/handover/$id"
+                    params={{ id: member.id }}
+                    search={{ action: "end" }}
+                    className={cn(
+                      smallButton,
+                      "ml-1.5 inline-flex items-center text-foreground no-underline",
+                    )}
+                  >
+                    End
+                  </Link>
+                )}
+                <Link
+                  to="/admin/handover/$id"
+                  params={{ id: member.id }}
+                  search={{ action: "revoke" }}
+                  className={cn(
+                    smallButton,
+                    "ml-1.5 inline-flex items-center text-danger no-underline",
+                  )}
+                >
+                  Revoke
+                </Link>
+              </>
             )}
           </>
         )}
@@ -557,7 +574,7 @@ export function Members() {
   const allowedRoles = ROLES.filter((role) => canManageRole(yourRole, role));
 
   const action = useMutation({
-    mutationFn: ({ id, kind }: { id: string; kind: "revoke" | "restore" | "reset-sign-in" }) =>
+    mutationFn: ({ id, kind }: { id: string; kind: "restore" | "reset-sign-in" }) =>
       api.post(memberResponseSchema, `/api/members/${id}/${kind}`),
     onSuccess: () => {
       setActionError(null);
@@ -642,11 +659,6 @@ export function Members() {
                       )
                     ) {
                       action.mutate({ id: member.id, kind: "reset-sign-in" });
-                    }
-                  }}
-                  onRevoke={() => {
-                    if (window.confirm(`Revoke ${member.name}? All their devices sign out.`)) {
-                      action.mutate({ id: member.id, kind: "revoke" });
                     }
                   }}
                   onRestore={() => action.mutate({ id: member.id, kind: "restore" })}

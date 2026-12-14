@@ -33,6 +33,8 @@ export const ACTIONS = [
   "issue_certificates",
   "see_certificates",
   "manage_portfolio",
+  "read_handover",
+  "write_handover",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -78,8 +80,10 @@ export interface Resource {
   /** The task's named reviewer (step 1.13). */
   reviewerId?: string | null;
   part?: "details" | "status" | "checklist";
-  /** The member whose away days are being set (step 2.08). */
+  /** The member whose away days are being set (step 2.08), or whose handover note it is (step 2.12). */
   memberId?: string | null;
+  /** Step 2.12: the projects that member works in or owns, so the leads above them can read their handover. */
+  memberProjectIds?: readonly string[];
 }
 
 type Rule = (actor: Actor, resource: Resource) => boolean;
@@ -93,6 +97,9 @@ const assignedToThem: Rule = (actor, { assigneeId }) =>
 const namedReviewer: Rule = (actor, { reviewerId }) =>
   reviewerId != null && reviewerId === actor.id;
 const themselves: Rule = (actor, { memberId }) => memberId != null && memberId === actor.id;
+/** A lead in charge of any project the member works in or owns. */
+const leadsThem: Rule = (actor, { memberProjectIds }) =>
+  memberProjectIds !== undefined && memberProjectIds.some((id) => actor.ownBranchIds.includes(id));
 const ticks: Rule = (_actor, { part }) => part === "status" || part === "checklist";
 
 /** The step 1.07 table. A row per action, a cell per role. */
@@ -190,6 +197,16 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
     member: themselves,
     guest: themselves,
   },
+  // Handover on exit (step 2.12). The note is the leaving person's to write; owners and admins may fill it in for
+  // them. Owners, admins and the leads of their branches read it. Guests hold no team work, so have no handover.
+  read_handover: {
+    owner: yes,
+    admin: yes,
+    lead: (a, r) => themselves(a, r) || leadsThem(a, r),
+    member: themselves,
+    guest: no,
+  },
+  write_handover: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

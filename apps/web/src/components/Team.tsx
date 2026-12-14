@@ -1,11 +1,9 @@
 import {
-  ApiError,
   canManageRole,
   type Device,
   devicesResponseSchema,
   isManager,
   type MeResponse,
-  memberResponseSchema,
   okResponseSchema,
   queryKeys,
   ROLE_LABELS,
@@ -358,24 +356,9 @@ function PushSummary({ members }: { members: TeamResponse["members"] }) {
 }
 
 export function Team() {
-  const queryClient = useQueryClient();
-  const [revokeError, setRevokeError] = useState<string | null>(null);
   const team = useQuery({
     queryKey: queryKeys.team,
     queryFn: () => api.get(teamResponseSchema, "/api/team"),
-  });
-  const revoke = useMutation({
-    mutationFn: (id: string) => api.post(memberResponseSchema, `/api/members/${id}/revoke`),
-    onSuccess: () => {
-      setRevokeError(null);
-      return queryClient.invalidateQueries({ queryKey: queryKeys.team });
-    },
-    onError: (error) =>
-      setRevokeError(
-        error instanceof ApiError && error.code === "last_owner"
-          ? "A team needs at least one owner."
-          : "Couldn't revoke them. Try again.",
-      ),
   });
 
   const data = team.data;
@@ -440,28 +423,18 @@ export function Team() {
                     {yourRole !== undefined &&
                       member.id !== data.youId &&
                       canManageRole(yourRole, member.role) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm(`Revoke ${member.name}? All their devices sign out.`)
-                            ) {
-                              revoke.mutate(member.id);
-                            }
-                          }}
-                          className="min-h-11 flex-none cursor-pointer rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger"
+                        <Link
+                          to="/admin/handover/$id"
+                          params={{ id: member.id }}
+                          search={{ action: "revoke" }}
+                          className="flex min-h-11 flex-none items-center rounded-lg border border-border bg-card px-2.5 text-sm font-semibold text-danger no-underline hover:text-danger"
                         >
                           Revoke
-                        </button>
+                        </Link>
                       )}
                   </div>
                 ))}
               </div>
-              {revokeError && (
-                <p role="alert" className="text-sm text-danger">
-                  {revokeError}
-                </p>
-              )}
               {yourRole !== undefined && yourRole !== "guest" && (
                 <Link
                   to="/certificates"

@@ -63,6 +63,14 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "PATCH /api/members/:id": { access: "session", rule: 'can("manage_members", targetRole)' },
   "POST /api/members/:id/revoke": { access: "session", rule: 'can("manage_members", targetRole)' },
   "POST /api/members/:id/restore": { access: "session", rule: 'can("manage_members", targetRole)' },
+  "GET /api/members/:id/handover": {
+    access: "session",
+    rule: 'can("manage_members", targetRole); candidates are people who can see each project',
+  },
+  "POST /api/members/:id/handover": {
+    access: "session",
+    rule: 'can("manage_members", targetRole); every pick checked against what they hold and who may take it',
+  },
   "POST /api/members/:id/reset-sign-in": {
     access: "session",
     rule: 'can("manage_members", targetRole)',
@@ -153,6 +161,18 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
   "GET /api/skills/suggest": {
     access: "session",
     rule: 'can("create_task") for someone else in a project they can see',
+  },
+  "GET /api/handover/wrap-up": {
+    access: "session",
+    rule: 'their own, and can("read_handover") for people ending within 7 days',
+  },
+  "GET /api/handover/:memberId": {
+    access: "session",
+    rule: 'a non-guest of the team; can("read_handover")',
+  },
+  "PUT /api/handover/:memberId/note": {
+    access: "session",
+    rule: 'can("read_handover") or 404; can("write_handover") or 403',
   },
   "GET /api/certificates": {
     access: "session",
