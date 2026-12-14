@@ -190,5 +190,5 @@ test("your own row has no Revoke button, and the Add member link opens the panel
   await expect(you.getByRole("button")).toHaveCount(0);
   await expect(you).toContainText("Owner");
   await page.getByRole("link", { name: /Add member/ }).click();
-  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Members", exact: true, level: 1 })).toBeVisible();
 });

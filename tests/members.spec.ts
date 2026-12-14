@@ -18,7 +18,7 @@ test("an owner adds someone by Google email, copies the invite, edits, revokes a
   await page.getByLabel("Role").selectOption("member");
   await page.getByRole("button", { name: "AI & Data Science Lab" }).click();
   await page.getByLabel("Access ends (optional)").fill("2099-01-31");
-  await page.getByRole("button", { name: "Add member" }).click();
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
 
   const message = page.getByTestId("invite-message");
   await expect(message).toContainText("Kovaan team");
@@ -47,7 +47,7 @@ test("the same email twice is refused in plain words", async ({ page }) => {
   await page.goto("/admin");
   await page.getByLabel("Full name").fill("Asha again");
   await page.getByLabel("Google email").fill("asha.rao@example.com");
-  await page.getByRole("button", { name: "Add member" }).click();
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Someone in this team already uses that email.");
 });
 
