@@ -40,6 +40,7 @@ const ICONS: Record<NotificationKind, { glyph: string; tone: string }> = {
   code_unused: SOON,
   nudge: SUMMARY,
   summary: SUMMARY,
+  invite_waiting: PEOPLE,
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
-import { istDateTime } from "@tishu/shared";
+import { istDateTime, zonedDateTime, zonedDay } from "@tishu/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { ulid } from "ulid";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lastCronRun, runCron, scheduled } from "../src/cron";
+import { lastCronRun, runCron, scheduled, teamJobs } from "../src/cron";
 import {
   checkins,
   members,
@@ -48,6 +48,9 @@ const runtime = (fetchFn?: Runtime["fetchFn"]): Runtime & { pending: Promise<unk
     pending,
   };
 };
+
+const setZone = (team: Team, timezone: string) =>
+  db().update(teams).set({ timezone }).where(eq(teams.id, team.teamId));
 
 async function withClock<T>(now: number, work: () => Promise<T>) {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -482,35 +485,14 @@ describe("the 7 PM check-in nudge, at 13:30 UTC", () => {
     expect(await inbox(team.internId, "nudge")).toHaveLength(1);
   });
 
-  it("goes by each team's own day", async () => {
-    // 13:30 UTC is already 3:30 AM on June 11 in Kiritimati, and still 6:30 AM on June 10 in Los Angeles.
+  it("goes by each team's own clock: 13:30 UTC is no team's 7 PM but Kolkata's", async () => {
+    // 13:30 UTC is 3:30 AM on June 11 in Kiritimati, and 6:30 AM on June 10 in Los Angeles.
     const ahead = await makeTeam();
     const behind = await makeTeam();
-    await db()
-      .update(teams)
-      .set({ timezone: "Pacific/Kiritimati" })
-      .where(eq(teams.id, ahead.teamId));
-    await db()
-      .update(teams)
-      .set({ timezone: "America/Los_Angeles" })
-      .where(eq(teams.id, behind.teamId));
-    const checkIn = (team: typeof ahead, day: string) =>
-      db().insert(checkins).values({
-        id: ulid(),
-        teamId: team.teamId,
-        memberId: team.internId,
-        projectId: team.projectA,
-        day,
-        createdAt: NUDGE,
-      });
-    await checkIn(ahead, "2026-06-11");
-    await checkIn(behind, "2026-06-10");
+    await setZone(ahead, "Pacific/Kiritimati");
+    await setZone(behind, "America/Los_Angeles");
     await runCron(runtime(), NUDGE);
-    expect(await inbox(ahead.internId, "nudge")).toEqual([]);
-    expect(await inbox(behind.internId, "nudge")).toEqual([]);
-    // Their leads haven't posted on their own days, so they're nudged.
-    expect(await inbox(ahead.memberId, "nudge")).toHaveLength(1);
-    expect(await inbox(behind.memberId, "nudge")).toHaveLength(1);
+    for (const team of [ahead, behind]) expect(await inbox(team.memberId, "nudge")).toEqual([]);
   });
 
   it("not before 7 PM, and nobody who's been revoked or hasn't joined", async () => {
@@ -536,7 +518,7 @@ describe("once a day", () => {
     expect(await db().select().from(sessions).where(eq(sessions.memberId, leaver))).toEqual([]);
   });
 
-  it("only looks once per IST day", async () => {
+  it("only looks once per team day", async () => {
     const team = await makeTeam();
     await runCron(runtime(), at("12:00"));
     const late = await team.addMember("Late", "member", "active", at("12:30"));
@@ -546,6 +528,178 @@ describe("once a day", () => {
     await runCron(runtime(), at("00:05", "2026-06-11"));
     [row] = await db().select().from(members).where(eq(members.id, late));
     expect(row?.status).toBe("ended");
+  });
+});
+
+describe("each team on its own clock (step 2.03)", () => {
+  const NY = "America/New_York";
+  const ny = (time: string, day = DAY) => zonedDateTime(day, time, NY);
+
+  /** Runs the cron every 5 minutes from `from` to `to`, twice each time, as a retried trigger would. */
+  async function runEvery5Minutes(from: number, to: number) {
+    for (let now = from; now <= to; now += 5 * MINUTE) {
+      await runCron(runtime(), now);
+      await runCron(runtime(), now);
+    }
+  }
+
+  it("Kolkata and New York each get one 9 AM summary and one 7 PM nudge on their own day, and never twice", async () => {
+    const kolkata = await makeTeam();
+    const newYork = await makeTeam();
+    await setZone(newYork, NY);
+    await addTask(kolkata, at("00:00"), { title: "Kolkata task", dueAt: at("21:00") });
+    await addTask(newYork, at("00:00"), { title: "New York task", dueAt: ny("20:00") });
+
+    // Midnight June 10 in Kolkata is 2:30 PM June 9 in New York; 26 hours later is 4:30 PM June 10 there.
+    await runEvery5Minutes(at("00:00"), at("02:00", "2026-06-11"));
+
+    const sentAt = async (memberId: string, kind: string) =>
+      (await inbox(memberId, kind)).map((note) => note.createdAt);
+    expect(await sentAt(kolkata.internId, "summary")).toEqual([at("09:00")]);
+    expect(await sentAt(newYork.internId, "summary")).toEqual([ny("09:00")]);
+    for (const person of [kolkata.internId, kolkata.memberId]) {
+      expect(await sentAt(person, "nudge")).toEqual([at("19:00")]);
+    }
+    // New York's 7 PM on June 9 falls inside the run; June 10's doesn't.
+    for (const person of [newYork.internId, newYork.memberId]) {
+      expect(await sentAt(person, "nudge")).toEqual([ny("19:00", "2026-06-09")]);
+    }
+    // Each summary lists its own team's task, at its own team's time.
+    const [kolkataNote] = await inbox(kolkata.internId, "summary");
+    const [newYorkNote] = await inbox(newYork.internId, "summary");
+    expect(kolkataNote?.body).toBe("Kolkata task (9 PM)");
+    expect(newYorkNote?.body).toBe("New York task (8 PM)");
+  });
+
+  it("records each team's jobs for that team's day", async () => {
+    const kolkata = await makeTeam();
+    const newYork = await makeTeam();
+    await setZone(newYork, NY);
+    await addTask(kolkata, at("08:00"), { dueAt: at("21:00") });
+    await runCron(runtime(), at("09:00"));
+
+    const jobs = async (team: Team) =>
+      Object.fromEntries(
+        (await teamJobs(db(), team.teamId)).map((job) => [job.name.split(":")[2], job.at]),
+      );
+    expect(await jobs(kolkata)).toEqual({ day: at("09:00"), summary: at("09:00") });
+    // 9 AM in Kolkata is 11:30 PM in New York: its day's jobs ran, and its summary isn't due.
+    expect(await jobs(newYork)).toEqual({ day: at("09:00") });
+    expect(zonedDay(at("09:00"), NY)).toBe("2026-06-09");
+  });
+
+  it("a summary cut short by the budget carries on next run, without repeating anyone", async () => {
+    const team = await makeTeam();
+    const extra: string[] = [];
+    for (let i = 0; i < 17; i += 1) extra.push(await team.addMember(`Person ${i}`, "member"));
+    for (const person of extra) {
+      await team.grant(person, team.projectA);
+      await addTask(team, at("08:00"), {
+        dueAt: at("21:00"),
+        assigneeId: person,
+        remindBefore: false,
+      });
+    }
+    await runCron(runtime(), at("09:00"));
+    const got = async () => {
+      const rows = await db().select().from(notifications).where(eq(notifications.kind, "summary"));
+      return rows.map((row) => row.memberId);
+    };
+    expect(await got()).toHaveLength(15);
+    expect(await teamJobs(db(), team.teamId)).not.toContainEqual(
+      expect.objectContaining({ name: `team:${team.teamId}:summary` }),
+    );
+    await runCron(runtime(), at("09:05"));
+    const all = await got();
+    expect(all).toHaveLength(17);
+    expect(new Set(all).size).toBe(17);
+    await runCron(runtime(), at("09:10"));
+    expect(await got()).toHaveLength(17);
+  });
+
+  it("ends internships on each team's own day", async () => {
+    const kolkata = await makeTeam();
+    const newYork = await makeTeam();
+    await setZone(newYork, NY);
+    const endsOn = at("00:00", "2026-06-11");
+    const kolkataLeaver = await kolkata.addMember("Leaver", "member", "active", endsOn);
+    const newYorkLeaver = await newYork.addMember("Leaver", "member", "active", endsOn);
+    const status = async (id: string) =>
+      (await db().select().from(members).where(eq(members.id, id)))[0]?.status;
+
+    await runCron(runtime(), at("12:00"));
+    // Just after midnight in Kolkata: a new day there, still June 10 afternoon in New York.
+    await runCron(runtime(), at("00:05", "2026-06-11"));
+    expect(await status(kolkataLeaver)).toBe("ended");
+    expect(await status(newYorkLeaver)).toBe("active");
+    await runCron(runtime(), ny("00:05", "2026-06-11"));
+    expect(await status(newYorkLeaver)).toBe("ended");
+  });
+});
+
+describe("telling owners who hasn't joined", () => {
+  const DAY_MS = 24 * HOUR;
+
+  it("after 3 days, once, to the owners only, by name", async () => {
+    const team = await makeTeam();
+    const waiting = await team.addMember("Asha", "member", "invited");
+    const recent = await team.addMember("Ravi", "member", "invited");
+    await db()
+      .update(members)
+      .set({ createdAt: at("10:00", "2026-06-07") })
+      .where(eq(members.id, waiting));
+    await db()
+      .update(members)
+      .set({ createdAt: at("10:00", "2026-06-08") })
+      .where(eq(members.id, recent));
+
+    await runCron(runtime(), at("12:00"));
+    const notes = await inbox(team.adminId, "invite_waiting");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      title: "Not joined yet:",
+      body: "Asha was invited 3 days ago and hasn't signed in",
+      link: "/team",
+    });
+    expect(await inbox(team.memberId, "invite_waiting")).toEqual([]);
+    expect(await inbox(team.internId, "invite_waiting")).toEqual([]);
+
+    // Ravi's turn comes the next day, and Asha isn't mentioned again.
+    await runCron(runtime(), at("12:00") + DAY_MS);
+    const later = await inbox(team.adminId, "invite_waiting");
+    expect(later.map((note) => note.body)).toEqual([
+      "Asha was invited 3 days ago and hasn't signed in",
+      "Ravi was invited 3 days ago and hasn't signed in",
+    ]);
+    await runCron(runtime(), at("12:00") + 2 * DAY_MS);
+    expect(await inbox(team.adminId, "invite_waiting")).toHaveLength(2);
+  });
+
+  it("names several in one notice, and says nothing about someone who joined", async () => {
+    const team = await makeTeam();
+    const old = at("10:00", "2026-06-01");
+    for (const name of ["Asha", "Ravi"]) {
+      const id = await team.addMember(name, "member", "invited");
+      await db().update(members).set({ createdAt: old }).where(eq(members.id, id));
+    }
+    const joined = await team.addMember("Joined", "member", "active");
+    await db().update(members).set({ createdAt: old }).where(eq(members.id, joined));
+    await runCron(runtime(), at("12:00"));
+    const [note] = await inbox(team.adminId, "invite_waiting");
+    expect(note?.body).toBe("Asha and Ravi were invited 3 days ago and haven't signed in");
+  });
+
+  it("never mentions another team's invites", async () => {
+    const team = await makeTeam();
+    const other = await makeTeam();
+    const id = await other.addMember("Elsewhere", "member", "invited");
+    await db()
+      .update(members)
+      .set({ createdAt: at("10:00", "2026-06-01") })
+      .where(eq(members.id, id));
+    await runCron(runtime(), at("12:00"));
+    expect(await inbox(team.adminId, "invite_waiting")).toEqual([]);
+    expect(await inbox(other.adminId, "invite_waiting")).toHaveLength(1);
   });
 });
 
