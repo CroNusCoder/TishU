@@ -40,7 +40,7 @@ describe("buildBootstrap", () => {
     const res = await call("/api/me", { headers: bearer(session ?? "") });
     const body = meResponseSchema.parse(await res.json());
     expect(body.member).toMatchObject({ name: "Owner", role: "owner" });
-    expect(body.team.name).toBe("Kovaan");
+    expect(body.team).toEqual({ name: "Kovaan", timezone: "Asia/Kolkata" });
   });
 
   it("gives the team a slug and task prefix from its name, and the timezone it's given", async () => {
@@ -63,6 +63,11 @@ describe("buildBootstrap", () => {
       "SELECT timezone FROM teams WHERE name = 'Berlin Works'",
     ).first();
     expect(berlin).toEqual({ timezone: "Europe/Berlin" });
+
+    // The app reads it from /api/me, so forms and lists use Berlin time.
+    const { session } = await googleSignIn("berlin@example.com");
+    const res = await call("/api/me", { headers: bearer(session ?? "") });
+    expect(meResponseSchema.parse(await res.json()).team.timezone).toBe("Europe/Berlin");
   });
 
   it("--set-owner-email moves the owner to a new address and signs them out", async () => {

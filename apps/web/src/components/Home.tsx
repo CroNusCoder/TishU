@@ -1,7 +1,7 @@
 import {
-  formatDue,
-  formatIstTime,
-  formatIstWeekdayDay,
+  formatDueIn,
+  formatZonedTime,
+  formatZonedWeekdayDay,
   homeResponseSchema,
   queryKeys,
   type TaskSummary,
@@ -28,7 +28,7 @@ import {
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
 import { ListSkeleton } from "@/components/Skeleton";
-import { useMe, managesTeam } from "@/lib/me";
+import { managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { unreadQuery } from "@/lib/notifications";
 import { useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -170,6 +170,7 @@ function Bell() {
 
 export function Home() {
   const me = useMe();
+  const timeZone = useTeamTimeZone();
   const home = useQuery(homeQuery);
   const setStatus = useSetTaskStatus();
   const [openedAt] = useState(() => Date.now());
@@ -182,19 +183,19 @@ export function Home() {
       label: "Overdue",
       color: "text-danger",
       tasks: data.overdue,
-      due: (t: TaskSummary) => formatDue(t.dueAt ?? 0, now),
+      due: (t: TaskSummary) => formatDueIn(t.dueAt ?? 0, now, timeZone),
     },
     {
       label: "Today",
       color: "text-warn",
       tasks: data.today,
-      due: (t: TaskSummary) => formatIstTime(t.dueAt ?? 0),
+      due: (t: TaskSummary) => formatZonedTime(t.dueAt ?? 0, timeZone),
     },
     {
       label: "Later this week",
       color: "text-muted-foreground",
       tasks: data.week,
-      due: (t: TaskSummary) => formatDue(t.dueAt ?? 0, now),
+      due: (t: TaskSummary) => formatDueIn(t.dueAt ?? 0, now, timeZone),
     },
   ];
   const nothingDue = data && data.overdue.length + data.today.length + data.week.length === 0;
@@ -206,7 +207,7 @@ export function Home() {
           {me && (
             <div className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
               <img src="/logo-mark.png" alt="" className="size-5 rounded-[5px]" />
-              {me.team.name} team · {formatIstWeekdayDay(openedAt)}
+              {me.team.name} team · {formatZonedWeekdayDay(openedAt, timeZone)}
             </div>
           )}
           <h1 className="text-title font-bold tracking-[-0.02em]">Due soon</h1>

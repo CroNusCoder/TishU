@@ -1,12 +1,9 @@
 import {
-  can,
-  addIstDays,
+  addDays,
   ApiError,
+  can,
   createTaskResponseSchema,
-  istDateTime,
-  istDay,
-  istInputValues,
-  nextIstWeekday,
+  nextWeekday,
   okResponseSchema,
   projectPeopleResponseSchema,
   queryKeys,
@@ -14,6 +11,10 @@ import {
   type TaskDetail,
   type TaskPriority,
   type UpdateTaskRequest,
+  zonedDateTime,
+  zonedDay,
+  zonedInputValues,
+  zoneLabel,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -22,7 +23,7 @@ import { CalendarIcon, ClockIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { actorOf, managesTeam, useMe } from "@/lib/me";
+import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -66,16 +67,23 @@ export function TaskForm({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const myId = me?.member.id ?? "";
-  const existing = task?.dueAt ? istInputValues(task.dueAt) : null;
+  // Deadlines are typed in the team's timezone, whatever zone this device is in.
+  const timeZone = useTeamTimeZone();
+  const existing = task?.dueAt ? zonedInputValues(task.dueAt, timeZone) : null;
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [details, setDetails] = useState(task?.details ?? "");
+  const [doneExample, setDoneExample] = useState(task?.doneExample ?? "");
+  // `undefined` until someone chooses: a new task is reviewed by whoever creates it.
+  const [chosenReviewer, setChosenReviewer] = useState<string | null | undefined>(
+    task ? task.reviewerId : undefined,
+  );
   const [projectId, setProjectId] = useState(task?.projectId ?? initialProjectId ?? "");
   const [assigneeId, setAssigneeId] = useState<string | null>(task ? task.assigneeId : myId);
   const [day, setDay] = useState(existing?.day ?? "");
   const [time, setTime] = useState(existing?.time ?? DEFAULT_TIME);
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
-  const [today] = useState(() => istDay(Date.now()));
+  const [today] = useState(() => zonedDay(Date.now(), timeZone));
   const [notifyAssignee, setNotifyAssignee] = useState(true);
   const [remindBefore, setRemindBefore] = useState(task?.remindBefore ?? true);
   const [remindAtDeadline, setRemindAtDeadline] = useState(task?.remindAtDeadline ?? true);
@@ -122,15 +130,24 @@ export function TaskForm({
   const assignee = assigneeVisible ? assigneeId : null;
   const assigneeName =
     assignee === myId ? "you" : (others.find((p) => p.id === assignee)?.name ?? null);
+  const reviewerChoice = chosenReviewer === undefined ? myId || null : chosenReviewer;
+  const reviewerVisible =
+    reviewerChoice === null ||
+    reviewerChoice === myId ||
+    !people.data ||
+    others.some((p) => p.id === reviewerChoice);
+  // Someone who can't see the chosen project can't review it; the task falls back to its creator.
+  const reviewer = reviewerVisible ? reviewerChoice : myId || null;
 
   const quickPicks = [
     { label: "Today 9 PM", day: today },
-    { label: "Tomorrow", day: addIstDays(today, 1) },
-    { label: "Monday", day: nextIstWeekday(today, 1) },
-    { label: "In a week", day: addIstDays(today, 7) },
+    { label: "Tomorrow", day: addDays(today, 1) },
+    { label: "Monday", day: nextWeekday(today, 1) },
+    { label: "In a week", day: addDays(today, 7) },
   ];
 
-  const dueAt = day ? istDateTime(day, time || DEFAULT_TIME) : null;
+  const dueAt = day ? zonedDateTime(day, time || DEFAULT_TIME, timeZone) : null;
+  const zone = zoneLabel(timeZone, dueAt ?? zonedDateTime(today, DEFAULT_TIME, timeZone));
 
   const save = useMutation({
     mutationFn: async () => {
@@ -139,7 +156,9 @@ export function TaskForm({
           projectId: chosenProject,
           title,
           details: details.trim() || null,
+          doneExample: doneExample.trim() || null,
           assigneeId: assignee,
+          reviewerId: reviewer,
           priority,
           dueAt,
           promptVersionId,
@@ -153,6 +172,10 @@ export function TaskForm({
       const change: UpdateTaskRequest = {};
       if (title.trim() !== task.title) change.title = title;
       if ((details.trim() || null) !== task.details) change.details = details.trim() || null;
+      if ((doneExample.trim() || null) !== task.doneExample) {
+        change.doneExample = doneExample.trim() || null;
+      }
+      if (reviewer !== task.reviewerId) change.reviewerId = reviewer;
       if (chosenProject !== task.projectId) change.projectId = chosenProject;
       if (assignee !== task.assigneeId) change.assigneeId = assignee;
       if (priority !== task.priority) change.priority = priority;
@@ -218,8 +241,22 @@ export function TaskForm({
             maxLength={10_000}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
-            className="min-h-[70px] resize-none rounded-md border border-border bg-card px-3.5 py-3 text-md text-foreground"
+            className="min-h-[70px] resize-y rounded-md border border-border bg-card px-3.5 py-3 text-md text-foreground"
           />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>What done looks like (optional)</span>
+          <textarea
+            maxLength={10_000}
+            value={doneExample}
+            placeholder="A short example of finished work, so there's no guessing"
+            onChange={(e) => setDoneExample(e.target.value)}
+            className="min-h-[70px] resize-y rounded-md border border-border bg-card px-3.5 py-3 text-md text-foreground placeholder:text-muted-foreground"
+          />
+          <span className="text-xs text-muted-foreground">
+            Both boxes take Markdown: **bold**, - lists, [links](https://…).
+          </span>
         </label>
 
         <label className="flex flex-col gap-1.5">
@@ -282,8 +319,25 @@ export function TaskForm({
           </div>
         </fieldset>
 
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Reviewer</span>
+          <select
+            value={reviewer ?? ""}
+            onChange={(e) => setChosenReviewer(e.target.value || null)}
+            className="h-12 cursor-pointer rounded-md border border-border bg-card px-3 text-md font-medium text-foreground"
+          >
+            {myId && <option value={myId}>Me</option>}
+            {others.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+            <option value="">Nobody</option>
+          </select>
+        </label>
+
         <div className="flex flex-col gap-2">
-          <span className={fieldLabel}>Deadline (IST)</span>
+          <span className={fieldLabel}>Deadline ({zone})</span>
           <div className="grid grid-cols-2 gap-2.5">
             <label className={dateBox}>
               <CalendarIcon size={18} />

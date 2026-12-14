@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   dueBucketIn,
+  formatDueIn,
+  formatOverdueIn,
+  formatZonedDateTime,
+  istDateTime,
+  istInputValues,
+  nextIstWeekday,
+  nextWeekday,
+  weekdayOf,
+  zoneLabel,
+  zonedDateTime,
+  zonedInputValues,
   homeWeekEnd,
   endOfIstDay,
   isTimeZone,
@@ -214,5 +225,77 @@ describe("Home's days in the team's timezone (step 1.10)", () => {
     expect(dueBucketIn(now - 1, now, "Asia/Kolkata")).toBe("overdue");
     expect(homeWeekEnd(now, "Asia/Kolkata")).toBe(Date.UTC(2026, 5, 17, 18, 29, 59, 999));
     expect(dueBucketIn(homeWeekEnd(now, "Asia/Kolkata") + 1, now, "Asia/Kolkata")).toBe("later");
+  });
+});
+
+describe("form dates in the team's timezone (step 1.11)", () => {
+  it("matches the IST helpers for Kolkata", () => {
+    for (const [day, time] of [
+      ["2026-12-14", "21:00"],
+      ["2027-01-01", "00:00"],
+      ["2026-02-28", "23:59"],
+    ] as const) {
+      const ms = zonedDateTime(day, time, "Asia/Kolkata");
+      expect(ms).toBe(istDateTime(day, time));
+      expect(zonedInputValues(ms, "Asia/Kolkata")).toEqual(istInputValues(ms));
+    }
+  });
+
+  it("reads a New York form in New York, in winter and in summer", () => {
+    expect(zonedDateTime("2026-01-15", "21:00", "America/New_York")).toBe(
+      Date.UTC(2026, 0, 16, 2, 0),
+    );
+    expect(zonedDateTime("2026-07-15", "21:00", "America/New_York")).toBe(
+      Date.UTC(2026, 6, 16, 1, 0),
+    );
+    expect(zonedInputValues(Date.UTC(2026, 6, 16, 1, 0), "America/New_York")).toEqual({
+      day: "2026-07-15",
+      time: "21:00",
+    });
+  });
+
+  it("handles the nights clocks change", () => {
+    // 8 Mar 2026: New York skips 02:00 to 03:00. 02:30 doesn't exist and reads as 03:30.
+    expect(zonedDateTime("2026-03-08", "02:30", "America/New_York")).toBe(
+      Date.UTC(2026, 2, 8, 7, 30),
+    );
+    expect(zonedDateTime("2026-03-08", "03:30", "America/New_York")).toBe(
+      Date.UTC(2026, 2, 8, 7, 30),
+    );
+    // 1 Nov 2026: 01:30 happens twice; the first is taken.
+    expect(zonedDateTime("2026-11-01", "01:30", "America/New_York")).toBe(
+      Date.UTC(2026, 10, 1, 5, 30),
+    );
+    // A zone ahead of UTC that changes clocks.
+    expect(zonedDateTime("2026-07-01", "09:00", "Europe/London")).toBe(Date.UTC(2026, 6, 1, 8, 0));
+  });
+
+  it("refuses a time that isn't one", () => {
+    expect(() => zonedDateTime("2026-01-01", "24:00", "Asia/Kolkata")).toThrow();
+    expect(() => zonedDateTime("2026-02-30", "10:00", "Asia/Kolkata")).toThrow();
+  });
+
+  it("finds weekdays the way the IST helpers do", () => {
+    expect(weekdayOf("2026-12-14")).toBe(1);
+    for (const day of ["2026-12-14", "2026-12-13", "2026-12-19"]) {
+      expect(nextWeekday(day, 1)).toBe(nextIstWeekday(day, 1));
+    }
+    expect(nextWeekday("2026-12-14", 1)).toBe("2026-12-21");
+  });
+
+  it("writes deadlines in the team's zone", () => {
+    const now = Date.UTC(2026, 5, 10, 14, 0); // 10:00 New York, 19:30 Kolkata
+    const due = Date.UTC(2026, 5, 11, 1, 0); // 21:00 New York on the 10th, 06:30 Kolkata on the 11th
+    expect(formatDueIn(due, now, "America/New_York")).toBe("Today, 9:00 PM");
+    expect(formatDueIn(due, now, "Asia/Kolkata")).toBe("Tomorrow, 6:30 AM");
+    expect(formatZonedDateTime(due, "America/New_York")).toBe("Wed 10 Jun, 9:00 PM");
+    expect(formatOverdueIn(now - 60_000, now, "America/New_York", { short: true })).toBe(
+      "Overdue · Wed 9:59 AM",
+    );
+  });
+
+  it("labels zones briefly", () => {
+    expect(zoneLabel("Asia/Kolkata", 0)).toBe("IST");
+    expect(zoneLabel("America/New_York", Date.UTC(2026, 0, 1))).toBe("EST");
   });
 });

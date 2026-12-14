@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { roleSchema } from "./members";
 import { teamSettingsSchema } from "./permissions";
+import { DEFAULT_TIME_ZONE } from "./timezone";
 
 const signedInSchema = z.object({
   member: z.object({
@@ -9,7 +10,8 @@ const signedInSchema = z.object({
     role: roleSchema,
     endsOn: z.number().nullable(),
   }),
-  team: z.object({ name: z.string() }),
+  // Deadlines are typed and shown in the team's own timezone. Defaulted for a worker that predates step 1.11.
+  team: z.object({ name: z.string(), timezone: z.string().default(DEFAULT_TIME_ZONE) }),
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 

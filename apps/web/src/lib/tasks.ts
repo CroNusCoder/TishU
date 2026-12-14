@@ -1,8 +1,9 @@
 import {
-  dueBucket,
-  formatDue,
-  formatIstWeekdayDay,
-  formatOverdue,
+  DEFAULT_TIME_ZONE,
+  dueBucketIn,
+  formatDueIn,
+  formatOverdueIn,
+  formatZonedWeekdayDay,
   type HomeResponse,
   type ListTasksResponse,
   type MeResponse,
@@ -38,26 +39,62 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   done: "Done",
 };
 
-export function dueTone(task: Pick<TaskSummary, "status" | "dueAt">, now: number): DueTone {
+/** Days are the team's days: pass the team's timezone (screens get it from `useTeamTimeZone`). */
+export function dueTone(
+  task: Pick<TaskSummary, "status" | "dueAt">,
+  now: number,
+  timeZone = DEFAULT_TIME_ZONE,
+): DueTone {
   if (task.status === "done") return "done";
   if (task.dueAt === null) return "plain";
-  const bucket = dueBucket(task.dueAt, now);
+  const bucket = dueBucketIn(task.dueAt, now, timeZone);
   return bucket === "overdue" ? "overdue" : bucket === "today" ? "today" : "plain";
 }
 
 export function dueText(
   task: Pick<TaskSummary, "status" | "dueAt" | "doneAt">,
   now: number,
-  options: { short?: boolean; plainDone?: boolean } = {},
+  options: { short?: boolean; plainDone?: boolean; timeZone?: string } = {},
 ) {
+  const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
   if (task.status === "done") {
-    const date = task.doneAt === null ? "Done" : formatIstWeekdayDay(task.doneAt);
+    const date = task.doneAt === null ? "Done" : formatZonedWeekdayDay(task.doneAt, timeZone);
     return options.plainDone || task.doneAt === null ? date : `Done · ${date}`;
   }
   if (task.dueAt === null) return "No deadline";
   return task.dueAt < now
-    ? formatOverdue(task.dueAt, now, options)
-    : formatDue(task.dueAt, now, options);
+    ? formatOverdueIn(task.dueAt, now, timeZone, options)
+    : formatDueIn(task.dueAt, now, timeZone, options);
+}
+
+/** "" means any; NOBODY picks tasks no one has yet. */
+export const NOBODY = "nobody";
+
+/** The projects and people in the list, for its filters, each once and in name order. */
+export function filterOptions(tasks: TaskSummary[]) {
+  const projects = new Map<string, string>();
+  const people = new Map<string, string>();
+  for (const task of tasks) {
+    projects.set(task.projectId, task.projectName);
+    if (task.assigneeId && task.assigneeName) people.set(task.assigneeId, task.assigneeName);
+  }
+  const sorted = (map: Map<string, string>) =>
+    [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  return { projects: sorted(projects), people: sorted(people) };
+}
+
+/** Filters the list by its search words (title or key), project and person. */
+export function filterTasks(
+  tasks: TaskSummary[],
+  { words, projectId, personId }: { words: string; projectId: string; personId: string },
+) {
+  const search = words.trim().toLowerCase();
+  return tasks.filter(
+    (t) =>
+      (!search || t.title.toLowerCase().includes(search) || t.key.toLowerCase() === search) &&
+      (!projectId || t.projectId === projectId) &&
+      (!personId || (personId === NOBODY ? t.assigneeId === null : t.assigneeId === personId)),
+  );
 }
 
 /** The server decides, on every request. This only hides buttons that would be refused. */
