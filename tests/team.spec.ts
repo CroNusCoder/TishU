@@ -189,6 +189,7 @@ test("people and settings sit side by side on a laptop, in one column on a phone
     "Members can",
     "Notifications",
     "Appearance",
+    "Skill map",
   ]);
 });
 

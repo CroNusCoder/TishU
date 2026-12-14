@@ -464,6 +464,7 @@ describe("listing", () => {
         forNewPerson: false,
         guideId: null,
         guideTitle: null,
+        skills: [],
         promptId: null,
         promptTitle: null,
       }));

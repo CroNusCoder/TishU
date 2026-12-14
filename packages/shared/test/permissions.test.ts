@@ -404,6 +404,19 @@ const CASES: Case[] = [
 
   // Templates and playbooks (step 2.09).
   ...all("manage_templates", { owner: T, admin: T, lead: T, member: F, guest: F }, "the team"),
+
+  // Skill map (step 2.10).
+  ...all("tag_skills", { owner: T, admin: T, lead: T, member: T, guest: F }, "the team"),
+  ...all("see_skill_counts", { owner: T, admin: T, lead: T, member: T, guest: F }, "their own", {
+    memberId: ME,
+  }),
+  ...all(
+    "see_skill_counts",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "someone else's",
+    { memberId: OTHER },
+  ),
+  ...all("see_skill_grid", { owner: T, admin: T, lead: T, member: F, guest: F }, "the team"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

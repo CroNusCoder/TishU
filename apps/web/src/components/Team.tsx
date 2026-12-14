@@ -21,9 +21,10 @@ import { useState } from "react";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
+import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
-import { managesSomeProject, useMe } from "@/lib/me";
+import { managesSomeProject, useCan, useMe } from "@/lib/me";
 
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
 const card = "flex flex-col rounded-lg border border-border bg-card";
@@ -378,6 +379,9 @@ export function Team() {
   const yourRole = useMe()?.member.role;
   const isAdmin = yourRole !== undefined && isManager(yourRole);
   const leadsBranch = managesSomeProject(useMe());
+  // Step 2.10: everyone's top skills, and the grid for owners, admins and leads. Guests don't see skills.
+  const seesSkills = useCan("tag_skills");
+  const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
     // Team.dc.html is phone only. On a laptop it keeps the phone's order, with people on the left and settings on the right.
@@ -426,6 +430,9 @@ export function Team() {
                             ? "Notifications on"
                             : "Notifications off"}
                       </div>
+                      <TopSkills
+                        person={skillMap.data?.people.find((p) => p.memberId === member.id)}
+                      />
                     </div>
                     {yourRole !== undefined &&
                       member.id !== data.youId &&
@@ -490,6 +497,8 @@ export function Team() {
           <ThemeSwitch />
         </div>
       </div>
+
+      {skillMap.data?.grid && data && <SkillGrid map={skillMap.data} youId={data.youId} />}
     </div>
   );
 }

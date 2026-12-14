@@ -2,6 +2,7 @@ import { z } from "zod";
 import { awaySpanSchema } from "./availability";
 import { attachmentSchema } from "./files";
 import { MAX_TASK_GUIDES, resolvedGuideSchema } from "./guides";
+import { skillRefsSchema, skillSchema } from "./skills";
 import { idSchema } from "./members";
 import { taskReviewSchema } from "./review";
 
@@ -46,6 +47,8 @@ export const createTaskRequestSchema = z.object({
   checklist: z.array(labelSchema).max(100).optional(),
   /** Guides picked for the task (step 1.12). */
   guideIds: z.array(idSchema).max(MAX_TASK_GUIDES).optional(),
+  /** Skills picked or typed in (step 2.10). */
+  skills: skillRefsSchema.optional(),
   notifyAssignee: z.boolean().optional(),
   remindBefore: z.boolean().optional(),
   remindAtDeadline: z.boolean().optional(),
@@ -150,6 +153,8 @@ export const taskDetailSchema = taskSummarySchema.extend({
   guides: z.array(resolvedGuideSchema),
   /** The guides picked for this task, for the edit form. Only ones they can read. */
   guideIds: z.array(z.string()),
+  /** The task's skills (step 2.10). */
+  skills: z.array(skillSchema),
   createdByName: z.string(),
   /** Names from the top of the tree down, leaving out anything this member can't see. */
   projectPath: z.array(z.string()),

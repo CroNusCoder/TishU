@@ -29,6 +29,7 @@ import { quicksend } from "./routes/quicksend";
 import { search } from "./routes/search";
 import { tasks } from "./routes/tasks";
 import { team } from "./routes/team";
+import { skillRoutes } from "./routes/skills";
 import { templates } from "./routes/templates";
 import { waitlist } from "./routes/waitlist";
 import type { AppEnv } from "./types";
@@ -126,6 +127,7 @@ app.route("/api/guides", guides);
 app.route("/api/checkins", checkins);
 app.route("/api/availability", availability);
 app.route("/api/templates", templates);
+app.route("/api/skills", skillRoutes);
 app.route("/api/waitlist", waitlist);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

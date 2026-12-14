@@ -2,6 +2,7 @@ import { addDays, awayOn, awayUntil, nextWeeklyIn, zonedDateTime, zonedDay } fro
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
+import { insertTaskSkills, loadSkillNames } from "./lib/skills";
 import type { Db } from "./db/client";
 import {
   auditLog,
@@ -173,6 +174,13 @@ export async function createTasksFrom(
     };
   });
 
+  // Skills ride along to each task (step 2.10). Only ones still on the team's list.
+  const liveSkills = await loadSkillNames(
+    db,
+    template.teamId,
+    template.steps.flatMap((step) => step.skillIds ?? []),
+  );
+
   await db.batch([
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, template.teamId)),
     // Each task takes the next number in turn (step 1.10).
@@ -197,6 +205,14 @@ export async function createTasksFrom(
         ? [db.insert(taskGuides).values({ teamId: row.teamId, taskId: row.id, guideId })]
         : [];
     }),
+    ...rows.flatMap((row, index) =>
+      insertTaskSkills(
+        db,
+        row.teamId,
+        row.id,
+        (template.steps[index]?.skillIds ?? []).filter((id) => liveSkills.has(id)),
+      ),
+    ),
     ...rows.map((row) =>
       db.insert(auditLog).values({
         id: ulid(now),

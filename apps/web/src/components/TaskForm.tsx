@@ -10,6 +10,7 @@ import {
   okResponseSchema,
   projectPeopleResponseSchema,
   setTaskGuidesResponseSchema,
+  setTaskSkillsResponseSchema,
   queryKeys,
   TASK_PRIORITIES,
   type TaskDetail,
@@ -25,8 +26,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { CalendarIcon, ClockIcon, GuideIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
+import { AssigneeSuggestions, SkillPicker } from "@/components/Skills";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { type PickedSkill, sameSkills, skillRefsOf } from "@/lib/skills";
 import { awayUntilLine } from "@/lib/calendar";
 import { guidesQuery } from "@/lib/guides";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
@@ -109,6 +112,8 @@ export function TaskForm({
   const guides = useQuery(guidesQuery);
   const [guideIds, setGuideIds] = useState<string[]>(task?.guideIds ?? []);
   const [pickingGuides, setPickingGuides] = useState(false);
+  // Step 2.10: skills picked from the team's list or typed in.
+  const [skills, setSkills] = useState<PickedSkill[]>(task?.skills ?? []);
   const guideTitle = (id: string) =>
     guides.data?.guides.find((g) => g.id === id)?.title ??
     task?.guides.find((g) => g.id === id)?.title ??
@@ -148,6 +153,7 @@ export function TaskForm({
 
   const canAssign =
     actor !== null && can(actor, "create_task", { projectId: chosenProject, assigneeId: null });
+  const canTagSkills = actor !== null && can(actor, "tag_skills");
   const others = (people.data?.people ?? []).filter((p) => p.id !== myId);
   // Someone who can't see the newly chosen project can't keep the task.
   const assigneeVisible =
@@ -197,6 +203,7 @@ export function TaskForm({
           dueAt,
           promptVersionId,
           guideIds,
+          ...(skills.length > 0 ? { skills: skillRefsOf(skills) } : {}),
           notifyAssignee,
           remindBefore,
           remindAtDeadline,
@@ -231,10 +238,18 @@ export function TaskForm({
             throw error instanceof ApiError && error.status === 400 ? new GuidesNotSaved() : error;
           });
       }
+      if (!sameSkills(skills, task.skills)) {
+        await api.put(setTaskSkillsResponseSchema, `/api/tasks/${task.id}/skills`, {
+          skills: skillRefsOf(skills),
+        });
+      }
       return task.id;
     },
     onSuccess: async (id) => {
       await invalidateTask(queryClient, id);
+      if (skills.some((skill) => !skill.id)) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.skills });
+      }
       await navigate(task ? { to: "/tasks/$id", params: { id } } : { to: "/tasks" });
     },
   });
@@ -333,6 +348,13 @@ export function TaskForm({
           </Link>
         )}
 
+        {canTagSkills && (
+          <div className="flex flex-col gap-2">
+            <span className={fieldLabel}>Skills</span>
+            <SkillPicker value={skills} onChange={setSkills} />
+          </div>
+        )}
+
         <fieldset className="flex flex-col gap-2">
           <legend className={cn(fieldLabel, "mb-2")}>Assign to</legend>
           <div className="flex flex-wrap gap-2">
@@ -369,6 +391,15 @@ export function TaskForm({
               },
             )}
           </div>
+          {canAssign && (
+            <AssigneeSuggestions
+              projectId={chosenProject}
+              skills={skills}
+              dueAt={dueAt}
+              chosen={assignee}
+              onPick={setAssigneeId}
+            />
+          )}
         </fieldset>
 
         <label className="flex flex-col gap-1.5">

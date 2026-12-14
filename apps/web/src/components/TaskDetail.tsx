@@ -534,6 +534,21 @@ function Properties({ task, now, timeZone }: { task: Task; now: number; timeZone
           )}
         </div>
       )}
+      {task.skills.length > 0 && (
+        <div className={row}>
+          <span className={rowLabel}>Skills</span>
+          <span data-testid="task-skills" className="flex flex-wrap justify-end gap-1.5">
+            {task.skills.map((skill) => (
+              <span
+                key={skill.id}
+                className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-link"
+              >
+                {skill.name}
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
       <div className={row}>
         <span className={rowLabel}>Priority</span>
         <span className={cn(pill, PRIORITY[task.priority].tone)}>

@@ -21,6 +21,7 @@ export * from "./query-keys";
 export * from "./quicksend";
 export * from "./review";
 export * from "./search";
+export * from "./skills";
 export * from "./tasks";
 export * from "./team";
 export * from "./templates";

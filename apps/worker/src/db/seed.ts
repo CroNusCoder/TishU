@@ -137,6 +137,26 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
   grantAccess(interns.chitra, languageLab);
   grantAccess(interns.chitra, website);
 
+  // Step 2.10: the team's skill list, and the skills on each sample task.
+  const skillIds = new Map<string, string>();
+  const skill = (name: string) => {
+    const found = skillIds.get(name);
+    if (found) return found;
+    const id = ulid(now);
+    skillIds.set(name, id);
+    statements.push(
+      insert("skills", {
+        id,
+        team_id: teamId,
+        name,
+        name_key: name.toLowerCase(),
+        created_by: owner,
+        created_at: now,
+      }),
+    );
+    return id;
+  };
+
   let taskNumber = 0;
   const addTask = (
     title: string,
@@ -144,10 +164,12 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
     assigneeId: string,
     dueAt: number,
     status: TaskStatus = "todo",
-  ) =>
+    { skills = [], firstTime = true }: { skills?: string[]; firstTime?: boolean } = {},
+  ) => {
+    const id = ulid(now);
     statements.push(
       insert("tasks", {
-        id: ulid(now),
+        id,
         team_id: teamId,
         number: ++taskNumber,
         project_id: projectId,
@@ -158,15 +180,51 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
         priority: "normal",
         due_at: dueAt,
         done_at: status === "done" ? now : null,
+        accepted_first_time: status === "done" ? (firstTime ? 1 : 0) : null,
         created_at: now,
         updated_at: now,
       }),
+      ...skills.map((name) =>
+        insert("task_skills", { team_id: teamId, task_id: id, skill_id: skill(name) }),
+      ),
     );
-  addTask("Write the arrays problem set", codingLab, interns.asha, now - DAY, "doing");
-  addTask("Check the sensor kit parts list", electronicsLab, interns.bilal, now + DAY);
-  addTask("Record the Tamil lesson audio", languageLab, interns.chitra, now + 3 * DAY);
-  addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing");
-  addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done");
+  };
+  addTask("Write the arrays problem set", codingLab, interns.asha, now - DAY, "doing", {
+    skills: ["Problem setting", "Python"],
+  });
+  addTask("Check the sensor kit parts list", electronicsLab, interns.bilal, now + DAY, "todo", {
+    skills: ["Electronics"],
+  });
+  addTask("Record the Tamil lesson audio", languageLab, interns.chitra, now + 3 * DAY, "todo", {
+    skills: ["Audio"],
+  });
+  addTask("Fix the contest timer", contestPortal, interns.bilal, now + 2 * DAY, "doing", {
+    skills: ["React"],
+  });
+  addTask("Publish the lab overview page", website, interns.chitra, now - 2 * DAY, "done", {
+    skills: ["Writing", "Web pages"],
+  });
+  // Finished work from the last few weeks, so the skill map has something to show.
+  addTask("Write the loops problem set", codingLab, interns.asha, now - 20 * DAY, "done", {
+    skills: ["Problem setting", "Python"],
+  });
+  addTask("Write the strings problem set", codingLab, interns.asha, now - 13 * DAY, "done", {
+    skills: ["Problem setting", "Python"],
+    firstTime: false,
+  });
+  addTask("Test the Python judge", codingLab, interns.asha, now - 9 * DAY, "done", {
+    skills: ["Python"],
+  });
+  addTask("Solder the LED demo board", electronicsLab, interns.bilal, now - 15 * DAY, "done", {
+    skills: ["Electronics"],
+  });
+  addTask("Add the contest sign-up form", contestPortal, interns.bilal, now - 6 * DAY, "done", {
+    skills: ["React", "Web pages"],
+    firstTime: false,
+  });
+  addTask("Edit the Hindi lesson audio", languageLab, interns.chitra, now - 11 * DAY, "done", {
+    skills: ["Audio"],
+  });
   statements.push(`UPDATE teams SET task_seq = ${taskNumber} WHERE id = ${literal(teamId)};`);
 
   const addPrompt = (title: string, tag: string, body: string) => {

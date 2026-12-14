@@ -17,7 +17,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { CloseIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
+import { SkillPicker } from "@/components/Skills";
 import { api } from "@/lib/api";
+import { type PickedSkill, skillRefsOf } from "@/lib/skills";
 import { guidesQuery } from "@/lib/guides";
 import { useMe, useTeamTimeZone } from "@/lib/me";
 
@@ -31,6 +33,8 @@ type StepDraft = {
   description: string;
   /** One checklist item per line. */
   checklist: string;
+  /** Step 2.10: skills each task from this step carries. */
+  skills: PickedSkill[];
   open: boolean;
 };
 
@@ -43,6 +47,7 @@ const blankStep = (day = "1"): StepDraft => ({
   guide: "",
   description: "",
   checklist: "",
+  skills: [],
   open: false,
 });
 const checklistLines = (text: string) =>
@@ -78,6 +83,7 @@ export function TemplateForm({ template }: { template?: Template }) {
       guide: step.guideId ?? "",
       description: step.description ?? "",
       checklist: step.checklist.join("\n"),
+      skills: step.skills,
       open: false,
     })) ?? [blankStep()],
   );
@@ -122,6 +128,7 @@ export function TemplateForm({ template }: { template?: Template }) {
           forNewPerson: step.assignee === NEW_PERSON,
           guideId: step.guide || null,
           promptId: step.prompt || null,
+          skills: skillRefsOf(step.skills),
         })),
         repeat: schedule === "repeat" ? { weekday, time, projectId: repeatProject } : null,
         playbook: schedule === "playbook" ? { role, projectId: repeatProject } : null,
@@ -254,9 +261,12 @@ export function TemplateForm({ template }: { template?: Template }) {
                 onClick={() => change(index, { open: !step.open })}
                 className="flex min-h-11 cursor-pointer items-center text-left text-sm font-semibold text-muted-foreground"
               >
-                {step.open ? "Hide details" : "Description, checklist and guide"}
+                {step.open ? "Hide details" : "Description, checklist, guide and skills"}
                 {!step.open &&
-                  (step.description || step.checklist.trim() || step.guide) &&
+                  (step.description ||
+                    step.checklist.trim() ||
+                    step.guide ||
+                    step.skills.length > 0) &&
                   " · added"}
               </button>
               {step.open && (
@@ -300,6 +310,14 @@ export function TemplateForm({ template }: { template?: Template }) {
                       </option>
                     ))}
                   </select>
+                  <div className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
+                    Skills
+                    <SkillPicker
+                      label={`Step ${index + 1} skill`}
+                      value={step.skills}
+                      onChange={(skills) => change(index, { skills })}
+                    />
+                  </div>
                 </div>
               )}
             </fieldset>
