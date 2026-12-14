@@ -253,7 +253,8 @@ test("task detail shows its key, reviewer and what done looks like, and Markdown
   await expect(page.getByRole("listitem").filter({ hasText: "second" })).toBeVisible();
 
   // What people typed shows as text, and none of it runs.
-  await expect(page.getByText("<img src=x onerror=")).toBeVisible();
+  // Exact text: a guide on this project may show the same trick in its own words.
+  await expect(page.getByText(`<img src=x onerror="window.__pwned = 'onerror'">`)).toBeVisible();
   await expect(page.getByText("click me", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "click me" })).toHaveCount(0);
   await expect(page.locator("[onerror], [onload]")).toHaveCount(0);
