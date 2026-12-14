@@ -92,6 +92,7 @@ export function Guides() {
                 <li
                   key={guide.id}
                   data-testid="guide-row"
+                  data-card
                   className={cn(
                     "relative flex items-center gap-3 px-3.5 py-3",
                     index > 0 && "border-t border-muted",
