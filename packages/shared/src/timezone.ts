@@ -251,3 +251,32 @@ export function zoneLabel(timeZone: string, ms: number) {
     .find((p) => p.type === "timeZoneName");
   return part?.value ?? timeZone;
 }
+
+export const DEFAULT_QUIET_HOURS = { start: "22:00", end: "07:00" };
+
+type QuietHours = { start: string; end: string } | null | undefined;
+
+const minutesOf = (time: string) => {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
+/**
+ * Whether an instant falls in someone's quiet hours, read on the team's clock (step 2.02). The hours can cross midnight,
+ * and by default they do.
+ */
+export function isQuietHour(now: number, quietHours: QuietHours, timeZone: string) {
+  const { start, end } = quietHours ?? DEFAULT_QUIET_HOURS;
+  const current = minutesOf(zonedInputValues(now, timeZone).time);
+  const from = minutesOf(start);
+  const until = minutesOf(end);
+  return from <= until ? current >= from && current < until : current >= from || current < until;
+}
+
+/** When someone's current quiet hours end, on the team's clock. */
+export function quietHoursEnd(now: number, quietHours: QuietHours, timeZone: string) {
+  const { end } = quietHours ?? DEFAULT_QUIET_HOURS;
+  const { day } = zonedInputValues(now, timeZone);
+  const later = zonedDateTime(day, end, timeZone);
+  return later > now ? later : zonedDateTime(addDays(day, 1), end, timeZone);
+}

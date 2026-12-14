@@ -136,4 +136,5 @@ app.onError((error, c) => {
 
 // Named so the security gate test can list every route (test/routes.test.ts).
 export { app };
+export { PushBatches } from "./push-batches";
 export default { fetch: app.fetch, scheduled };

@@ -5,7 +5,7 @@ import { inIds } from "./auth/access";
 import { type Db, getDb } from "./db/client";
 import { members, notifications, teams } from "./db/schema";
 import { describeError } from "./lib/http";
-import { type FetchFn, type PushKeys, sendPushes } from "./push";
+import { type FetchFn, type PushKeys, type PushBatch, type SendLater, sendPushes } from "./push";
 import { log } from "./lib/log";
 
 export type Notice = {
@@ -13,6 +13,11 @@ export type Notice = {
   title: string;
   body?: string | null;
   link?: string | null;
+  /**
+   * What the push says in place of `body`, when the body quotes someone's words (a comment, a blocked check-in). A push
+   * shows on a locked screen, so it says who did what and to which task, never what they wrote (step 2.02).
+   */
+  pushBody?: string;
 };
 
 /** What `notify` needs to write rows and to send pushes after the response has gone. */
@@ -21,6 +26,8 @@ export type Runtime = {
   keys: PushKeys;
   waitUntil: (work: Promise<unknown>) => void;
   fetchFn?: FetchFn;
+  /** Hands push batches past the first to other invocations (step 2.02). Missing locally and in tests. */
+  sendLater?: SendLater;
 };
 
 export const runtimeFor = (c: {
@@ -30,7 +37,19 @@ export const runtimeFor = (c: {
   db: getDb(c.env),
   keys: c.env,
   waitUntil: (work) => c.executionCtx.waitUntil(work),
+  sendLater: pushBatchSender(c.env),
 });
+
+type PushBatchBinding = { send: (batch: PushBatch) => Promise<unknown> };
+
+/**
+ * Staging and production bind the Worker to its own `PushBatches` entrypoint (wrangler.jsonc, `PUSH_BATCH`), so each
+ * batch of pushes runs in its own invocation. Local dev has no binding, and sends them one batch after another.
+ */
+export function pushBatchSender(env: object): SendLater | undefined {
+  const binding = (env as { PUSH_BATCH?: PushBatchBinding }).PUSH_BATCH;
+  return binding ? (batch) => binding.send(batch) : undefined;
+}
 
 /** A short piece of someone's words for a notification. */
 export const snippet = (text: string, length = 120) =>
@@ -97,10 +116,15 @@ export async function notify(
         {
           teamId,
           memberIds: recipients,
-          message: { title: notice.title, body: notice.body ?? null, link: notice.link ?? null },
+          message: {
+            title: notice.title,
+            body: notice.pushBody ?? notice.body ?? null,
+            link: notice.link ?? null,
+          },
         },
         now,
         runtime.fetchFn,
+        runtime.sendLater,
       ).catch((error: Error) => log.error("Couldn't send pushes", { cause: describeError(error) })),
     );
     return recipients;

@@ -2,7 +2,7 @@ import { isPushEndpoint, isQuietHour } from "@tishu/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { inIds } from "./auth/access";
 import type { Db } from "./db/client";
-import { members, pushSubscriptions } from "./db/schema";
+import { members, pushSubscriptions, teams } from "./db/schema";
 import { describeError } from "./lib/http";
 import { log } from "./lib/log";
 
@@ -209,9 +209,44 @@ export async function pushToSubscriptions(
   return results.filter((endpoint) => endpoint !== null);
 }
 
+/** One batch of pushes, for one team: what a separate invocation needs to send it and tidy up after. */
+export type PushBatch = { teamId: string; subscriptions: Subscription[]; message: PushMessage };
+
+/** Hands a batch to another invocation of this Worker, with its own CPU allowance. */
+export type SendLater = (batch: PushBatch) => Promise<unknown>;
+
 /**
- * Sends a notification to everyone's devices, except anyone in their quiet hours: their inbox still has it. Subscriptions a
- * push service says are gone get deleted. With no VAPID key set, this does nothing, so the inbox and bell still work.
+ * At most this many pushes in one invocation. 15 took about 9 ms of CPU when measured (docs/plans/2.02.md), and the
+ * free plan allows 10 ms for the whole request, so a batch stays well under.
+ */
+export const PUSH_BATCH = 6;
+
+/** Sends one batch and deletes the subscriptions a push service says are gone. */
+export async function sendPushBatch(
+  db: Db,
+  keys: PushKeys,
+  { teamId, subscriptions, message }: PushBatch,
+  now: number,
+  fetchFn: FetchFn = fetch,
+) {
+  if (!hasAllKeys(keys) || subscriptions.length === 0) return { sent: 0, removed: 0 };
+  // Checked again here: this is the one place the Worker fetches a URL it was given.
+  const valid = subscriptions.filter((subscription) => isPushEndpoint(subscription.endpoint));
+  const gone = await pushToSubscriptions(valid, message, keys, now, fetchFn);
+  if (gone.length > 0) {
+    await db
+      .delete(pushSubscriptions)
+      .where(and(eq(pushSubscriptions.teamId, teamId), inArray(pushSubscriptions.endpoint, gone)));
+  }
+  return { sent: valid.length, removed: gone.length };
+}
+
+/**
+ * Sends a notification to everyone's devices, except anyone in their quiet hours on the team's clock: their inbox still
+ * has it. `notify()` decides the text: it shows on a locked screen, so it never carries people's written words.
+ * The first batch goes from here; the rest go to `sendLater`, each in its own invocation, or one after another here
+ * where there's no way to hand them on (local dev and tests). With no VAPID key set, this does nothing, so the inbox
+ * and bell still work.
  */
 export async function sendPushes(
   db: Db,
@@ -219,8 +254,9 @@ export async function sendPushes(
   { teamId, memberIds, message }: { teamId: string; memberIds: string[]; message: PushMessage },
   now: number,
   fetchFn: FetchFn = fetch,
+  sendLater?: SendLater,
 ) {
-  if (!hasAllKeys(keys) || memberIds.length === 0) return { sent: 0, removed: 0 };
+  if (!hasAllKeys(keys) || memberIds.length === 0) return { sent: 0, removed: 0, handedOn: 0 };
 
   const rows = await db
     .select({
@@ -228,31 +264,65 @@ export async function sendPushes(
       p256dh: pushSubscriptions.p256dh,
       auth: pushSubscriptions.auth,
       quietHours: members.quietHours,
+      timeZone: teams.timezone,
     })
     .from(pushSubscriptions)
     .innerJoin(members, eq(members.id, pushSubscriptions.memberId))
+    .innerJoin(teams, eq(teams.id, pushSubscriptions.teamId))
     .where(
       and(
         eq(pushSubscriptions.teamId, teamId),
+        eq(members.teamId, teamId),
         inIds(pushSubscriptions.memberId, memberIds),
         sql`${pushSubscriptions.endpoint} IS NOT NULL`,
       ),
     );
 
   const subscriptions = rows
-    .filter((row) => !isQuietHour(now, row.quietHours))
+    .filter((row) => !isQuietHour(now, row.quietHours, row.timeZone))
     .flatMap(({ endpoint, p256dh, auth }) =>
-      // Checked again here: this is the one place the Worker fetches a URL it was given.
       endpoint && p256dh && auth && isPushEndpoint(endpoint) ? [{ endpoint, p256dh, auth }] : [],
     )
     .slice(0, MAX_PUSHES);
-  if (subscriptions.length === 0) return { sent: 0, removed: 0 };
+  if (subscriptions.length === 0) return { sent: 0, removed: 0, handedOn: 0 };
 
-  const gone = await pushToSubscriptions(subscriptions, message, keys, now, fetchFn);
-  if (gone.length > 0) {
-    await db
-      .delete(pushSubscriptions)
-      .where(and(eq(pushSubscriptions.teamId, teamId), inArray(pushSubscriptions.endpoint, gone)));
+  const batches: Subscription[][] = [];
+  for (let i = 0; i < subscriptions.length; i += PUSH_BATCH) {
+    batches.push(subscriptions.slice(i, i + PUSH_BATCH));
   }
-  return { sent: subscriptions.length, removed: gone.length };
+  const [first = [], ...rest] = batches;
+
+  const here = await sendPushBatch(
+    db,
+    keys,
+    { teamId, subscriptions: first, message },
+    now,
+    fetchFn,
+  );
+  const results: { sent: number; removed: number }[] = [];
+  let handedOn = 0;
+  if (sendLater) {
+    // Each batch runs in its own invocation, so none of them adds to this one's CPU time.
+    await Promise.all(
+      rest.map(async (batch) => {
+        try {
+          await sendLater({ teamId, subscriptions: batch, message });
+          handedOn += batch.length;
+        } catch (error) {
+          log.error("Couldn't hand on a push batch", { cause: describeError(error as Error) });
+        }
+      }),
+    );
+  } else {
+    for (const batch of rest) {
+      results.push(
+        await sendPushBatch(db, keys, { teamId, subscriptions: batch, message }, now, fetchFn),
+      );
+    }
+  }
+  return {
+    sent: here.sent + handedOn + results.reduce((sum, r) => sum + r.sent, 0),
+    removed: here.removed + results.reduce((sum, r) => sum + r.removed, 0),
+    handedOn,
+  };
 }

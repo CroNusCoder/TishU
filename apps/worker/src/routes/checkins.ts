@@ -174,6 +174,7 @@ checkins.post("/", async (c) => {
         kind: "blocked",
         title: member.name,
         body: `is blocked on ${project?.name ?? "a project"}: ${snippet(fields.blocked)}`,
+        pushBody: `is blocked on ${project?.name ?? "a project"}`,
         link: "/checkin",
       },
       now,
