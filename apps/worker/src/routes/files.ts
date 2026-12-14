@@ -16,6 +16,7 @@ import { attachments, tasks, teams } from "../db/schema";
 import { apiError, describeError } from "../lib/http";
 import { addToSearch, removeFromSearch } from "../search";
 import type { AppEnv, AuthContext } from "../types";
+import { log } from "../lib/log";
 
 // Tech-plan §12: search and upload are rate-limited per person.
 const uploadRule = (memberId: string): ThrottleRule => ({
@@ -133,7 +134,7 @@ taskFiles.post("/:id/files", async (c) => {
     ]);
   } catch (error) {
     // Otherwise the file would sit in R2 with nothing pointing at it, forever.
-    console.error("Couldn't save an attachment:", describeError(error as Error));
+    log.error("Couldn't save an attachment", { cause: describeError(error as Error) });
     await c.env.FILES.delete(r2Key);
     throw error;
   }

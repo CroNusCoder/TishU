@@ -41,6 +41,7 @@ import {
 } from "../search";
 import type { AppEnv, AuthContext } from "../types";
 import { loadSubtreeIds } from "./projects";
+import { log } from "../lib/log";
 
 const MAX_COMMENTS = 500;
 
@@ -103,7 +104,7 @@ async function notifyAboutTask(
       { ...notice, title: auth.member.name, link: `/tasks/${task.id}` },
     );
   } catch (error) {
-    console.error("Couldn't notify about a task:", describeError(error as Error));
+    log.error("Couldn't notify about a task", { cause: describeError(error as Error) });
   }
 }
 

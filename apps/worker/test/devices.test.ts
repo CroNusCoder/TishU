@@ -13,7 +13,7 @@ import {
   sessions,
   teams,
 } from "../src/db/schema";
-import { as, call, db, makeTeam, signIn } from "./helpers";
+import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 const MINUTE = 60 * 1000;
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -84,7 +84,7 @@ describe("pairing codes", () => {
     expect((await pair(code)).status).toBe(200);
     const again = await pair(code);
     expect(again.status).toBe(401);
-    expect(await again.json()).toEqual({ error: "invalid_code" });
+    expect(await again.json()).toEqual(errorBody("invalid_code"));
   });
 
   it("can't be used twice at the same moment", async () => {

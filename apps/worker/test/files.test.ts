@@ -4,7 +4,7 @@ import { MAX_FILE_BYTES } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { attachments, tasks, teams } from "../src/db/schema";
-import { as, db, makeTeam, signIn } from "./helpers";
+import { as, db, errorBody, makeTeam, signIn } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
 
@@ -118,7 +118,7 @@ describe("uploading", () => {
     const team = await makeTeam();
     const res = await upload(team.adminId, await addTask(team), { type, name });
     expect(res.status).toBe(415);
-    expect(await res.json()).toEqual({ error: "file_type" });
+    expect(await res.json()).toEqual(errorBody("file_type"));
   });
 
   it("takes exactly 25 MB, and refuses a byte more without storing it", async () => {
@@ -179,7 +179,7 @@ describe("uploading", () => {
     }
     const res = await upload(team.internId, taskId, { name: "31.txt" });
     expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({ error: "too_many_uploads" });
+    expect(await res.json()).toEqual(errorBody("too_many_uploads"));
     expect((await upload(team.adminId, taskId)).status).toBe(201);
   });
 
@@ -212,7 +212,7 @@ describe("the same checks as any write", () => {
       headers: { origin: "https://evil.example" },
     });
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "bad_origin" });
+    expect(await res.json()).toEqual(errorBody("bad_origin"));
   });
 
   it("only this exact path skips the JSON rule", async () => {

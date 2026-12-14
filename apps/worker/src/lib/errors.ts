@@ -1,0 +1,36 @@
+/**
+ * Step 1.04: error replies are `{ error, message, requestId }`. `error` is a stable code the app checks; `message`
+ * says what happened in plain words; `requestId` matches the logs. A code missing here gets the general message.
+ */
+const MESSAGES: Record<string, string> = {
+  bad_json: "That request couldn't be read. Try again.",
+  bad_request: "Something in that request isn't right. Check it and try again.",
+  bad_data: "Something in that request isn't right. Check it and try again.",
+  bad_move: "That can't be moved there.",
+  bad_origin: "That request came from another site, so it was blocked.",
+  bad_ttl: "Pick one of the times offered.",
+  file_size_unknown: "That file's size couldn't be read. Try again.",
+  file_type: "That kind of file can't be uploaded.",
+  forbidden: "You don't have access to that.",
+  gone: "That's gone. It was opened already or it ran out of time.",
+  invalid_code: "That code didn't work. Check it and try again.",
+  json_required: "That request needs to be sent as JSON.",
+  last_admin: "The team needs at least one admin, so this can't be changed.",
+  method: "That action isn't allowed here.",
+  not_found: "We couldn't find that.",
+  server_error: "Something went wrong on our side. Try again in a minute.",
+  taken: "That's already taken.",
+  too_large: "That's too big to send.",
+  too_many_attempts: "Too many tries. Wait a few minutes and try again.",
+  too_many_searches: "Too many searches at once. Wait a moment and try again.",
+  too_many_uploads: "Too many uploads at once. Wait a moment and try again.",
+  unauthorized: "Sign in to continue.",
+};
+
+export function errorMessage(code: string) {
+  return MESSAGES[code] ?? "Something went wrong. Try again.";
+}
+
+export function knownErrorCodes() {
+  return Object.keys(MESSAGES);
+}

@@ -26,5 +26,5 @@ export type AuthContext = {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { auth: AuthContext };
+  Variables: { auth: AuthContext; requestId: string };
 };

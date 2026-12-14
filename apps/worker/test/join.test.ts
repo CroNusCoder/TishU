@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../src/auth/sessions";
 import { auditLog, joinAttempts, memberCodes, members, sessions } from "../src/db/schema";
 import { sha256Hex } from "../src/lib/crypto";
-import { call, db, makeTeam } from "./helpers";
+import { call, db, errorBody, makeTeam } from "./helpers";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -62,7 +62,7 @@ describe("POST /api/join", () => {
 
     const again = await joinWith(team.teamCode, code);
     expect(again.status).toBe(401);
-    expect(await again.json()).toEqual({ error: "invalid_codes" });
+    expect(await again.json()).toEqual(errorBody("invalid_codes"));
   });
 
   it("lets only one of several simultaneous joins through", async () => {
@@ -90,7 +90,7 @@ describe("POST /api/join", () => {
   describe("gives the same answer for every bad code", () => {
     const expectInvalid = async (res: Response) => {
       expect(res.status).toBe(401);
-      expect(await res.json()).toEqual({ error: "invalid_codes" });
+      expect(await res.json()).toEqual(errorBody("invalid_codes"));
       expect(cookieOf(res)).not.toContain(SESSION_COOKIE);
     };
 
@@ -213,7 +213,7 @@ describe("join throttle", () => {
     }
     const blocked = await joinWith(team.teamCode, code);
     expect(blocked.status).toBe(429);
-    expect(await blocked.json()).toEqual({ error: "too_many_attempts" });
+    expect(await blocked.json()).toEqual(errorBody("too_many_attempts"));
   });
 
   it("counts wrong team codes and malformed member codes", async () => {

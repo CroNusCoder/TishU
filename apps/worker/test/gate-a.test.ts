@@ -9,7 +9,7 @@ import { endInternships } from "../src/cron";
 import { joinAttempts, members, pairingCodes, sessions } from "../src/db/schema";
 import app from "../src/index";
 import { describeError } from "../src/lib/http";
-import { as, call, db, makeTeam, signIn } from "./helpers";
+import { as, call, db, errorBody, makeTeam, signIn } from "./helpers";
 
 // Gate A: attempts to break sign-in, sessions and access. Each of these started from a suspicion in the code review.
 
@@ -171,7 +171,7 @@ describe("huge bodies", () => {
       const team = await makeTeam();
       const res = await as(team.adminId, path, { body: { junk: big } });
       expect(res.status).toBe(413);
-      expect(await res.json()).toEqual({ error: "too_large" });
+      expect(await res.json()).toEqual(errorBody("too_large"));
     },
   );
 
@@ -212,7 +212,7 @@ describe("errors say nothing useful", () => {
       brokenDb,
     );
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "server_error" });
+    expect(await res.json()).toEqual(errorBody("server_error"));
   });
 
   it("with no pepper set, codes can't be made or used: it fails closed", async () => {

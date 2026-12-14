@@ -46,6 +46,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Stops here, with a plain message, if this environment is missing a binding or still has a placeholder ID.
+      - name: Check the deploy config
+        working-directory: apps/worker
+        run: node scripts/check-deploy-config.mjs "$DEPLOY_ENV"
+
       - name: Apply D1 migrations
         working-directory: apps/worker
         run: pnpm exec wrangler d1 migrations apply DB --env "$DEPLOY_ENV" --remote

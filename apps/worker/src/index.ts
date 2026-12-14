@@ -5,7 +5,9 @@ import { HTTPException } from "hono/http-exception";
 import { isFileUpload, writeGuard } from "./auth/guards";
 import { scheduled } from "./cron";
 import { requireAuth } from "./auth/sessions";
+import { errorMessage } from "./lib/errors";
 import { describeError } from "./lib/http";
+import { log, newRequestId, withRequestId } from "./lib/log";
 import { join, logout, me } from "./routes/auth";
 import { changes } from "./routes/changes";
 import { checkins } from "./routes/checkins";
@@ -29,6 +31,36 @@ const PUBLIC_PATHS = ["/api/join", "/api/pair", "/api/health"];
 const MAX_BODY_BYTES = 256 * 1024;
 
 const app = new Hono<AppEnv>();
+
+// Step 1.04: every request gets an id. It is on every API response as `x-request-id`, on every log line, and in
+// every error reply, so a person can quote it and the logs show what happened.
+app.use("*", async (c, next) => {
+  const requestId = newRequestId();
+  c.set("requestId", requestId);
+  await withRequestId(requestId, next);
+  await addErrorDetails(c.res, requestId).then((res) => {
+    if (res) c.res = res;
+  });
+  c.header("x-request-id", requestId);
+});
+
+/** Error replies say what went wrong in plain words and carry the request id: `{ error, message, requestId }`. */
+async function addErrorDetails(res: Response, requestId: string): Promise<Response | null> {
+  if (res.status < 400 || !res.headers.get("content-type")?.includes("application/json"))
+    return null;
+  const body: unknown = await res
+    .clone()
+    .json()
+    .catch(() => null);
+  if (typeof body !== "object" || body === null || !("error" in body)) return null;
+  const code = String(body.error);
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  return new Response(JSON.stringify({ ...body, message: errorMessage(code), requestId }), {
+    status: res.status,
+    headers,
+  });
+}
 
 // People use TishU on shared computers: API answers must never sit in a browser or proxy cache.
 app.use("/api/*", async (c, next) => {
@@ -74,7 +106,10 @@ app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) return error.getResponse();
-  console.error("Unhandled error:", describeError(error));
+  log.error("Unhandled error", {
+    route: `${c.req.method} ${c.req.routePath}`,
+    cause: describeError(error),
+  });
   return c.json({ error: "server_error" }, 500);
 });
 

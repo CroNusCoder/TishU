@@ -4,6 +4,7 @@ import { inIds } from "./auth/access";
 import type { Db } from "./db/client";
 import { members, pushSubscriptions } from "./db/schema";
 import { describeError } from "./lib/http";
+import { log } from "./lib/log";
 
 // Web Push with WebCrypto only: aes128gcm (RFC 8188, RFC 8291) and VAPID (RFC 8292). The `web-push` npm package targets Node.
 
@@ -200,7 +201,7 @@ export async function pushToSubscriptions(
         return response.status === 404 || response.status === 410 ? subscription.endpoint : null;
       } catch (error) {
         // One bad subscription or a push service outage mustn't stop the others.
-        console.error("Push failed:", describeError(error as Error));
+        log.error("Push failed", { cause: describeError(error as Error) });
         return null;
       }
     }),
