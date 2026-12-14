@@ -6,6 +6,7 @@ export const queryKeys = {
   team: ["team"],
   teamHealth: ["team", "health"],
   projectTree: ["projects", "tree"],
+  projectOwners: ["projects", "owners"],
   members: ["members"],
   memberOptions: ["members", "options"],
   home: ["home"],

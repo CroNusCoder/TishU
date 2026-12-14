@@ -50,6 +50,10 @@ export function useCan(action: Action, resource: Resource = {}): boolean {
   return actor !== null && can(actor, action, resource);
 }
 
+/** Owners and admins manage every project; a lead manages their own branches (step 1.07). */
+export const managesSomeProject = (me: MeResponse | null | undefined): boolean =>
+  managesTeam(me) || (me?.actor.ownBranchIds.length ?? 0) > 0;
+
 /** Whether the member can create a task anywhere: for themselves, or in a branch they lead. */
 export const canCreateAnyTask = (me: MeResponse | null | undefined): boolean => {
   const actor = actorOf(me);

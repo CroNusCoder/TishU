@@ -23,7 +23,7 @@ import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { managesSomeProject, useMe } from "@/lib/me";
 
 const sectionTitle = "text-sm font-semibold text-muted-foreground";
 const card = "flex flex-col rounded-lg border border-border bg-card";
@@ -223,6 +223,27 @@ function AdminLinks() {
   );
 }
 
+/** A lead in charge of a branch reaches the projects screen from here, to change what's under it. */
+function BranchLinks() {
+  const button =
+    "flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-center text-base font-semibold text-foreground no-underline hover:text-foreground";
+  return (
+    <section className="flex max-w-md flex-col gap-2.5">
+      <h2 className={sectionTitle}>Your branches</h2>
+      <div className={`${card} p-3.5`}>
+        <div className="grid grid-cols-2 gap-2">
+          <Link to="/admin/projects" className={button}>
+            Projects
+          </Link>
+          <Link to="/map" className={button}>
+            Project map
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PreferencesCard() {
   const queryClient = useQueryClient();
   const preferences = useMe()?.preferences;
@@ -356,6 +377,7 @@ export function Team() {
   const data = team.data;
   const yourRole = useMe()?.member.role;
   const isAdmin = yourRole !== undefined && isManager(yourRole);
+  const leadsBranch = managesSomeProject(useMe());
 
   return (
     // Team.dc.html is phone only. On a laptop it keeps the phone's order, with people on the left and settings on the right.
@@ -453,6 +475,7 @@ export function Team() {
           {/* Where Team.dc.html shows the team code: codes are gone, so this is how you see your devices. */}
           <DevicesSection />
           {isAdmin && <AdminLinks />}
+          {!isAdmin && leadsBranch && <BranchLinks />}
         </div>
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
           {isAdmin && data && <MemberSettings settings={data.settings} />}
