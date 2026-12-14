@@ -3,6 +3,7 @@ import "./zod-setup";
 
 export * from "./api";
 export * from "./auth";
+export * from "./availability";
 export * from "./branch-health";
 export * from "./checkins";
 export * from "./codes";

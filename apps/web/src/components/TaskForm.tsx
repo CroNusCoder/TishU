@@ -1,6 +1,8 @@
 import {
   addDays,
   ApiError,
+  awayOn,
+  awayUntil,
   can,
   createTaskResponseSchema,
   nextWeekday,
@@ -25,6 +27,7 @@ import { CalendarIcon, ClockIcon, GuideIcon, PromptFileIcon } from "@/components
 import { promptsQuery } from "@/components/Prompts";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { awayUntilLine } from "@/lib/calendar";
 import { guidesQuery } from "@/lib/guides";
 import { actorOf, managesTeam, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
@@ -155,6 +158,12 @@ export function TaskForm({
   const assignee = assigneeVisible ? assigneeId : null;
   const assigneeName =
     assignee === myId ? "you" : (others.find((p) => p.id === assignee)?.name ?? null);
+  // Away days (step 2.08): "away until" on the picker, and a warning when the deadline falls on one. A warning only,
+  // because plans change; the person giving the task decides.
+  const awayOf = (id: string | null) =>
+    people.data?.people.find((person) => person.id === id)?.away ?? [];
+  const awayUntilFor = (id: string) => awayUntil(awayOf(id), today);
+  const dueAway = assignee !== null && day !== "" && awayOn(awayOf(assignee), day) !== undefined;
   const reviewerChoice = chosenReviewer === undefined ? myId || null : chosenReviewer;
   const reviewerVisible =
     reviewerChoice === null ||
@@ -347,7 +356,14 @@ export function TaskForm({
                       size={32}
                       className={cn("rounded-xl", on && "bg-primary text-primary-foreground")}
                     />
-                    {person.name}
+                    <span className="flex flex-col items-start leading-tight">
+                      {person.name}
+                      {awayUntilFor(person.id) && (
+                        <span data-testid="assignee-away" className="text-xs font-medium text-warn">
+                          {awayUntilLine(awayUntilFor(person.id) ?? "")}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               },
@@ -396,6 +412,17 @@ export function TaskForm({
               />
             </label>
           </div>
+          {dueAway && (
+            <p
+              role="status"
+              data-testid="away-warning"
+              className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn"
+            >
+              {assignee === myId ? "You're" : `${assigneeName ?? "They"} is`} away that day (
+              {awayUntilLine(awayUntil(awayOf(assignee), day) ?? day).toLowerCase()}). You can still
+              save it.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {quickPicks.map((pick) => {
               const on = day === pick.day && time === DEFAULT_TIME;

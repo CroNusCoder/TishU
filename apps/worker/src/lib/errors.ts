@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   cancelled: "Sign-in was cancelled. Try again when you're ready.",
   file_size_unknown: "That file's size couldn't be read. Try again.",
   file_type: "That kind of file can't be uploaded.",
+  too_many_away: "That is a lot of away days already. Remove some before adding more.",
   bad_files: "One of those files isn't yours to hand in on this task, or was handed in already.",
   files_not_set_up: "Files can't be opened yet: the files address isn't set up.",
   forbidden: "You don't have access to that.",

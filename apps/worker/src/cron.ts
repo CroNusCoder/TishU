@@ -9,7 +9,7 @@ import {
   zonedDateTime,
   zonedDay,
 } from "@tishu/shared";
-import { and, asc, eq, inArray, isNull, like, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, like, lte, notInArray, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
@@ -24,6 +24,7 @@ import {
   sessions,
   tasks,
   teams,
+  unavailableDays,
 } from "./db/schema";
 import { EXPECTED_ROLES } from "./lib/checkins";
 import { describeError } from "./lib/http";
@@ -128,6 +129,28 @@ type DueRow = {
   timezone: string;
 };
 
+/** Step 2.08: whether a member is away on `day`, a calendar day in their team's timezone. */
+async function isAway(db: Db, memberId: string, day: string) {
+  const [row] = await db
+    .select({ id: unavailableDays.id })
+    .from(unavailableDays)
+    .where(
+      and(
+        eq(unavailableDays.memberId, memberId),
+        lte(unavailableDays.fromDay, day),
+        gte(unavailableDays.toDay, day),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/** The SQL condition "member `m` isn't away on `day`", for the team-wide sends. */
+const notAway = (day: string) => sql`NOT EXISTS (
+  SELECT 1 FROM unavailable_days u
+  WHERE u.member_id = m.id AND u.from_day <= ${day} AND u.to_day >= ${day}
+)`;
+
 /** The words for a reminder, so a held-back push says the same as the inbox did. */
 function reminderMessage(kind: string, task: DueRow, now: number) {
   const link = `/tasks/${task.taskId}`;
@@ -196,8 +219,11 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
     // Marked first, so a crash can't send it twice. A reminder lost to a crash matters less than one repeated every 5 minutes.
     await db.update(reminders).set({ sentAt: now }).where(eq(reminders.id, row.id));
     if (isHandedIn(row.status) || row.archivedAt !== null) continue;
+    // Nobody is reminded on a day they're away. A missed deadline still reaches the admins.
+    const away = await isAway(db, row.memberId, zonedDay(now, row.timezone));
 
     if (row.kind.endsWith("_push")) {
+      if (away) continue;
       budget.left -= 1;
       const message = reminderMessage(row.kind.replace(/_push$/, ""), row, now);
       runtime.waitUntil(
@@ -218,7 +244,8 @@ async function sendDueReminders(runtime: Runtime, now: number, budget: Budget) {
     const message = reminderMessage(row.kind, row, now);
     // Someone revoked, or taken off the project since, couldn't open it. Admins still hear about a missed deadline.
     const people = await loadPeopleWhoCanSee(db, row.teamId, row.projectId);
-    const assignee = people.some((person) => person.id === row.memberId) ? [row.memberId] : [];
+    const assignee =
+      !away && people.some((person) => person.id === row.memberId) ? [row.memberId] : [];
     const target = { teamId: row.teamId, actorId: null };
     const sent =
       row.kind === "missed"
@@ -253,11 +280,13 @@ async function sendSummaries(
   const { db } = runtime;
   if (budget.left <= 0) return false;
   const endOfToday = todayIn(team.timezone, now).end;
+  const today = zonedDay(now, team.timezone);
   const asked = budget.left;
 
   const people = await db.all<{ id: string }>(sql`
     SELECT m.id FROM members m
     WHERE m.team_id = ${team.id} AND m.status = 'active' AND m.notify_summary = 1
+      AND ${notAway(today)}
       AND EXISTS (
         SELECT 1 FROM tasks t
         WHERE t.assignee_id = m.id AND t.team_id = m.team_id AND t.status NOT IN ('submitted', 'done')
@@ -336,6 +365,7 @@ async function sendNudges(
       EXPECTED_ROLES.map((role) => sql`${role}`),
       sql`, `,
     )})
+      AND ${notAway(today)}
       AND NOT EXISTS (
         SELECT 1 FROM notifications n
         WHERE n.member_id = m.id AND n.kind = 'nudge' AND n.created_at >= ${since}

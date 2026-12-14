@@ -15,6 +15,7 @@ import { limitByIp, limitBySession, limitPublic } from "./lib/rate-limit";
 import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
+import { availability } from "./routes/availability";
 import { checkins } from "./routes/checkins";
 import { devices } from "./routes/devices";
 import { files, taskFiles } from "./routes/files";
@@ -123,6 +124,7 @@ app.route("/api/search", search);
 app.route("/api/prompts", prompts);
 app.route("/api/guides", guides);
 app.route("/api/checkins", checkins);
+app.route("/api/availability", availability);
 app.route("/api/templates", templates);
 app.route("/api/waitlist", waitlist);
 

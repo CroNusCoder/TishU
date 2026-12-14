@@ -5,14 +5,15 @@ import {
   type ProjectOwnerOptionsResponse,
   type ProjectTreeResponse,
   updateProjectRequestSchema,
+  zonedDay,
 } from "@tishu/shared";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
 import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
-import { auditLog, members, projects as projectsTable, teams } from "../db/schema";
+import { auditLog, members, projects as projectsTable, teams, unavailableDays } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import { buildTree, loadTreeData } from "../lib/tree";
 import type { AppEnv } from "../types";
@@ -130,7 +131,32 @@ projects.get("/:id/people", async (c) => {
   if (!id.success || !(await allowedProjectIds()).includes(id.data)) {
     throw apiError(404, "not_found");
   }
-  return c.json({ people: await loadPeopleWhoCanSee(getDb(c.env), team.id, id.data) });
+  const db = getDb(c.env);
+  const people = await loadPeopleWhoCanSee(db, team.id, id.data);
+  // Their away days from today on (step 2.08), for "away until" in the picker and the warning on a deadline.
+  const actor = await actorFor(c.var.auth);
+  const today = zonedDay(Date.now(), team.timezone);
+  // The whole team's upcoming away days: a handful of rows, and no limit on how many ids a query may bind.
+  const spans =
+    people.length > 0 && can(actor, "see_availability")
+      ? await db
+          .select({
+            memberId: unavailableDays.memberId,
+            fromDay: unavailableDays.fromDay,
+            toDay: unavailableDays.toDay,
+          })
+          .from(unavailableDays)
+          .where(and(eq(unavailableDays.teamId, team.id), gte(unavailableDays.toDay, today)))
+          .orderBy(asc(unavailableDays.fromDay))
+      : [];
+  return c.json({
+    people: people.map((person) => ({
+      ...person,
+      away: spans
+        .filter((span) => span.memberId === person.id)
+        .map(({ fromDay, toDay }) => ({ fromDay, toDay })),
+    })),
+  });
 });
 
 // Creating, editing and archiving follow `can("manage_projects")`: owners and admins anywhere, a lead inside their own

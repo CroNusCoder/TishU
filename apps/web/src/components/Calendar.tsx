@@ -1,19 +1,25 @@
 import {
-  endOfIstDay,
-  formatIstTime,
-  istDay,
+  addDays,
+  AWAY_REASON_LABELS,
+  awayDays,
+  MAX_AWAY_WINDOW_DAYS,
+  formatZonedTime,
+  listAwayResponseSchema,
   listTasksResponseSchema,
   queryKeys,
-  startOfIstDay,
   type TaskSummary,
+  zonedDay,
+  zonedDaySpan,
 } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { AwayDays } from "@/components/AwayDays";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { dayTitle, monthGrid, monthOf, monthTitle, shiftMonth, tasksByDay } from "@/lib/calendar";
+import { useMe, useTeamTimeZone } from "@/lib/me";
 import { dueTone, type DueTone } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 
@@ -27,22 +33,26 @@ const TONE_BG: Record<DueTone, string> = {
 const monthButton =
   "flex size-11 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground";
 
-function timeLine(task: TaskSummary, tone: DueTone) {
+function timeLine(task: TaskSummary, tone: DueTone, timeZone: string) {
   if (tone === "done") return "Done";
-  const time = formatIstTime(task.dueAt ?? 0);
+  const time = formatZonedTime(task.dueAt ?? 0, timeZone);
   return tone === "overdue" ? `${time} · overdue` : time;
 }
 
 export function Calendar() {
   // When the screen opened, so the outlined day doesn't move while it's open.
   const [openedAt] = useState(() => Date.now());
-  const today = istDay(openedAt);
+  const timeZone = useTeamTimeZone();
+  const myId = useMe()?.member.id ?? "";
+  const today = zonedDay(openedAt, timeZone);
   const [month, setMonth] = useState(monthOf(today));
   const [picked, setPicked] = useState(today);
 
   const cells = monthGrid(month);
-  const from = startOfIstDay(cells[0]?.day ?? today);
-  const until = endOfIstDay(cells.at(-1)?.day ?? today) + 1;
+  const firstDay = cells[0]?.day ?? today;
+  const lastDay = cells.at(-1)?.day ?? today;
+  const from = zonedDaySpan(firstDay, timeZone).start;
+  const until = zonedDaySpan(lastDay, timeZone).end + 1;
   const list = useQuery({
     queryKey: queryKeys.calendar(month),
     queryFn: () =>
@@ -51,8 +61,29 @@ export function Calendar() {
         `/api/tasks?scope=everyone&dueFrom=${from}&dueBefore=${until}`,
       ),
   });
+  // Away days from the grid's first day, as far as one request may ask: the grid's weeks and a month or so after.
+  const awayFrom = firstDay;
+  const awayTo = addDays(firstDay, MAX_AWAY_WINDOW_DAYS - 1);
+  const awayList = useQuery({
+    queryKey: queryKeys.away(awayFrom, awayTo),
+    queryFn: () =>
+      api.get(listAwayResponseSchema, `/api/availability?from=${awayFrom}&to=${awayTo}`),
+  });
+  const away = awayList.data?.away ?? [];
+  // Whose away days the grid shades: you by default, or anyone away in these weeks.
+  const [whose, setWhose] = useState("");
+  const shownPerson = whose || myId;
+  const awayPeople = [
+    ...new Map(
+      away.filter((row) => row.memberId !== myId).map((row) => [row.memberId, row.memberName]),
+    ),
+  ];
+  const personAway = away.filter((row) => row.memberId === shownPerson);
+  const shaded = awayDays(personAway, firstDay, lastDay);
+  const pickedAway = personAway.find((row) => row.fromDay <= picked && picked <= row.toDay);
+
   const now = list.dataUpdatedAt || openedAt;
-  const days = tasksByDay(list.data?.tasks ?? []);
+  const days = tasksByDay(list.data?.tasks ?? [], timeZone);
   const shown = days.get(picked) ?? [];
 
   const go = (by: number) => {
@@ -93,6 +124,23 @@ export function Calendar() {
             </button>
           </div>
         </div>
+        {awayPeople.length > 0 && (
+          <label className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+            Away days for
+            <select
+              value={shownPerson}
+              onChange={(e) => setWhose(e.target.value)}
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm text-foreground"
+            >
+              <option value={myId}>Me</option>
+              {awayPeople.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </header>
 
       <div className="px-3">
@@ -109,17 +157,20 @@ export function Calendar() {
             const tasks = days.get(cell.day) ?? [];
             const selected = cell.day === picked;
             const isToday = cell.day === today;
+            const isAway = shaded.has(cell.day);
             return (
               <button
                 key={cell.day}
                 type="button"
                 aria-pressed={selected}
                 aria-current={isToday ? "date" : undefined}
-                aria-label={`${cell.label}${tasks.length > 0 ? `, ${tasks.length} due` : ""}`}
+                aria-label={`${cell.label}${tasks.length > 0 ? `, ${tasks.length} due` : ""}${isAway ? ", away" : ""}`}
+                data-away={isAway || undefined}
                 onClick={() => setPicked(cell.day)}
                 className={cn(
                   "flex h-[50px] cursor-pointer flex-col items-center justify-start gap-1 rounded-md border-[1.5px] py-1 text-base",
                   isToday ? "border-danger" : "border-transparent",
+                  isAway && !selected && "bg-muted",
                   selected && "bg-accent",
                   selected
                     ? "font-bold text-link"
@@ -144,11 +195,22 @@ export function Calendar() {
         </div>
       </div>
 
-      <section className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto border-t border-border bg-background px-4 pt-3.5 pb-5">
+      {/* It scrolls on its own, so keyboard users need to be able to reach it (axe: scrollable-region-focusable). */}
+      <section
+        tabIndex={0}
+        aria-label="The day you picked, and away days"
+        className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto border-t border-border bg-background px-4 pt-3.5 pb-5"
+      >
         <h2 className="text-md font-semibold">
           {picked === today ? "Today · " : ""}
           {dayTitle(picked)}
         </h2>
+        {pickedAway && (
+          <p data-testid="calendar-away" className="text-sm text-muted-foreground">
+            {shownPerson === myId ? "You're" : `${pickedAway.memberName} is`} away (
+            {AWAY_REASON_LABELS[pickedAway.reason].toLowerCase()}).
+          </p>
+        )}
         {list.isPending && <ListSkeleton rows={2} />}
         {list.isError && (
           <p role="alert" className="text-sm text-danger">
@@ -176,7 +238,7 @@ export function Calendar() {
                   {task.title}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {task.assigneeName ?? "Nobody yet"} · {timeLine(task, tone)}
+                  {task.assigneeName ?? "Nobody yet"} · {timeLine(task, tone, timeZone)}
                 </span>
               </span>
             </Link>
@@ -186,6 +248,7 @@ export function Calendar() {
           <div className="text-base text-muted-foreground">Nothing due this day.</div>
         )}
       </section>
+      <AwayDays today={today} away={away} />
     </div>
   );
 }
