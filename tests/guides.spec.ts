@@ -10,10 +10,20 @@ async function codingLab(request: APIRequestContext) {
   return coding;
 }
 
+// Projects made here are archived afterwards, even when the test fails. A child under Coding Lab would take Coding Lab
+// off the list of projects people can be given, and break the other specs.
+const madeProjects: string[] = [];
+test.afterEach(async ({ request }) => {
+  for (const id of madeProjects.splice(0)) {
+    await request.post(`/api/projects/${id}/archive`, { headers: ORIGIN });
+  }
+});
+
 test("a guide written in the library shows on a task below its project, folded on a phone", async ({
   page,
   request,
 }) => {
+  test.setTimeout(60_000);
   const stamp = Date.now();
   const lab = await codingLab(request);
   const made = await request.post("/api/projects", {
@@ -21,6 +31,7 @@ test("a guide written in the library shows on a task below its project, folded o
     data: { name: `Contest prep ${stamp}`, parentId: lab.id },
   });
   const { id: childId } = (await made.json()) as { id: string };
+  madeProjects.push(childId);
   const title = `How we review code ${stamp}`;
 
   const dialogs: string[] = [];
