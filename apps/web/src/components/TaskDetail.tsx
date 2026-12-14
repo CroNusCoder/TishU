@@ -792,7 +792,7 @@ export function TaskDetail({ id }: { id: string }) {
                         to="/decisions/new"
                         search={{ taskId: task.id, commentId: comment.id }}
                         className="flex min-h-11 items-center self-start text-sm font-semibold text-link"
-                        aria-label={`Mark ${comment.authorId === me?.member.id ? "your" : `${comment.authorName}’s`} comment as a decision`}
+                        aria-label={`Mark as decision: ${comment.authorId === me?.member.id ? "your" : `${comment.authorName}’s`} comment`}
                       >
                         Mark as decision
                       </Link>
