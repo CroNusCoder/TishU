@@ -1,5 +1,5 @@
 import "@xyflow/react/dist/style.css";
-import { HEALTH_LABELS, type ProjectNode } from "@tishu/shared";
+import { HEALTH_LABELS } from "@tishu/shared";
 import {
   Background,
   type Node,
@@ -22,12 +22,15 @@ import {
   STATUS_PILL,
 } from "@/lib/map";
 import { HealthDot } from "@/components/HealthDot";
+import type { PastProject } from "@/lib/map-history";
 import type { OverlayMark } from "@/lib/map-overlays";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type BoxData = {
-  project: ProjectNode;
+  project: PastProject;
+  /** Step 3.07: a past day is on the map, so boxes show that day's counts instead of today's people. */
+  past: boolean;
   /** Step 3.06: the overlay's word on this box, if any. */
   mark: OverlayMark | undefined;
   summary: BranchSummary | undefined;
@@ -40,7 +43,7 @@ type BoxNode = Node<BoxData, "project">;
 const handle = "!min-h-0 !min-w-0 !size-px !border-0 !bg-transparent";
 
 function ProjectBox({ data }: NodeProps<BoxNode>) {
-  const { project, summary, isRoot, selected, mark } = data;
+  const { project, summary, isRoot, selected, mark, past } = data;
   const branch = project.children.length;
   return (
     <>
@@ -53,6 +56,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
           "relative flex size-full cursor-pointer flex-col justify-center gap-0.5 rounded-lg px-4 text-left text-base leading-5 text-foreground",
           selected ? "border-2 border-primary bg-accent/30" : "border border-border bg-card",
           !project.canContribute && "border-dashed",
+          project.missing && "opacity-60",
         )}
       >
         {mark && (
@@ -71,7 +75,6 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
           <HealthDot level={project.health.level} labelled={false} />
           <b className={cn("font-bold", isRoot ? "text-lg" : "text-md")}>{project.name}</b>
           <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
-          <span className="sr-only">{`, ${HEALTH_LABELS[project.health.level]}`}</span>
           {!isRoot && (
             <span
               className={cn(
@@ -84,11 +87,13 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
           )}
         </span>
         <span className="truncate text-muted-foreground">
-          {isRoot
-            ? `${project.open} open · ${project.done} done`
-            : boxPeopleLine(project.ownerName, summary?.people ?? [])}
+          {project.missing
+            ? "Not on the map yet that day"
+            : isRoot || past
+              ? `${project.open} open · ${project.done} done`
+              : boxPeopleLine(project.ownerName, summary?.people ?? [])}
         </span>
-        {isRoot ? (
+        {isRoot || past ? (
           <span
             className={cn(
               "font-semibold",
@@ -115,14 +120,16 @@ export default function MapCanvas({
   roots,
   summaries,
   marks,
+  past,
   selectedId,
   onSelect,
   canReorder,
   onReorder,
 }: {
-  roots: ProjectNode[];
+  roots: PastProject[];
   summaries: Map<string, BranchSummary>;
   marks: Map<string, OverlayMark>;
+  past: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   canReorder: boolean;
@@ -142,12 +149,13 @@ export default function MapCanvas({
           project: node,
           summary: summaries.get(node.id),
           mark: marks.get(node.id),
+          past,
           isRoot: node.depth === 0,
           selected: node.id === selectedId,
           onSelect: () => onSelect(node.id),
         },
       })),
-    [placed, summaries, marks, selectedId, onSelect],
+    [placed, summaries, marks, past, selectedId, onSelect],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<BoxNode>(wanted);
   useEffect(() => setNodes(wanted), [wanted, setNodes]);

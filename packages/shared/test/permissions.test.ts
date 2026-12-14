@@ -508,6 +508,11 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: T, member: T, guest: F },
     "the map overlays",
   ),
+  ...all(
+    "see_map_history",
+    { owner: T, admin: T, lead: T, member: T, guest: F },
+    "past days of the map",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

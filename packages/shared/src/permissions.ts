@@ -47,6 +47,7 @@ export const ACTIONS = [
   "record_decision",
   "see_shipped",
   "see_map_overlays",
+  "see_map_history",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -242,6 +243,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   see_shipped: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   // Map overlays (step 3.06): guides, end dates, workload and goals for the projects you see. Guests are outside the team.
   see_map_overlays: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  // Map history (step 3.07): past days of the map you see today. Guests only see today's.
+  see_map_history: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

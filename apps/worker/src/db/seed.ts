@@ -116,7 +116,8 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
         status,
         owner_member_id: ownerMemberId,
         sort: sort++,
-        created_at: now,
+        // There since the team started, so the map's history (step 3.07) has them on every past day.
+        created_at: now - 60 * DAY,
       }),
     );
     return id;

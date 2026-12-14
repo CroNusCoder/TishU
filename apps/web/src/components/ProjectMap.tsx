@@ -1,6 +1,8 @@
 import {
+  addDays,
   can,
   type Checkin,
+  COMPARE_DAYS,
   formatZonedTime,
   formatZonedWeekdayDay,
   HEALTH_LABELS,
@@ -12,6 +14,7 @@ import {
   projectTreeResponseSchema,
   queryKeys,
   type TaskSummary,
+  zonedDay,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -20,7 +23,17 @@ import { todayQuery } from "@/lib/checkins";
 import { ProjectDecisions } from "@/components/Decisions";
 import { HealthDot } from "@/components/HealthDot";
 import { OverlayList, overlaysQuery, OverlaySwitch } from "@/components/MapOverlays";
-import { type OverlayChoice, overlayMarks } from "@/lib/map-overlays";
+import { type OverlayChoice, type OverlayMark, overlayMarks } from "@/lib/map-overlays";
+import { HistoryControls, historyQuery } from "@/components/MapHistory";
+import {
+  changesText,
+  compareMarks,
+  dayLabel,
+  type PastProject,
+  sliderDays,
+  treeOnDay,
+  weekChanges,
+} from "@/lib/map-history";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
@@ -142,8 +155,11 @@ function SidePanel({
   canReorder,
   onMove,
   allCheckins,
+  pastDay,
 }: {
   allCheckins: Checkin[];
+  /** Step 3.07: the past day the colour and counts come from, or null for today. */
+  pastDay: string | null;
   project: ProjectNode;
   summary: BranchSummary | undefined;
   roots: ProjectNode[];
@@ -191,6 +207,12 @@ function SidePanel({
           )}
         </div>
       </div>
+
+      {pastDay && (
+        <p data-testid="map-past-note" className="rounded-md bg-accent p-3.5 text-base text-link">
+          Colour and counts from {dayLabel(pastDay)}. People, check-ins and tasks below are today’s.
+        </p>
+      )}
 
       <div
         data-testid="map-health"
@@ -533,13 +555,74 @@ export function ProjectMap() {
     () => overlayMarks(overlay, overlays.data, overlays.dataUpdatedAt, timeZone),
     [overlay, overlays.data, overlays.dataUpdatedAt, timeZone],
   );
-  const overlaySwitch = seesOverlays && <OverlaySwitch value={overlay} onChange={setOverlay} />;
 
-  const roots = useMemo(() => tree.data?.roots ?? [], [tree.data]);
+  const liveRoots = useMemo(() => tree.data?.roots ?? [], [tree.data]);
+
+  // Step 3.07: the laptop map on a past day, and how it compares with the week before. Null is today.
+  const seesHistory = isLaptop && (actor ? can(actor, "see_map_history") : false);
+  const todayDay = useMemo(
+    () => zonedDay(tree.dataUpdatedAt, timeZone),
+    [tree.dataUpdatedAt, timeZone],
+  );
+  const [pastDay, setPastDay] = useState<string | null>(null);
+  const [compare, setCompare] = useState(false);
+  const range = useQuery({
+    ...historyQuery(addDays(todayDay, -1)),
+    enabled: seesHistory && tree.isSuccess,
+  });
+  const dayData = useQuery({
+    ...historyQuery(pastDay ?? todayDay),
+    enabled: seesHistory && pastDay !== null,
+  });
+  const beforeDay = addDays(pastDay ?? todayDay, -COMPARE_DAYS);
+  const before = useQuery({ ...historyQuery(beforeDay), enabled: seesHistory && compare });
+  const roots = useMemo<PastProject[]>(
+    () => (pastDay && dayData.data ? treeOnDay(liveRoots, dayData.data.nodes) : liveRoots),
+    [pastDay, dayData.data, liveRoots],
+  );
+  const changes = useMemo(
+    () => (compare && before.data?.taken ? weekChanges(roots, before.data.nodes) : null),
+    [compare, before.data, roots],
+  );
+  const shownMarks = useMemo(
+    () => (changes ? compareMarks(changes) : pastDay ? new Map<string, OverlayMark>() : marks),
+    [changes, pastDay, marks],
+  );
+  const days = sliderDays(range.data?.oldestDay ?? null, todayDay);
+  const historyNote =
+    range.data && range.data.oldestDay === null
+      ? "The map is saved once a day, just after midnight. Past days show up from tomorrow."
+      : pastDay && dayData.data && !dayData.data.taken
+        ? `The map wasn’t saved on ${dayLabel(pastDay)}.`
+        : range.isError || dayData.isError || before.isError
+          ? "Couldn’t load that day. Reload to try again."
+          : null;
+  const historyChanges = !compare
+    ? null
+    : before.data && !before.data.taken
+      ? `There’s no saved map from ${dayLabel(beforeDay)} to compare with.`
+      : changes
+        ? changesText(changes, pastDay ?? todayDay)
+        : null;
+  const historyControls = seesHistory && tree.isSuccess && (
+    <HistoryControls
+      days={days}
+      day={pastDay ?? todayDay}
+      onDay={(day) => setPastDay(day === todayDay ? null : day)}
+      compare={compare}
+      onCompare={setCompare}
+      note={historyNote}
+      changes={historyChanges}
+    />
+  );
+  // Overlays describe today, so they step aside while a past day is on the map.
+  const overlaySwitch = seesOverlays && pastDay === null && (
+    <OverlaySwitch value={overlay} onChange={setOverlay} />
+  );
   const now = tasks.dataUpdatedAt;
   const summaries = useMemo(
-    () => summarise(roots, tasks.data?.tasks ?? [], now, timeZone),
-    [roots, tasks.data, now, timeZone],
+    () => summarise(liveRoots, tasks.data?.tasks ?? [], now, timeZone),
+    [liveRoots, tasks.data, now, timeZone],
   );
 
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -641,6 +724,7 @@ export function ProjectMap() {
         </div>
         <Legend />
       </div>
+      {historyControls}
       {overlaySwitch}
       {overlays.isError && (
         <p role="alert" className="text-sm text-danger">
@@ -664,7 +748,8 @@ export function ProjectMap() {
               <MapCanvas
                 roots={roots}
                 summaries={summaries}
-                marks={marks}
+                marks={shownMarks}
+                past={pastDay !== null}
                 selectedId={selected?.id ?? null}
                 onSelect={select}
                 canReorder={canReorder}
@@ -681,6 +766,7 @@ export function ProjectMap() {
               canReorder={canReorder}
               onMove={move}
               allCheckins={today.data?.feed ?? []}
+              pastDay={pastDay}
             />
           )}
         </div>

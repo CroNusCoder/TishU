@@ -3,16 +3,18 @@ import { expect } from "vitest";
 import app from "../src/index";
 import { signIn } from "./helpers";
 
-// Runs the real handlers against a D1 binding that adds up `meta.rows_read`, the number the free plan's limit counts.
+// Runs the real handlers against a D1 binding that adds up `meta.rows_read`, the number the free plan's limit counts, and
+// `meta.rows_written` for the cron's writes (step 3.07).
 
 type Stmt = D1PreparedStatement;
 
 export function meter(real: D1Database) {
-  const totals = { rows: 0, statements: 0 };
+  const totals = { rows: 0, written: 0, statements: 0 };
   const breakdown: number[] = [];
   const originals = new WeakMap<object, Stmt>();
   const add = (meta: D1Meta | undefined) => {
     totals.rows += meta?.rows_read ?? 0;
+    totals.written += meta?.rows_written ?? 0;
     totals.statements += 1;
     breakdown.push(meta?.rows_read ?? 0);
   };

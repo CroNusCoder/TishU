@@ -23,6 +23,7 @@ type ProjectRow = {
   name: string;
   status: ProjectStatus;
   sort: number;
+  created_at: number;
 };
 
 type TaskCountRow = {
@@ -60,7 +61,7 @@ export async function loadTreeData(db: Db, teamId: string, timeZone: string, now
   const quietDay = zonedDay(quietSince, timeZone);
   const [projects, tasks, members, checkins, comments, access] = await Promise.all([
     db.all<ProjectRow>(sql`
-      SELECT id, parent_id, owner_member_id, name, status, sort FROM projects
+      SELECT id, parent_id, owner_member_id, name, status, sort, created_at FROM projects
       WHERE team_id = ${teamId} AND archived_at IS NULL
       ORDER BY sort, name`),
     db.all<TaskCountRow>(sql`
@@ -102,6 +103,28 @@ export async function loadTreeData(db: Db, teamId: string, timeZone: string, now
 
 export type TreeData = Awaited<ReturnType<typeof loadTreeData>>;
 
+/**
+ * The projects on this member's map: everything for owners, admins and leads; a member's own projects and the branches
+ * above them; a guest's own projects only. Shared with the map's history (step 3.07).
+ */
+export function visibleRows<T extends { id: string; parent_id: string | null }>(
+  projects: T[],
+  allowedIds: Set<string>,
+  actor: Actor,
+): T[] {
+  if (!can(actor, "see_branches_above")) return projects.filter((row) => allowedIds.has(row.id));
+  if (can(actor, "see_whole_map")) return projects;
+  const byId = new Map(projects.map((row) => [row.id, row]));
+  const keep = new Set<string>();
+  for (const id of allowedIds) {
+    for (let row = byId.get(id); row && !keep.has(row.id);) {
+      keep.add(row.id);
+      row = row.parent_id === null ? undefined : byId.get(row.parent_id);
+    }
+  }
+  return projects.filter((row) => keep.has(row.id));
+}
+
 const latest = (a: number | null, b: number | null) =>
   a === null ? b : b === null ? a : Math.max(a, b);
 const soonest = (a: number | null, b: number | null) =>
@@ -120,34 +143,13 @@ type Built = ProjectNode & {
  * Guests see only their own projects, as roots.
  */
 export function buildTree(data: TreeData, allowedIds: Set<string>, actor: Actor): ProjectNode[] {
-  const byId = new Map(data.projects.map((row) => [row.id, row]));
-  let rows = data.projects;
-  if (!can(actor, "see_branches_above")) {
-    rows = rows.filter((row) => allowedIds.has(row.id));
-  } else if (!can(actor, "see_whole_map")) {
-    const keep = new Set<string>();
-    for (const id of allowedIds) {
-      for (let row = byId.get(id); row && !keep.has(row.id);) {
-        keep.add(row.id);
-        row = row.parent_id === null ? undefined : byId.get(row.parent_id);
-      }
-    }
-    rows = rows.filter((row) => keep.has(row.id));
-  }
+  const rows = visibleRows(data.projects, allowedIds, actor);
   // A guest's rows are all their own, so they see inside every one of them.
   const seesAll = can(actor, "see_whole_map");
 
-  const people = new Map(data.members.map((member) => [member.id, member]));
+  const prepared = prepare(data);
+  const { people, counts } = prepared;
   const active = (id: string | null) => (id ? people.get(id)?.status === "active" : false);
-  const counts = group(data.tasks);
-  const activity = new Map<string, { last: number | null; blocked: number }>();
-  for (const row of [...data.checkins, ...data.comments]) {
-    const was = activity.get(row.project_id) ?? { last: null, blocked: 0 };
-    activity.set(row.project_id, {
-      last: latest(was.last, row.last),
-      blocked: was.blocked + row.blocked,
-    });
-  }
   const access = new Map<string, string[]>();
   for (const row of data.access) {
     const member = people.get(row.member_id);
@@ -206,33 +208,18 @@ export function buildTree(data: TreeData, allowedIds: Set<string>, actor: Actor)
       const open = (team.get(person.id)?.open ?? 0) + person.open;
       team.set(person.id, { ...person, open });
     };
-    const facts: BranchFacts = { ...NO_FACTS, ending: [] };
+    let facts: BranchFacts = { ...NO_FACTS, ending: [] };
     if (node.seen) {
-      const own = activity.get(node.id);
-      facts.blocked = own?.blocked ?? 0;
-      facts.lastActivityAt = own?.last ?? null;
+      const own = projectFacts(prepared, data, node.id);
+      facts = own.facts;
+      node.done += own.done;
       for (const row of counts.get(node.id) ?? []) {
-        facts.open += row.open;
-        facts.overdue += row.overdue;
-        facts.longOverdue += row.long_overdue;
-        facts.lastActivityAt = latest(facts.lastActivityAt, row.last_update);
-        node.done += row.done;
         node.toReview += row.to_review;
         node.nextDueAt = soonest(node.nextDueAt, row.next_due);
         const person = row.assignee_id ? people.get(row.assignee_id) : undefined;
         if (!person) continue;
         add({ id: person.id, name: person.name, open: row.open });
         if (row.open > 0) node.involved.add(person.id);
-        const endsOn = person.ends_on;
-        if (
-          row.open > 0 &&
-          person.status === "active" &&
-          endsOn !== null &&
-          endsOn >= data.now &&
-          endsOn <= data.endingBy
-        ) {
-          facts.ending.push({ name: person.name, endsOn });
-        }
       }
       inherited.forEach((id) => node.involved.add(id));
     }
@@ -254,6 +241,75 @@ export function buildTree(data: TreeData, allowedIds: Set<string>, actor: Actor)
   };
   for (const root of roots) fill(root, []);
   return roots.map(strip);
+}
+
+type Prepared = {
+  people: Map<string, MemberRow>;
+  counts: Map<string, TaskCountRow[]>;
+  activity: Map<string, { last: number | null; blocked: number }>;
+};
+
+function prepare(data: TreeData): Prepared {
+  const people = new Map(data.members.map((member) => [member.id, member]));
+  const activity = new Map<string, { last: number | null; blocked: number }>();
+  for (const row of [...data.checkins, ...data.comments]) {
+    const was = activity.get(row.project_id) ?? { last: null, blocked: 0 };
+    activity.set(row.project_id, {
+      last: latest(was.last, row.last),
+      blocked: was.blocked + row.blocked,
+    });
+  }
+  return { people, counts: group(data.tasks), activity };
+}
+
+/** One project's own facts for `health()`, not counting the projects under it. */
+function projectFacts(prepared: Prepared, data: TreeData, projectId: string) {
+  const own = prepared.activity.get(projectId);
+  const facts: BranchFacts = {
+    ...NO_FACTS,
+    blocked: own?.blocked ?? 0,
+    lastActivityAt: own?.last ?? null,
+    ending: [],
+  };
+  let done = 0;
+  for (const row of prepared.counts.get(projectId) ?? []) {
+    facts.open += row.open;
+    facts.overdue += row.overdue;
+    facts.longOverdue += row.long_overdue;
+    facts.lastActivityAt = latest(facts.lastActivityAt, row.last_update);
+    done += row.done;
+    const person = row.assignee_id ? prepared.people.get(row.assignee_id) : undefined;
+    const endsOn = person?.ends_on ?? null;
+    if (
+      person &&
+      row.open > 0 &&
+      person.status === "active" &&
+      endsOn !== null &&
+      endsOn >= data.now &&
+      endsOn <= data.endingBy
+    ) {
+      facts.ending.push({ name: person.name, endsOn });
+    }
+  }
+  return { facts, done };
+}
+
+/**
+ * Step 3.07: every project's own counts and health, for the whole team, as the nightly snapshot stores them. A
+ * member's history rolls these up over only the projects they see, the way `buildTree` does today.
+ */
+export function ownSnapshots(data: TreeData) {
+  const prepared = prepare(data);
+  return data.projects.map((project) => {
+    const { facts, done } = projectFacts(prepared, data, project.id);
+    return {
+      projectId: project.id,
+      open: facts.open,
+      overdue: facts.overdue,
+      done,
+      ...health(facts, data.now),
+    };
+  });
 }
 
 function group(rows: TaskCountRow[]) {

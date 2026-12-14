@@ -603,9 +603,14 @@ describe("each team on its own clock (step 2.03)", () => {
       day: at("09:00"),
       summary: at("09:00"),
       review: at("09:00"),
+      snapshot: at("09:00"),
     });
     // 9 AM in Kolkata is 11:30 PM in New York: its day's jobs ran, and its summary isn't due.
-    expect(await jobs(newYork)).toEqual({ day: at("09:00"), review: at("09:00") });
+    expect(await jobs(newYork)).toEqual({
+      day: at("09:00"),
+      review: at("09:00"),
+      snapshot: at("09:00"),
+    });
     expect(zonedDay(at("09:00"), NY)).toBe("2026-06-09");
   });
 
