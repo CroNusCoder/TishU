@@ -90,23 +90,32 @@ test("a revoked member is told on the socket and sent to sign-in", async ({ brow
     baseURL: "http://localhost:5173",
   });
   const page = await context.newPage();
-  const opened = page.waitForEvent("websocket", (ws) => ws.url().endsWith("/api/live"));
-  await signIn(page, member.email);
-  const socket = await opened;
-  await page.waitForResponse((r) => r.url().includes("/api/changes"));
-  // The room says "signed-out" and closes its end. Through the local dev server the close frame itself doesn't reach
-  // the browser, so the test waits for the message; the worker's tests check the close code.
-  const told = socket.waitForEvent("framereceived", {
-    predicate: (frame) => frame.payload === LIVE_SIGNED_OUT,
-    timeout: 15_000,
+  // Every live socket the tab opens: it may open more than one on its way in (welcome screen, reconnects).
+  const frames: string[] = [];
+  page.on("websocket", (ws) => {
+    if (!ws.url().endsWith("/api/live")) return;
+    ws.on("framereceived", (frame) => frames.push(String(frame.payload)));
   });
+  await signIn(page, member.email);
+  await page.waitForResponse((r) => r.url().includes("/api/changes"));
+  // A change they can see, so the test knows the room has their socket before the revoke.
+  const made = await request.post("/api/tasks", {
+    headers: ORIGIN,
+    data: { projectId, title: `Before leaving ${Date.now()}`, assigneeId: member.id },
+  });
+  expect(made.status()).toBe(201);
+  await expect
+    .poll(() => frames.filter((f) => f !== "pong").length, { timeout: 15_000 })
+    .toBeGreaterThan(0);
 
   const revoked = await request.post(`/api/members/${member.id}/revoke`, {
     headers: ORIGIN,
     data: {},
   });
   expect(revoked.status()).toBe(200);
-  await told;
+  // The room says "signed-out" and closes its end. Through the local dev server the close frame itself doesn't reach
+  // the browser, so the test checks the message; the worker's tests check the close code.
+  await expect.poll(() => frames, { timeout: 15_000 }).toContain(LIVE_SIGNED_OUT);
   // The page asks again, is told the session is gone, and goes to sign-in.
   await page.waitForURL((url) => url.pathname === "/signin", { timeout: 15_000 });
   await context.close();
