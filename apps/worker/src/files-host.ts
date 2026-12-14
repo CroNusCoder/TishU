@@ -1,0 +1,81 @@
+import { IMAGE_TYPES, idSchema } from "@tishu/shared";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { getDb } from "./db/client";
+import { attachments } from "./db/schema";
+import { disposition } from "./lib/disposition";
+import { verifyFileLink } from "./files-link";
+import { describeError } from "./lib/http";
+import { log } from "./lib/log";
+import { limitByIp } from "./lib/rate-limit";
+import type { AppEnv } from "./types";
+
+/**
+ * The files hostname (step 2.06). It answers one thing: a signed link to one file. It serves no pages, sets no
+ * cookies and never reads any, so nothing uploaded can run as part of TishU or see a session.
+ */
+export const filesHost = new Hono<AppEnv>();
+
+const LOCKED_DOWN = {
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "sandbox; default-src 'none'",
+  "referrer-policy": "no-referrer",
+  "cache-control": "private, no-store",
+  "cross-origin-opener-policy": "same-origin",
+  "x-frame-options": "DENY",
+};
+
+const notFound = () =>
+  new Response("Not found", {
+    status: 404,
+    headers: { ...LOCKED_DOWN, "content-type": "text/plain; charset=utf-8" },
+  });
+
+// Signed links need no session, so they are rate limited like every other open endpoint.
+filesHost.use("*", limitByIp);
+
+filesHost.get("/f/:id", async (c) => {
+  const id = idSchema.safeParse(c.req.param("id"));
+  if (!id.success) return notFound();
+  const valid = await verifyFileLink(
+    c.env,
+    id.data,
+    c.req.query("e"),
+    c.req.query("s"),
+    Date.now(),
+  );
+  if (!valid) {
+    return new Response("This link has expired. Open the file again from TishU.", {
+      status: 403,
+      headers: { ...LOCKED_DOWN, "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+  const [attachment] = await getDb(c.env)
+    .select({ r2Key: attachments.r2Key, type: attachments.type, filename: attachments.filename })
+    .from(attachments)
+    .where(eq(attachments.id, id.data));
+  if (!attachment) return notFound();
+  const object = await c.env.FILES.get(attachment.r2Key);
+  if (!object) return notFound();
+
+  // Only the four raster image types show in the browser; everything else downloads.
+  const isImage = IMAGE_TYPES.includes(attachment.type);
+  return new Response(object.body, {
+    headers: {
+      ...LOCKED_DOWN,
+      "content-type": attachment.type,
+      "content-length": String(object.size),
+      "content-disposition": disposition(isImage ? "inline" : "attachment", attachment.filename),
+    },
+  });
+});
+
+filesHost.all("*", () => notFound());
+filesHost.notFound(() => notFound());
+filesHost.onError((error) => {
+  log.error("Unhandled error on the files host", { cause: describeError(error) });
+  return new Response("Something went wrong", {
+    status: 500,
+    headers: { ...LOCKED_DOWN, "content-type": "text/plain; charset=utf-8" },
+  });
+});

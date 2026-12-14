@@ -50,17 +50,37 @@ test("attach from the Files block and the paperclip, open, and delete", async ({
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "tmp/taskdetail-390-files.png" });
 
-  // Downloads go through the API, and a PDF downloads rather than opening in the page.
+  // Step 2.06: the app asks for a short-lived link and the file comes from the files hostname. A PDF downloads and
+  // leaves the page where it is.
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    pdf.getByRole("link", { name: /python-basics-draft/ }).click(),
+    pdf.getByTestId("file-open").click(),
   ]);
   expect(download.suggestedFilename()).toBe("python-basics-draft.pdf");
+  expect(new URL(download.url()).host).toBe("files.localhost:8787");
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
 
-  const href = await png.getByRole("link", { name: /flowchart/ }).getAttribute("href");
-  const direct = await request.get(href ?? "");
-  expect(direct.status()).toBe(200);
-  expect(direct.headers()["content-disposition"]).toMatch(/^inline/);
+  // An image opens in a new tab, on the files hostname, with nothing that can run.
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    png.getByTestId("file-open").click(),
+  ]);
+  const shown = await popup.waitForResponse((res) => res.url().includes("/f/"));
+  expect(new URL(shown.url()).host).toBe("files.localhost:8787");
+  expect(shown.status()).toBe(200);
+  expect(shown.headers()["content-disposition"]).toMatch(/^inline/);
+  expect(shown.headers()["content-security-policy"]).toBe("sandbox; default-src 'none'");
+  expect(shown.headers()["set-cookie"]).toBeUndefined();
+  await popup.close();
+
+  // The API itself only ever gives the link, never the bytes.
+  const task = (await (await request.get(`/api/tasks/${id}`)).json()) as {
+    files: { id: string; filename: string }[];
+  };
+  const pngId = task.files.find((file) => file.filename === "flowchart.png")?.id;
+  const link = await request.get(`/api/files/${pngId}`);
+  expect(link.headers()["content-type"]).toContain("application/json");
+  expect(((await link.json()) as { url: string }).url).toContain("http://files.localhost:8787/f/");
 
   page.on("dialog", (dialog) => void dialog.accept());
   await pdf.getByRole("button", { name: "Delete python-basics-draft.pdf" }).click();
@@ -78,7 +98,7 @@ test("says plainly when a file can't be attached", async ({ page, request }) => 
     mimeType: "text/html",
     buffer: Buffer.from("<script>alert(1)</script>"),
   });
-  await expect(page.getByRole("alert")).toContainText("isn't allowed");
+  await expect(page.getByRole("alert")).toContainText("can't be uploaded");
 
   await input.setInputFiles({
     name: "huge.zip",
@@ -89,7 +109,7 @@ test("says plainly when a file can't be attached", async ({ page, request }) => 
   await expect(page.getByTestId("file")).toHaveCount(0);
 });
 
-test("someone else can open a file, and only the uploader or an admin can delete it", async ({
+test("someone else can see a file, and only the uploader or someone who may edit the task can delete it", async ({
   browser,
   request,
 }) => {
@@ -129,6 +149,6 @@ test("someone else can open a file, and only the uploader or an admin can delete
   await page.goto(`/tasks/${id}`);
   const row = page.getByTestId("file").filter({ hasText: "admin-notes.txt" });
   await expect(row).toBeVisible();
-  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(row.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   await context.close();
 });

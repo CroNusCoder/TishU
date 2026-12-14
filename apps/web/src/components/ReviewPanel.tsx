@@ -1,5 +1,7 @@
 import {
   ApiError,
+  type Attachment,
+  MAX_SUBMISSION_FILES,
   MAX_SUBMISSION_LINKS,
   reviewTaskResponseSchema,
   type Submission,
@@ -8,10 +10,11 @@ import {
 } from "@tishu/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { useTeamTimeZone } from "@/lib/me";
+import { useMe, useTeamTimeZone } from "@/lib/me";
 import { formatRoundTime, readLinks } from "@/lib/review";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -51,7 +54,15 @@ function WorkLinks({ links }: { links: string[] }) {
   );
 }
 
-function Round({ submission, timeZone }: { submission: Submission; timeZone: string }) {
+function Round({
+  submission,
+  files,
+  timeZone,
+}: {
+  submission: Submission;
+  files: Attachment[];
+  timeZone: string;
+}) {
   const { review } = submission;
   return (
     <li data-testid="review-round" className="flex flex-col gap-2.5 border-l-2 border-border pl-3">
@@ -67,6 +78,15 @@ function Round({ submission, timeZone }: { submission: Submission; timeZone: str
           <Markdown source={submission.note} className="text-base leading-normal" />
         )}
         <WorkLinks links={submission.links} />
+        {files.length > 0 && (
+          <ul className="flex flex-col gap-1" data-testid="round-files">
+            {files.map((file) => (
+              <li key={file.id} className="flex">
+                <FileLink file={file} />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       {review && (
         <div className="flex flex-col gap-1.5">
@@ -92,12 +112,19 @@ function Round({ submission, timeZone }: { submission: Submission; timeZone: str
 
 function SubmitForm({ task }: { task: Task }) {
   const queryClient = useQueryClient();
+  const me = useMe();
+  // Files this person attached to the task and hasn't handed in yet. They go with the hand-in unless unticked.
+  const myFiles = task.files.filter(
+    (file) => file.uploadedBy === me?.member.id && !file.submissionId,
+  );
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  const fileIds = myFiles.map((file) => file.id).filter((id) => !leftOut.has(id));
   const [note, setNote] = useState("");
   const [linksText, setLinksText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const open = task.checklistTotal - task.checklistDone;
   const submit = useMutation({
-    mutationFn: (body: { note: string; links: string[] }) =>
+    mutationFn: (body: { note: string; links: string[]; fileIds: string[] }) =>
       api.post(submitTaskResponseSchema, `/api/tasks/${task.id}/submit`, body),
     onSuccess: () => {
       setNote("");
@@ -117,12 +144,16 @@ function SubmitForm({ task }: { task: Task }) {
       setProblem(`Up to ${MAX_SUBMISSION_LINKS} links.`);
       return;
     }
-    if (!note.trim() && links.good.length === 0) {
-      setProblem("Add a note or a link so your reviewer knows what to look at.");
+    if (fileIds.length > MAX_SUBMISSION_FILES) {
+      setProblem(`Up to ${MAX_SUBMISSION_FILES} files.`);
+      return;
+    }
+    if (!note.trim() && links.good.length === 0 && fileIds.length === 0) {
+      setProblem("Add a note, a link or a file so your reviewer knows what to look at.");
       return;
     }
     setProblem(null);
-    submit.mutate({ note: note.trim(), links: links.good });
+    submit.mutate({ note: note.trim(), links: links.good, fileIds });
   };
 
   return (
@@ -144,6 +175,30 @@ function SubmitForm({ task }: { task: Task }) {
           className={cn(field, "min-h-[72px] font-mono text-sm")}
         />
       </label>
+      {myFiles.length > 0 && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="pb-1.5 text-sm font-semibold">Files to hand in</legend>
+          {myFiles.map((file) => (
+            <label
+              key={file.id}
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base"
+            >
+              <input
+                type="checkbox"
+                className="size-5 flex-none"
+                checked={!leftOut.has(file.id)}
+                onChange={(e) => {
+                  const next = new Set(leftOut);
+                  if (e.target.checked) next.delete(file.id);
+                  else next.add(file.id);
+                  setLeftOut(next);
+                }}
+              />
+              <span className="truncate">{file.filename}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {open > 0 && (
         <p data-testid="checklist-warning" className="text-sm text-warn">
           {open === 1
@@ -240,7 +295,12 @@ export function ReviewPanel({ task }: { task: Task }) {
       {review.history.length > 0 && (
         <ol className="flex flex-col gap-4">
           {review.history.map((submission) => (
-            <Round key={submission.id} submission={submission} timeZone={timeZone} />
+            <Round
+              key={submission.id}
+              submission={submission}
+              files={task.files.filter((file) => file.submissionId === submission.id)}
+              timeZone={timeZone}
+            />
           ))}
         </ol>
       )}

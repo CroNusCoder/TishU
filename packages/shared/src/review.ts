@@ -18,14 +18,19 @@ export const submissionLinkSchema = z
   // A host (no user name or password before it), then an optional path. No spaces or control characters anywhere.
   .regex(/^https:\/\/[^\s\p{Cc}/?#@\\]+(?:[/?#][^\s\p{Cc}\\]*)?$/iu);
 
+export const MAX_SUBMISSION_FILES = 10;
+
 export const submitTaskRequestSchema = z
   .object({
     note: z.string().trim().max(SUBMISSION_NOTE_MAX).default(""),
     links: z.array(submissionLinkSchema).max(MAX_SUBMISSION_LINKS).default([]),
+    /** Files the assignee already uploaded to the task and hasn't handed in before (step 2.06). */
+    fileIds: z.array(z.string().min(1).max(64)).max(MAX_SUBMISSION_FILES).default([]),
   })
   .strict()
-  // Something has to be handed in: a note, a link or both.
-  .refine((body) => body.note.length > 0 || body.links.length > 0);
+  // Something has to be handed in: a note, a link, a file, or any mix.
+  .refine((body) => body.note.length > 0 || body.links.length > 0 || body.fileIds.length > 0)
+  .refine((body) => new Set(body.fileIds).size === body.fileIds.length);
 export type SubmitTaskRequest = z.input<typeof submitTaskRequestSchema>;
 
 export const submitTaskResponseSchema = z.object({

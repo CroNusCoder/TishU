@@ -37,6 +37,8 @@ export const teams = sqliteTable(
     /** The last task number handed out. */
     taskSeq: integer("task_seq").notNull().default(0),
     changedAt: integer("changed_at").notNull(),
+    /** Bytes of task files kept in R2, for the storage limit in step 5.04. Kept in step with uploads and deletes. */
+    storageBytes: integer("storage_bytes").notNull().default(0),
     membersCanEditPrompts: integer("members_can_edit_prompts", { mode: "boolean" })
       .notNull()
       .default(true),
@@ -365,6 +367,8 @@ export const attachments = sqliteTable(
     taskId: text("task_id")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
+    /** Set when the file was handed in with a submission (step 2.06). */
+    submissionId: text("submission_id").references(() => submissions.id, { onDelete: "set null" }),
     r2Key: text("r2_key").notNull(),
     filename: text("filename").notNull(),
     size: integer("size").notNull(),

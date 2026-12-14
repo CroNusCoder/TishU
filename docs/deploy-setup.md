@@ -45,8 +45,14 @@ For a brand-new environment the full list is `wrangler d1 create`, `wrangler r2 
    **Add** → **Custom domain** → type the domain → **Add domain**. Then the same on `tishu-staging` with
    `staging.<domain>`.
 
-3. Don't add anything for `files.<domain>` or `files-staging.<domain>` yet. They're kept for uploaded files, which
-   step 2.06 serves from their own hostname so a file can never run as part of the app.
+3. Uploaded files are served from their own hostname (step 2.06), so a file can never run as part of the app. Add
+   these too, the same way, and tell Claude Code once they're active:
+   - production: `files.<domain>` on `tishu-production`
+   - staging: `files-staging.<domain>` on `tishu-staging`
+
+   Then set `FILES_ORIGIN` in `wrangler.jsonc` to `https://files.<domain>` (production) and
+   `https://files-staging.<domain>` (staging). Deploys refuse to start until it's set, because without it nobody can
+   open a file.
 4. Change the `STAGING_URL` variable (step 4) to `https://staging.<domain>`.
 
 Do this before anyone else joins: sign-in, installed apps and push permission all belong to one web address.
@@ -98,6 +104,7 @@ Set each one per environment with `pnpm exec wrangler secret put <NAME> --env st
 | `VAPID_PRIVATE_KEY`    | now         | The private half of the VAPID key pair (see the push step)                     |
 | `GOOGLE_CLIENT_ID`     | 1.06        | The OAuth client's ID, from Google Cloud (below)                               |
 | `GOOGLE_CLIENT_SECRET` | 1.06        | The same client's secret                                                       |
+| `FILES_SIGNING_KEY`    | 2.06        | Signs file links. Any random text of 32+ characters: `openssl rand -base64 32` |
 
 There are no pairing codes any more (step 1.07), so `CODE_PEPPER` is no longer used. If you set it earlier you can
 delete it with `pnpm exec wrangler secret delete CODE_PEPPER --env <staging|production>`. Later steps add their own secrets; each step's "You do first"
@@ -163,5 +170,6 @@ anything a person wrote: emails are masked, long token-like strings are removed,
 - [ ] Buy the domain and tell Claude Code what it is (step 2)
 - [ ] Create the API token, with the Zone rows once the domain exists (step 3)
 - [ ] Add the two secrets and `STAGING_URL`; add yourself as production reviewer (step 4)
+- [ ] Connect `files.<domain>` and `files-staging.<domain>` and set `FILES_ORIGIN` (step 2)
 - [ ] Set the Worker secrets for staging and production (step 5)
 - [ ] Check the first deploy accepts the rate-limiting binding (step 1)

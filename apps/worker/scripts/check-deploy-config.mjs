@@ -61,6 +61,10 @@ else {
     else if (placeholder(match.id)) problems.push(`KV ${kv.binding} still has a placeholder ID.`);
   }
   if (env.vars?.ENVIRONMENT !== target) problems.push(`vars.ENVIRONMENT should be "${target}".`);
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(env.vars?.FILES_ORIGIN ?? ""))
+    problems.push(
+      'vars.FILES_ORIGIN should be the files hostname, like "https://files.<domain>" (step 2.06).',
+    );
   if (!env.observability?.enabled && !config.observability?.enabled)
     problems.push("Workers Logs (observability) is off.");
 }

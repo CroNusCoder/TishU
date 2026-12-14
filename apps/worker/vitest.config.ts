@@ -1,5 +1,5 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { defineConfig } from "vitest/config";
 
 const vapid = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -29,6 +29,7 @@ export default defineConfig({
           GOOGLE_CLIENT_SECRET: "test-secret",
           VAPID_PUBLIC_KEY: vapidPublic,
           VAPID_PRIVATE_KEY: vapidPrivate,
+          FILES_SIGNING_KEY: randomBytes(32).toString("base64url"),
         },
       },
     })),
