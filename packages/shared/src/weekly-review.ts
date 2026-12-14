@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIsoDay } from "./dates";
+import { GOAL_STATUSES } from "./goals";
 import { idSchema } from "./members";
 
 /**
@@ -49,6 +50,17 @@ const blockedFactSchema = z.object({
   until: z.number().nullable(),
 });
 
+/** A goal of the quarter the week ends in (step 3.03), as it stood when compiled. */
+const goalFactSchema = z.object({
+  goalId: z.string(),
+  title: z.string(),
+  status: z.enum(GOAL_STATUSES),
+  percent: z.number().int().min(0).max(100).nullable(),
+  /** The same goal's percent in last week's review. Null when last week had no review or no figure for it. */
+  previous: z.number().int().min(0).max(100).nullable(),
+});
+export type GoalFact = z.infer<typeof goalFactSchema>;
+
 export const weeklyReviewFactsSchema = z.object({
   version: z.literal(1),
   approved: z.array(approvedFactSchema),
@@ -59,6 +71,8 @@ export const weeklyReviewFactsSchema = z.object({
   blocked: z.array(blockedFactSchema),
   /** Active leads and members who posted no check-in all week and weren't away on every weekday. */
   noCheckins: z.array(z.string()),
+  /** Step 3.03. Reviews compiled before goals existed have none. */
+  goals: z.array(goalFactSchema).default([]),
 });
 export type WeeklyReviewFacts = z.infer<typeof weeklyReviewFactsSchema>;
 export type ApprovedFact = z.infer<typeof approvedFactSchema>;
@@ -120,6 +134,16 @@ export const weeklyReviewDetailSchema = weeklyReviewSummarySchema.extend({
     .nullable(),
   /** Null unless they manage the review. */
   noCheckins: z.array(named).nullable(),
+  goals: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      status: z.enum(GOAL_STATUSES),
+      percent: z.number().int().min(0).max(100).nullable(),
+      /** Points since last week's review; null when there is nothing to compare with. */
+      change: z.number().int().nullable(),
+    }),
+  ),
 });
 export type WeeklyReviewDetail = z.infer<typeof weeklyReviewDetailSchema>;
 

@@ -20,6 +20,8 @@ const MESSAGES: Record<string, string> = {
   files_not_set_up: "Files can't be opened yet: the files address isn't set up.",
   forbidden: "You don't have access to that.",
   review_published: "This review is already published, so it stays as it is.",
+  goal_limit:
+    "This quarter already has 5 active goals. Mark one done or dropped, or archive it, to make room.",
   gone: "That's gone. It was opened already or it ran out of time.",
   invalid_code: "That code didn't work. Check it and try again.",
   json_required: "That request needs to be sent as JSON.",

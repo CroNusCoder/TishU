@@ -1,5 +1,6 @@
 import {
   formatBlockedFor,
+  formatGoalChange,
   formatWeekRange,
   formatZonedDateTime,
   formatZonedWeekdayDay,
@@ -13,6 +14,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { BackIcon } from "@/components/icons";
 import { ErrorNote } from "@/components/ErrorNote";
+import { GoalBar, GoalStatusBadge } from "@/components/Goals";
 import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -228,6 +230,29 @@ function ReviewBody({ review }: { review: WeeklyReviewDetail }) {
       </p>
       <Numbers review={review} />
       <Notes key={review.id} review={review} />
+
+      {review.goals.length > 0 && (
+        <Section title="Goals">
+          <ul className="flex flex-col gap-3">
+            {review.goals.map((goal) => (
+              <li key={goal.id} className="flex flex-col gap-1">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 text-base font-semibold break-words text-foreground">
+                    {goal.title}
+                  </span>
+                  <GoalStatusBadge status={goal.status} />
+                </div>
+                <GoalBar title={goal.title} percent={goal.percent} />
+                {formatGoalChange(goal.change) && (
+                  <span className="text-sm text-muted-foreground">
+                    {formatGoalChange(goal.change)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title="Approved">
         {review.approved.length === 0 ? (
