@@ -961,3 +961,44 @@ export const mapSnapshots = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.teamId, t.day, t.projectId] })],
 );
+
+/**
+ * Step 3.09: quick capture. A member's private drafts, with no project, until they're made into tasks. Only the member
+ * who wrote one ever reads it: every query filters by team and member.
+ */
+export const captures = sqliteTable(
+  "captures",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    details: text("details"),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("captures_member_idx").on(t.teamId, t.memberId, t.createdAt)],
+);
+
+/** Files pasted or shared into a draft. Made into a task, each becomes an attachment with the same id and R2 key. */
+export const captureFiles = sqliteTable(
+  "capture_files",
+  {
+    id: id(),
+    teamId: teamId(),
+    captureId: text("capture_id")
+      .notNull()
+      .references(() => captures.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    r2Key: text("r2_key").notNull(),
+    filename: text("filename").notNull(),
+    size: integer("size").notNull(),
+    type: text("type").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("capture_files_capture_idx").on(t.captureId)],
+);

@@ -48,6 +48,7 @@ export const ACTIONS = [
   "see_shipped",
   "see_map_overlays",
   "see_map_history",
+  "capture",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -245,6 +246,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   see_map_overlays: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   // Map history (step 3.07): past days of the map you see today. Guests only see today's.
   see_map_history: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  // Quick capture (step 3.09): private drafts on your own Captured list. Guests only work on what they're given.
+  capture: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

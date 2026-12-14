@@ -37,6 +37,7 @@ export * from "./rhythm";
 export * from "./map-overlays";
 export * from "./map-history";
 export * from "./live";
+export * from "./captures";
 
 import { z } from "zod";
 

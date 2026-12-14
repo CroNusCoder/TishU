@@ -30,6 +30,7 @@ import { type Db, getDb } from "../db/client";
 import {
   attachments,
   auditLog,
+  captures,
   checklistItems,
   comments,
   members,
@@ -65,6 +66,7 @@ import {
   taskSearchText,
 } from "../search";
 import { auditSource, type AppEnv, type AuthContext } from "../types";
+import { findOwnCapture, ownCaptureFiles } from "./captures";
 import { loadSubtreeIds } from "./projects";
 import { log } from "../lib/log";
 
@@ -253,6 +255,9 @@ tasks.post("/", async (c) => {
     body.skills ?? [],
     now,
   );
+  // Step 3.09: a draft from the Captured list. Only the member's own, and its files move across with it.
+  const capture = body.captureId ? await findOwnCapture(db, auth, body.captureId) : null;
+  const capturedFiles = capture ? await ownCaptureFiles(db, auth, [capture.id]) : [];
 
   const id = ulid(now);
   const remindBefore = body.remindBefore ?? true;
@@ -302,6 +307,40 @@ tasks.post("/", async (c) => {
       db.insert(taskGuides).values({ teamId: auth.team.id, taskId: id, guideId }),
     ),
     ...insertTaskSkills(db, auth.team.id, id, skillIds),
+    ...capturedFiles.flatMap((file) => [
+      db.insert(attachments).values({
+        id: file.id,
+        teamId: auth.team.id,
+        taskId: id,
+        r2Key: file.r2Key,
+        filename: file.filename,
+        size: file.size,
+        type: file.type,
+        uploadedBy: auth.member.id,
+        createdAt: file.createdAt,
+      }),
+      addToSearch(db, {
+        kind: "file",
+        refId: file.id,
+        teamId: auth.team.id,
+        projectId: body.projectId,
+        text: file.filename,
+      }),
+    ]),
+    // The draft and its file rows go; the files themselves now belong to the task.
+    ...(capture
+      ? [
+          db
+            .delete(captures)
+            .where(
+              and(
+                eq(captures.id, capture.id),
+                eq(captures.teamId, auth.team.id),
+                eq(captures.memberId, auth.member.id),
+              ),
+            ),
+        ]
+      : []),
     touchTeam(db, auth.team.id, now),
     audit(db, auth, "task.created", id, now),
   ]);

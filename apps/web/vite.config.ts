@@ -28,6 +28,21 @@ export default defineConfig({
         scope: "/",
         background_color: light.background.toUpperCase(),
         theme_color: light.background.toUpperCase(),
+        // Step 3.09: share a page, some text or pictures from another app into the capture box. src/sw.ts takes the
+        // POST; the Worker sends any that slip past it back to /capture.
+        share_target: {
+          action: "/capture",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: {
+            title: "title",
+            text: "text",
+            url: "url",
+            files: [
+              { name: "files", accept: ["image/png", "image/jpeg", "image/gif", "image/webp"] },
+            ],
+          },
+        },
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

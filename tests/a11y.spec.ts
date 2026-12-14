@@ -234,6 +234,7 @@ const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ],
   ["map", () => ({ path: "/map", ready: /map/i })],
   ["search", () => ({ path: "/search", ready: "Search" })],
+  ["capture", () => ({ path: "/capture", ready: "Quick capture" })],
   ["send", () => ({ path: "/send", ready: "Quick Send" })],
   ["admin", () => ({ path: "/admin", ready: "Members" })],
   ["projects", () => ({ path: "/admin/projects", ready: "Projects" })],

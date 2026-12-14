@@ -204,6 +204,13 @@
       "when": 1797287831265,
       "tag": "0028_mysterious_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797289739184,
+      "tag": "0029_broad_wendigo",
+      "breakpoints": true
     }
   ]
 }

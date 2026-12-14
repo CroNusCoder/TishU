@@ -6,6 +6,7 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { SHARE_PATH, stashShare } from "./lib/share";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: { url: string; revision: string | null }[];
@@ -25,6 +26,21 @@ cleanupOutdatedCaches();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//] }),
 );
+
+// Step 3.09: another app shared to TishU. Keep what came, briefly, and open the capture box with it. The page deletes
+// it as soon as it has read it. Anything that can't be read still opens the box, empty, rather than an error page.
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "POST" || url.origin !== self.location.origin) return;
+  if (url.pathname !== SHARE_PATH) return;
+  event.respondWith(
+    event.request
+      .formData()
+      .then((form) => stashShare(form, self.caches))
+      .catch(() => SHARE_PATH)
+      .then((location) => Response.redirect(new URL(location, self.location.origin).href, 303)),
+  );
+});
 
 self.addEventListener("push", (event) => {
   const message = (event.data?.json() ?? {}) as {

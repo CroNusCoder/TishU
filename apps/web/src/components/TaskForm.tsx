@@ -2,6 +2,7 @@ import {
   addDays,
   ApiError,
   awayOn,
+  type Capture,
   awayUntil,
   can,
   createTaskResponseSchema,
@@ -74,10 +75,13 @@ export function TaskForm({
   task,
   promptId,
   initialProjectId,
+  capture,
 }: {
   task?: TaskDetail;
   promptId?: string | undefined;
   initialProjectId?: string | undefined;
+  /** Step 3.09: a draft from Captured. Its title and notes start the form; its pictures move to the task. */
+  capture?: Capture | undefined;
 }) {
   const me = useMe();
   const navigate = useNavigate();
@@ -87,8 +91,8 @@ export function TaskForm({
   const timeZone = useTeamTimeZone();
   const existing = task?.dueAt ? zonedInputValues(task.dueAt, timeZone) : null;
 
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [details, setDetails] = useState(task?.details ?? "");
+  const [title, setTitle] = useState(task?.title ?? capture?.title ?? "");
+  const [details, setDetails] = useState(task?.details ?? capture?.details ?? "");
   const [doneExample, setDoneExample] = useState(task?.doneExample ?? "");
   // `undefined` until someone chooses: a new task is reviewed by whoever creates it.
   const [chosenReviewer, setChosenReviewer] = useState<string | null | undefined>(
@@ -208,6 +212,7 @@ export function TaskForm({
           notifyAssignee,
           remindBefore,
           remindAtDeadline,
+          ...(capture ? { captureId: capture.id } : {}),
         });
         return made.id;
       }
@@ -251,6 +256,12 @@ export function TaskForm({
       if (skills.some((skill) => !skill.id)) {
         await queryClient.invalidateQueries({ queryKey: queryKeys.skills });
       }
+      if (capture) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.captures });
+        // From Captured, the new task is what they'll want to look at, files and all.
+        await navigate({ to: "/tasks/$id", params: { id } });
+        return;
+      }
       await navigate(task ? { to: "/tasks/$id", params: { id } } : { to: "/tasks" });
     },
   });
@@ -264,7 +275,7 @@ export function TaskForm({
     <form onSubmit={submit} className="mx-auto flex h-full w-full max-w-2xl flex-col bg-background">
       <header className="flex items-center justify-between px-3 pt-4 pb-2">
         <Link
-          to={task ? "/tasks/$id" : "/tasks"}
+          to={task ? "/tasks/$id" : capture ? "/" : "/tasks"}
           {...(task ? { params: { id: task.id } } : {})}
           className="flex min-h-11 items-center px-2 text-md font-semibold no-underline"
         >
@@ -285,6 +296,17 @@ export function TaskForm({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-1 pb-5">
+        {capture && (
+          <p className="rounded-md bg-muted px-3.5 py-2.5 text-sm text-secondary-foreground">
+            From Captured.{" "}
+            {capture.files.length === 1
+              ? "Its picture moves to this task, where everyone on the project can see it."
+              : capture.files.length > 1
+                ? `Its ${capture.files.length} pictures move to this task, where everyone on the project can see them.`
+                : "Once it's a task, everyone on the project can see it."}{" "}
+            The draft goes from Captured.
+          </p>
+        )}
         <label className="flex flex-col gap-1.5">
           <span className={fieldLabel}>Task</span>
           <input

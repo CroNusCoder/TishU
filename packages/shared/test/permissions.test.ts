@@ -513,6 +513,7 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: T, member: T, guest: F },
     "past days of the map",
   ),
+  ...all("capture", { owner: T, admin: T, lead: T, member: T, guest: F }, "quick capture drafts"),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

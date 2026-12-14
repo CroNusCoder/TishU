@@ -54,6 +54,8 @@ export const createTaskRequestSchema = z.object({
   notifyAssignee: z.boolean().optional(),
   remindBefore: z.boolean().optional(),
   remindAtDeadline: z.boolean().optional(),
+  /** A draft from the member's Captured list (step 3.09): its files move to the new task and the draft is gone. */
+  captureId: idSchema.optional(),
 });
 export type CreateTaskRequest = z.input<typeof createTaskRequestSchema>;
 

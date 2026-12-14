@@ -23,9 +23,18 @@ export function liveRooms(env: Env): LiveRooms | undefined {
   };
 }
 
-// Writes that only change things for the person who made them (their own preferences, read marks, devices, sign-out),
-// so nobody else needs to refetch.
-const PERSONAL = new Set(["me", "notifications", "devices", "logout", "auth", "connector", "live"]);
+// Writes that only change things for the person who made them (their own preferences, read marks, devices, sign-out,
+// and their private drafts from step 3.09), so nobody else needs to refetch.
+const PERSONAL = new Set([
+  "me",
+  "notifications",
+  "devices",
+  "logout",
+  "auth",
+  "connector",
+  "live",
+  "captures",
+]);
 // Writes that can sign someone out: removing a device, signing out everywhere, revoking, ending or unlinking a member.
 const SIGN_OUTS = new Set(["members", "devices", "logout"]);
 const KINDS: ReadonlySet<string> = new Set(LIVE_KINDS);
