@@ -76,12 +76,12 @@ function topPeople(results: SearchResponse) {
   return [...counts].sort((a, b) => b[1].all - a[1].all).slice(0, 3);
 }
 
-export function Search() {
+export function Search({ initialQuery = "" }: { initialQuery?: string }) {
   const timeZone = useTeamTimeZone();
   const me = useMe();
   const navigate = useNavigate();
-  const [typed, setTyped] = useState("");
-  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery.trim());
   const [filter, setFilter] = useState<Filter>("all");
 
   // Waits for a pause in typing, so one word isn't several searches.

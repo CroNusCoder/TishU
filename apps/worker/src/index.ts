@@ -31,6 +31,8 @@ import { devices } from "./routes/devices";
 import { files, taskFiles } from "./routes/files";
 import { captureRoutes } from "./routes/captures";
 import { home } from "./routes/home";
+import { palette } from "./routes/palette";
+import { viewRoutes } from "./routes/views";
 import { members } from "./routes/members";
 import { notifications } from "./routes/notifications";
 import { projects } from "./routes/projects";
@@ -175,6 +177,8 @@ app.route("/api/decisions", decisionRoutes);
 app.route("/api/shipped", shippedRoutes);
 app.route("/api/reviews", weeklyReviewRoutes);
 app.route("/api/captures", captureRoutes);
+app.route("/api/palette", palette);
+app.route("/api/views", viewRoutes);
 
 // Step 3.01: discovery documents and the MCP endpoint. Outside /api, so the session middleware never sees them.
 const discovery = (body: object) => (c: Context) => {

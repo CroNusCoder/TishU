@@ -206,6 +206,7 @@ test.afterAll(async ({ request }) => {
 const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ["home", () => ({ path: "/", ready: "Due soon" })],
   ["tasks", () => ({ path: "/tasks", ready: "Tasks" })],
+  ["taskslist", () => ({ path: "/tasks?layout=list&due=week", ready: "Tasks" })],
   ["newtask", () => ({ path: "/tasks/new", ready: "New task" })],
   ["taskdetail", ({ taskId }) => ({ path: `/tasks/${taskId}`, ready: "Draft 20 MCQs" })],
   ["edittask", ({ taskId }) => ({ path: `/tasks/${taskId}/edit`, ready: "Edit task" })],

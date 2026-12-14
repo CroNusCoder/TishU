@@ -1,3 +1,4 @@
+import { isTypingTarget, type KeyLike } from "./shortcuts";
 import {
   type Capture,
   captureFileSchema,
@@ -54,32 +55,6 @@ export function pastedImages(
   return files;
 }
 
-interface KeyLike {
-  key: string;
-  metaKey: boolean;
-  ctrlKey: boolean;
-  altKey: boolean;
-  shiftKey: boolean;
-  defaultPrevented: boolean;
-  repeat: boolean;
-  target: unknown;
-}
-
-/** Whether a key press is someone typing, so the shortcut leaves it alone. */
-function isTyping(target: unknown) {
-  if (typeof target !== "object" || target === null) return false;
-  const element = target as {
-    tagName?: string;
-    isContentEditable?: boolean;
-    closest?: (s: string) => unknown;
-  };
-  if (element.isContentEditable) return true;
-  const tag = element.tagName?.toUpperCase();
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  // A dialog already open has its own keys.
-  return Boolean(element.closest?.("dialog[open]"));
-}
-
 /** C, on its own, anywhere but in a text box: open the capture box. */
 export const isCaptureShortcut = (event: KeyLike) =>
   !event.defaultPrevented &&
@@ -89,7 +64,7 @@ export const isCaptureShortcut = (event: KeyLike) =>
   !event.altKey &&
   !event.shiftKey &&
   event.key.toLowerCase() === "c" &&
-  !isTyping(event.target);
+  !isTypingTarget(event.target);
 
 /** What Home's Captured list says under a draft's title. */
 export function captureLine(capture: Pick<Capture, "files" | "details">) {

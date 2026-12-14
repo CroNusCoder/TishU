@@ -61,7 +61,7 @@ File: `docs/phases/phase-3-connector-rhythm-map.md`
 - [x] 3.07 · Map time travel
 - [x] 3.08 · Real-time updates
 - [x] 3.09 · Quick capture and share-to-TishU
-- [ ] 3.10 · Shortcuts, command palette and saved views
+- [x] 3.10 · Shortcuts, command palette and saved views
 - [ ] Gate D · Outside teams, onboarded by hand
 
 ## Phase 4 — AI layer

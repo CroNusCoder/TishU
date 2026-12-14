@@ -53,4 +53,8 @@ export const queryKeys = {
   connectorConsent: (query: string) => ["connector", "consent", query] as const,
   connectedApps: ["connector", "apps"] as const,
   captures: ["captures"] as const,
+  palette: (query: string) => ["palette", query] as const,
+  views: ["views"] as const,
+  tasksWithSkill: (scope: "mine" | "everyone", skillId: string) =>
+    ["tasks", scope, "skill", skillId] as const,
 } as const;

@@ -36,6 +36,7 @@ const MESSAGES: Record<string, string> = {
   too_many_captures:
     "You have 200 drafts in Captured. Make some into tasks or delete them to make room.",
   too_many_capture_files: "A draft holds up to 5 files. Make it a task to add more.",
+  too_many_views: "You have 50 saved views. Delete one to save another.",
   already_revoked: "That person's access is already turned off.",
   already_ended: "That person has already left the team.",
   bad_handover:

@@ -514,6 +514,19 @@ const CASES: Case[] = [
     "past days of the map",
   ),
   ...all("capture", { owner: T, admin: T, lead: T, member: T, guest: F }, "quick capture drafts"),
+  ...all("share_view", { owner: T, admin: T, lead: T, member: F, guest: F }, "share a saved view"),
+  ...all(
+    "edit_view",
+    { owner: T, admin: T, lead: T, member: T, guest: T },
+    "change their own saved view",
+    { memberId: ME },
+  ),
+  ...all(
+    "edit_view",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "change someone else's shared view",
+    { memberId: "someone-else" },
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

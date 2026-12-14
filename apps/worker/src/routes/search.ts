@@ -38,7 +38,8 @@ const searchRule = (memberId: string): ThrottleRule => ({
 });
 
 /** Tokens are letters and numbers only, and each is quoted, so this can't carry FTS5 syntax. `*` makes `mcq` find `MCQs`. */
-const ftsQuery = (tokens: string[]) => `text : (${tokens.map((t) => `"${t}"*`).join(" AND ")})`;
+export const ftsQuery = (tokens: string[]) =>
+  `text : (${tokens.map((t) => `"${t}"*`).join(" AND ")})`;
 
 /** Keeps the order the search ranked them in. */
 const inOrder = <T extends { id: string }>(rows: T[], ids: string[]) =>
@@ -48,7 +49,7 @@ const inOrder = <T extends { id: string }>(rows: T[], ids: string[]) =>
  * A search that is only a task key, such as KOV-42 or kov-42, finds that task when it's this team's prefix and a task
  * they may open. Anything else is no jump, the same as a key that doesn't exist.
  */
-async function findByKey(
+export async function findByKey(
   db: Db,
   team: { id: string; taskPrefix: string | null },
   allowed: string[],

@@ -8,1009 +8,1009 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as AppRouteImport } from './routes/_app'
-import { Route as SigninRouteImport } from './routes/signin'
-import { Route as WelcomeRouteImport } from './routes/welcome'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
-import { Route as AppAdminRouteImport } from './routes/_app/admin'
-import { Route as AppCaptureRouteImport } from './routes/_app/capture'
-import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
-import { Route as AppLibraryRouteImport } from './routes/_app/library'
-import { Route as AppMapRouteImport } from './routes/_app/map'
-import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
-import { Route as AppSearchRouteImport } from './routes/_app/search'
-import { Route as AppSendRouteImport } from './routes/_app/send'
-import { Route as AppShippedRouteImport } from './routes/_app/shipped'
-import { Route as AppTeamRouteImport } from './routes/_app/team'
-import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
-import { Route as PHandleRouteImport } from './routes/p.$handle'
-import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
-import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
-import { Route as AppCertificatesIndexRouteImport } from './routes/_app/certificates.index'
-import { Route as AppCertificatesIdRouteImport } from './routes/_app/certificates.$id'
-import { Route as AppCertificatesNewRouteImport } from './routes/_app/certificates.new'
-import { Route as AppDecisionsIndexRouteImport } from './routes/_app/decisions.index'
-import { Route as AppDecisionsIdRouteImport } from './routes/_app/decisions.$id'
-import { Route as AppDecisionsNewRouteImport } from './routes/_app/decisions.new'
-import { Route as AppGoalsIndexRouteImport } from './routes/_app/goals.index'
-import { Route as AppGoalsNewRouteImport } from './routes/_app/goals.new'
-import { Route as AppGuidesIndexRouteImport } from './routes/_app/guides.index'
-import { Route as AppGuidesIdRouteImport } from './routes/_app/guides.$id'
-import { Route as AppGuidesNewRouteImport } from './routes/_app/guides.new'
-import { Route as AppHandoverIdRouteImport } from './routes/_app/handover.$id'
-import { Route as AppPromptsIndexRouteImport } from './routes/_app/prompts.index'
-import { Route as AppPromptsIdRouteImport } from './routes/_app/prompts.$id'
-import { Route as AppPromptsNewRouteImport } from './routes/_app/prompts.new'
-import { Route as AppReviewIndexRouteImport } from './routes/_app/review.index'
-import { Route as AppReviewIdRouteImport } from './routes/_app/review.$id'
-import { Route as AppTasksIndexRouteImport } from './routes/_app/tasks.index'
-import { Route as AppTasksIdRouteImport } from './routes/_app/tasks.$id'
-import { Route as AppTasksCalendarRouteImport } from './routes/_app/tasks.calendar'
-import { Route as AppTasksNewRouteImport } from './routes/_app/tasks.new'
-import { Route as AppTemplatesIndexRouteImport } from './routes/_app/templates.index'
-import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
-import { Route as AppAdminHandoverIdRouteImport } from './routes/_app/admin_.handover.$id'
-import { Route as AppDecisionsIdEditRouteImport } from './routes/_app/decisions.$id_.edit'
-import { Route as AppGoalsIdEditRouteImport } from './routes/_app/goals.$id_.edit'
-import { Route as AppGuidesIdEditRouteImport } from './routes/_app/guides.$id_.edit'
-import { Route as AppPromptsIdEditRouteImport } from './routes/_app/prompts.$id_.edit'
-import { Route as AppPromptsIdFillRouteImport } from './routes/_app/prompts.$id_.fill'
-import { Route as AppTasksIdEditRouteImport } from './routes/_app/tasks.$id_.edit'
-import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.$id.edit'
+import { Route as rootRouteImport } from "./routes/__root";
+import { Route as AppRouteImport } from "./routes/_app";
+import { Route as SigninRouteImport } from "./routes/signin";
+import { Route as WelcomeRouteImport } from "./routes/welcome";
+import { Route as AppIndexRouteImport } from "./routes/_app/index";
+import { Route as AppAdminRouteImport } from "./routes/_app/admin";
+import { Route as AppCaptureRouteImport } from "./routes/_app/capture";
+import { Route as AppCheckinRouteImport } from "./routes/_app/checkin";
+import { Route as AppLibraryRouteImport } from "./routes/_app/library";
+import { Route as AppMapRouteImport } from "./routes/_app/map";
+import { Route as AppNotificationsRouteImport } from "./routes/_app/notifications";
+import { Route as AppSearchRouteImport } from "./routes/_app/search";
+import { Route as AppSendRouteImport } from "./routes/_app/send";
+import { Route as AppShippedRouteImport } from "./routes/_app/shipped";
+import { Route as AppTeamRouteImport } from "./routes/_app/team";
+import { Route as OauthAuthorizeRouteImport } from "./routes/oauth.authorize";
+import { Route as PHandleRouteImport } from "./routes/p.$handle";
+import { Route as VerifyPublicIdRouteImport } from "./routes/verify.$publicId";
+import { Route as AppAdminProjectsRouteImport } from "./routes/_app/admin_.projects";
+import { Route as AppCertificatesIndexRouteImport } from "./routes/_app/certificates.index";
+import { Route as AppCertificatesIdRouteImport } from "./routes/_app/certificates.$id";
+import { Route as AppCertificatesNewRouteImport } from "./routes/_app/certificates.new";
+import { Route as AppDecisionsIndexRouteImport } from "./routes/_app/decisions.index";
+import { Route as AppDecisionsIdRouteImport } from "./routes/_app/decisions.$id";
+import { Route as AppDecisionsNewRouteImport } from "./routes/_app/decisions.new";
+import { Route as AppGoalsIndexRouteImport } from "./routes/_app/goals.index";
+import { Route as AppGoalsNewRouteImport } from "./routes/_app/goals.new";
+import { Route as AppGuidesIndexRouteImport } from "./routes/_app/guides.index";
+import { Route as AppGuidesIdRouteImport } from "./routes/_app/guides.$id";
+import { Route as AppGuidesNewRouteImport } from "./routes/_app/guides.new";
+import { Route as AppHandoverIdRouteImport } from "./routes/_app/handover.$id";
+import { Route as AppPromptsIndexRouteImport } from "./routes/_app/prompts.index";
+import { Route as AppPromptsIdRouteImport } from "./routes/_app/prompts.$id";
+import { Route as AppPromptsNewRouteImport } from "./routes/_app/prompts.new";
+import { Route as AppReviewIndexRouteImport } from "./routes/_app/review.index";
+import { Route as AppReviewIdRouteImport } from "./routes/_app/review.$id";
+import { Route as AppTasksIndexRouteImport } from "./routes/_app/tasks.index";
+import { Route as AppTasksIdRouteImport } from "./routes/_app/tasks.$id";
+import { Route as AppTasksCalendarRouteImport } from "./routes/_app/tasks.calendar";
+import { Route as AppTasksNewRouteImport } from "./routes/_app/tasks.new";
+import { Route as AppTemplatesIndexRouteImport } from "./routes/_app/templates.index";
+import { Route as AppTemplatesNewRouteImport } from "./routes/_app/templates.new";
+import { Route as AppAdminHandoverIdRouteImport } from "./routes/_app/admin_.handover.$id";
+import { Route as AppDecisionsIdEditRouteImport } from "./routes/_app/decisions.$id_.edit";
+import { Route as AppGoalsIdEditRouteImport } from "./routes/_app/goals.$id_.edit";
+import { Route as AppGuidesIdEditRouteImport } from "./routes/_app/guides.$id_.edit";
+import { Route as AppPromptsIdEditRouteImport } from "./routes/_app/prompts.$id_.edit";
+import { Route as AppPromptsIdFillRouteImport } from "./routes/_app/prompts.$id_.fill";
+import { Route as AppTasksIdEditRouteImport } from "./routes/_app/tasks.$id_.edit";
+import { Route as AppTemplatesIdEditRouteImport } from "./routes/_app/templates.$id.edit";
 
 const AppRoute = AppRouteImport.update({
-  id: '/_app',
+  id: "/_app",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const SigninRoute = SigninRouteImport.update({
-  id: '/signin',
-  path: '/signin',
+  id: "/signin",
+  path: "/signin",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const WelcomeRoute = WelcomeRouteImport.update({
-  id: '/welcome',
-  path: '/welcome',
+  id: "/welcome",
+  path: "/welcome",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AppIndexRoute = AppIndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppAdminRoute = AppAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+  id: "/admin",
+  path: "/admin",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppCaptureRoute = AppCaptureRouteImport.update({
-  id: '/capture',
-  path: '/capture',
+  id: "/capture",
+  path: "/capture",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppCheckinRoute = AppCheckinRouteImport.update({
-  id: '/checkin',
-  path: '/checkin',
+  id: "/checkin",
+  path: "/checkin",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppLibraryRoute = AppLibraryRouteImport.update({
-  id: '/library',
-  path: '/library',
+  id: "/library",
+  path: "/library",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppMapRoute = AppMapRouteImport.update({
-  id: '/map',
-  path: '/map',
+  id: "/map",
+  path: "/map",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
+  id: "/notifications",
+  path: "/notifications",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppSearchRoute = AppSearchRouteImport.update({
-  id: '/search',
-  path: '/search',
+  id: "/search",
+  path: "/search",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppSendRoute = AppSendRouteImport.update({
-  id: '/send',
-  path: '/send',
+  id: "/send",
+  path: "/send",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppShippedRoute = AppShippedRouteImport.update({
-  id: '/shipped',
-  path: '/shipped',
+  id: "/shipped",
+  path: "/shipped",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTeamRoute = AppTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
+  id: "/team",
+  path: "/team",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
-  id: '/oauth/authorize',
-  path: '/oauth/authorize',
+  id: "/oauth/authorize",
+  path: "/oauth/authorize",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const PHandleRoute = PHandleRouteImport.update({
-  id: '/p/$handle',
-  path: '/p/$handle',
+  id: "/p/$handle",
+  path: "/p/$handle",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const VerifyPublicIdRoute = VerifyPublicIdRouteImport.update({
-  id: '/verify/$publicId',
-  path: '/verify/$publicId',
+  id: "/verify/$publicId",
+  path: "/verify/$publicId",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
-  id: '/admin_/projects',
-  path: '/admin/projects',
+  id: "/admin_/projects",
+  path: "/admin/projects",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppCertificatesIndexRoute = AppCertificatesIndexRouteImport.update({
-  id: '/certificates/',
-  path: '/certificates/',
+  id: "/certificates/",
+  path: "/certificates/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppCertificatesIdRoute = AppCertificatesIdRouteImport.update({
-  id: '/certificates/$id',
-  path: '/certificates/$id',
+  id: "/certificates/$id",
+  path: "/certificates/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppCertificatesNewRoute = AppCertificatesNewRouteImport.update({
-  id: '/certificates/new',
-  path: '/certificates/new',
+  id: "/certificates/new",
+  path: "/certificates/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppDecisionsIndexRoute = AppDecisionsIndexRouteImport.update({
-  id: '/decisions/',
-  path: '/decisions/',
+  id: "/decisions/",
+  path: "/decisions/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppDecisionsIdRoute = AppDecisionsIdRouteImport.update({
-  id: '/decisions/$id',
-  path: '/decisions/$id',
+  id: "/decisions/$id",
+  path: "/decisions/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppDecisionsNewRoute = AppDecisionsNewRouteImport.update({
-  id: '/decisions/new',
-  path: '/decisions/new',
+  id: "/decisions/new",
+  path: "/decisions/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGoalsIndexRoute = AppGoalsIndexRouteImport.update({
-  id: '/goals/',
-  path: '/goals/',
+  id: "/goals/",
+  path: "/goals/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGoalsNewRoute = AppGoalsNewRouteImport.update({
-  id: '/goals/new',
-  path: '/goals/new',
+  id: "/goals/new",
+  path: "/goals/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGuidesIndexRoute = AppGuidesIndexRouteImport.update({
-  id: '/guides/',
-  path: '/guides/',
+  id: "/guides/",
+  path: "/guides/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGuidesIdRoute = AppGuidesIdRouteImport.update({
-  id: '/guides/$id',
-  path: '/guides/$id',
+  id: "/guides/$id",
+  path: "/guides/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGuidesNewRoute = AppGuidesNewRouteImport.update({
-  id: '/guides/new',
-  path: '/guides/new',
+  id: "/guides/new",
+  path: "/guides/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppHandoverIdRoute = AppHandoverIdRouteImport.update({
-  id: '/handover/$id',
-  path: '/handover/$id',
+  id: "/handover/$id",
+  path: "/handover/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppPromptsIndexRoute = AppPromptsIndexRouteImport.update({
-  id: '/prompts/',
-  path: '/prompts/',
+  id: "/prompts/",
+  path: "/prompts/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppPromptsIdRoute = AppPromptsIdRouteImport.update({
-  id: '/prompts/$id',
-  path: '/prompts/$id',
+  id: "/prompts/$id",
+  path: "/prompts/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppPromptsNewRoute = AppPromptsNewRouteImport.update({
-  id: '/prompts/new',
-  path: '/prompts/new',
+  id: "/prompts/new",
+  path: "/prompts/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppReviewIndexRoute = AppReviewIndexRouteImport.update({
-  id: '/review/',
-  path: '/review/',
+  id: "/review/",
+  path: "/review/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppReviewIdRoute = AppReviewIdRouteImport.update({
-  id: '/review/$id',
-  path: '/review/$id',
+  id: "/review/$id",
+  path: "/review/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTasksIndexRoute = AppTasksIndexRouteImport.update({
-  id: '/tasks/',
-  path: '/tasks/',
+  id: "/tasks/",
+  path: "/tasks/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTasksIdRoute = AppTasksIdRouteImport.update({
-  id: '/tasks/$id',
-  path: '/tasks/$id',
+  id: "/tasks/$id",
+  path: "/tasks/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTasksCalendarRoute = AppTasksCalendarRouteImport.update({
-  id: '/tasks/calendar',
-  path: '/tasks/calendar',
+  id: "/tasks/calendar",
+  path: "/tasks/calendar",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTasksNewRoute = AppTasksNewRouteImport.update({
-  id: '/tasks/new',
-  path: '/tasks/new',
+  id: "/tasks/new",
+  path: "/tasks/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTemplatesIndexRoute = AppTemplatesIndexRouteImport.update({
-  id: '/templates/',
-  path: '/templates/',
+  id: "/templates/",
+  path: "/templates/",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTemplatesNewRoute = AppTemplatesNewRouteImport.update({
-  id: '/templates/new',
-  path: '/templates/new',
+  id: "/templates/new",
+  path: "/templates/new",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppAdminHandoverIdRoute = AppAdminHandoverIdRouteImport.update({
-  id: '/admin_/handover/$id',
-  path: '/admin/handover/$id',
+  id: "/admin_/handover/$id",
+  path: "/admin/handover/$id",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppDecisionsIdEditRoute = AppDecisionsIdEditRouteImport.update({
-  id: '/decisions/$id_/edit',
-  path: '/decisions/$id/edit',
+  id: "/decisions/$id_/edit",
+  path: "/decisions/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGoalsIdEditRoute = AppGoalsIdEditRouteImport.update({
-  id: '/goals/$id_/edit',
-  path: '/goals/$id/edit',
+  id: "/goals/$id_/edit",
+  path: "/goals/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppGuidesIdEditRoute = AppGuidesIdEditRouteImport.update({
-  id: '/guides/$id_/edit',
-  path: '/guides/$id/edit',
+  id: "/guides/$id_/edit",
+  path: "/guides/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppPromptsIdEditRoute = AppPromptsIdEditRouteImport.update({
-  id: '/prompts/$id_/edit',
-  path: '/prompts/$id/edit',
+  id: "/prompts/$id_/edit",
+  path: "/prompts/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppPromptsIdFillRoute = AppPromptsIdFillRouteImport.update({
-  id: '/prompts/$id_/fill',
-  path: '/prompts/$id/fill',
+  id: "/prompts/$id_/fill",
+  path: "/prompts/$id/fill",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTasksIdEditRoute = AppTasksIdEditRouteImport.update({
-  id: '/tasks/$id_/edit',
-  path: '/tasks/$id/edit',
+  id: "/tasks/$id_/edit",
+  path: "/tasks/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
-  id: '/templates/$id/edit',
-  path: '/templates/$id/edit',
+  id: "/templates/$id/edit",
+  path: "/templates/$id/edit",
   getParentRoute: () => AppRoute,
-} as any)
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof AppIndexRoute
-  '/signin': typeof SigninRoute
-  '/welcome': typeof WelcomeRoute
-  '/admin': typeof AppAdminRoute
-  '/capture': typeof AppCaptureRoute
-  '/checkin': typeof AppCheckinRoute
-  '/library': typeof AppLibraryRoute
-  '/map': typeof AppMapRoute
-  '/notifications': typeof AppNotificationsRoute
-  '/search': typeof AppSearchRoute
-  '/send': typeof AppSendRoute
-  '/shipped': typeof AppShippedRoute
-  '/team': typeof AppTeamRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/p/$handle': typeof PHandleRoute
-  '/verify/$publicId': typeof VerifyPublicIdRoute
-  '/admin/projects': typeof AppAdminProjectsRoute
-  '/certificates/$id': typeof AppCertificatesIdRoute
-  '/certificates/new': typeof AppCertificatesNewRoute
-  '/decisions/$id': typeof AppDecisionsIdRoute
-  '/decisions/new': typeof AppDecisionsNewRoute
-  '/goals/new': typeof AppGoalsNewRoute
-  '/guides/$id': typeof AppGuidesIdRoute
-  '/guides/new': typeof AppGuidesNewRoute
-  '/handover/$id': typeof AppHandoverIdRoute
-  '/prompts/$id': typeof AppPromptsIdRoute
-  '/prompts/new': typeof AppPromptsNewRoute
-  '/review/$id': typeof AppReviewIdRoute
-  '/tasks/$id': typeof AppTasksIdRoute
-  '/tasks/calendar': typeof AppTasksCalendarRoute
-  '/tasks/new': typeof AppTasksNewRoute
-  '/templates/new': typeof AppTemplatesNewRoute
-  '/certificates/': typeof AppCertificatesIndexRoute
-  '/decisions/': typeof AppDecisionsIndexRoute
-  '/goals/': typeof AppGoalsIndexRoute
-  '/guides/': typeof AppGuidesIndexRoute
-  '/prompts/': typeof AppPromptsIndexRoute
-  '/review/': typeof AppReviewIndexRoute
-  '/tasks/': typeof AppTasksIndexRoute
-  '/templates/': typeof AppTemplatesIndexRoute
-  '/admin/handover/$id': typeof AppAdminHandoverIdRoute
-  '/decisions/$id/edit': typeof AppDecisionsIdEditRoute
-  '/goals/$id/edit': typeof AppGoalsIdEditRoute
-  '/guides/$id/edit': typeof AppGuidesIdEditRoute
-  '/prompts/$id/edit': typeof AppPromptsIdEditRoute
-  '/prompts/$id/fill': typeof AppPromptsIdFillRoute
-  '/tasks/$id/edit': typeof AppTasksIdEditRoute
-  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  "/": typeof AppIndexRoute;
+  "/signin": typeof SigninRoute;
+  "/welcome": typeof WelcomeRoute;
+  "/admin": typeof AppAdminRoute;
+  "/capture": typeof AppCaptureRoute;
+  "/checkin": typeof AppCheckinRoute;
+  "/library": typeof AppLibraryRoute;
+  "/map": typeof AppMapRoute;
+  "/notifications": typeof AppNotificationsRoute;
+  "/search": typeof AppSearchRoute;
+  "/send": typeof AppSendRoute;
+  "/shipped": typeof AppShippedRoute;
+  "/team": typeof AppTeamRoute;
+  "/oauth/authorize": typeof OauthAuthorizeRoute;
+  "/p/$handle": typeof PHandleRoute;
+  "/verify/$publicId": typeof VerifyPublicIdRoute;
+  "/admin/projects": typeof AppAdminProjectsRoute;
+  "/certificates/$id": typeof AppCertificatesIdRoute;
+  "/certificates/new": typeof AppCertificatesNewRoute;
+  "/decisions/$id": typeof AppDecisionsIdRoute;
+  "/decisions/new": typeof AppDecisionsNewRoute;
+  "/goals/new": typeof AppGoalsNewRoute;
+  "/guides/$id": typeof AppGuidesIdRoute;
+  "/guides/new": typeof AppGuidesNewRoute;
+  "/handover/$id": typeof AppHandoverIdRoute;
+  "/prompts/$id": typeof AppPromptsIdRoute;
+  "/prompts/new": typeof AppPromptsNewRoute;
+  "/review/$id": typeof AppReviewIdRoute;
+  "/tasks/$id": typeof AppTasksIdRoute;
+  "/tasks/calendar": typeof AppTasksCalendarRoute;
+  "/tasks/new": typeof AppTasksNewRoute;
+  "/templates/new": typeof AppTemplatesNewRoute;
+  "/certificates/": typeof AppCertificatesIndexRoute;
+  "/decisions/": typeof AppDecisionsIndexRoute;
+  "/goals/": typeof AppGoalsIndexRoute;
+  "/guides/": typeof AppGuidesIndexRoute;
+  "/prompts/": typeof AppPromptsIndexRoute;
+  "/review/": typeof AppReviewIndexRoute;
+  "/tasks/": typeof AppTasksIndexRoute;
+  "/templates/": typeof AppTemplatesIndexRoute;
+  "/admin/handover/$id": typeof AppAdminHandoverIdRoute;
+  "/decisions/$id/edit": typeof AppDecisionsIdEditRoute;
+  "/goals/$id/edit": typeof AppGoalsIdEditRoute;
+  "/guides/$id/edit": typeof AppGuidesIdEditRoute;
+  "/prompts/$id/edit": typeof AppPromptsIdEditRoute;
+  "/prompts/$id/fill": typeof AppPromptsIdFillRoute;
+  "/tasks/$id/edit": typeof AppTasksIdEditRoute;
+  "/templates/$id/edit": typeof AppTemplatesIdEditRoute;
 }
 export interface FileRoutesByTo {
-  '/signin': typeof SigninRoute
-  '/welcome': typeof WelcomeRoute
-  '/admin': typeof AppAdminRoute
-  '/capture': typeof AppCaptureRoute
-  '/checkin': typeof AppCheckinRoute
-  '/library': typeof AppLibraryRoute
-  '/map': typeof AppMapRoute
-  '/notifications': typeof AppNotificationsRoute
-  '/search': typeof AppSearchRoute
-  '/send': typeof AppSendRoute
-  '/shipped': typeof AppShippedRoute
-  '/team': typeof AppTeamRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/p/$handle': typeof PHandleRoute
-  '/verify/$publicId': typeof VerifyPublicIdRoute
-  '/': typeof AppIndexRoute
-  '/admin/projects': typeof AppAdminProjectsRoute
-  '/certificates/$id': typeof AppCertificatesIdRoute
-  '/certificates/new': typeof AppCertificatesNewRoute
-  '/decisions/$id': typeof AppDecisionsIdRoute
-  '/decisions/new': typeof AppDecisionsNewRoute
-  '/goals/new': typeof AppGoalsNewRoute
-  '/guides/$id': typeof AppGuidesIdRoute
-  '/guides/new': typeof AppGuidesNewRoute
-  '/handover/$id': typeof AppHandoverIdRoute
-  '/prompts/$id': typeof AppPromptsIdRoute
-  '/prompts/new': typeof AppPromptsNewRoute
-  '/review/$id': typeof AppReviewIdRoute
-  '/tasks/$id': typeof AppTasksIdRoute
-  '/tasks/calendar': typeof AppTasksCalendarRoute
-  '/tasks/new': typeof AppTasksNewRoute
-  '/templates/new': typeof AppTemplatesNewRoute
-  '/certificates': typeof AppCertificatesIndexRoute
-  '/decisions': typeof AppDecisionsIndexRoute
-  '/goals': typeof AppGoalsIndexRoute
-  '/guides': typeof AppGuidesIndexRoute
-  '/prompts': typeof AppPromptsIndexRoute
-  '/review': typeof AppReviewIndexRoute
-  '/tasks': typeof AppTasksIndexRoute
-  '/templates': typeof AppTemplatesIndexRoute
-  '/admin/handover/$id': typeof AppAdminHandoverIdRoute
-  '/decisions/$id/edit': typeof AppDecisionsIdEditRoute
-  '/goals/$id/edit': typeof AppGoalsIdEditRoute
-  '/guides/$id/edit': typeof AppGuidesIdEditRoute
-  '/prompts/$id/edit': typeof AppPromptsIdEditRoute
-  '/prompts/$id/fill': typeof AppPromptsIdFillRoute
-  '/tasks/$id/edit': typeof AppTasksIdEditRoute
-  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  "/signin": typeof SigninRoute;
+  "/welcome": typeof WelcomeRoute;
+  "/admin": typeof AppAdminRoute;
+  "/capture": typeof AppCaptureRoute;
+  "/checkin": typeof AppCheckinRoute;
+  "/library": typeof AppLibraryRoute;
+  "/map": typeof AppMapRoute;
+  "/notifications": typeof AppNotificationsRoute;
+  "/search": typeof AppSearchRoute;
+  "/send": typeof AppSendRoute;
+  "/shipped": typeof AppShippedRoute;
+  "/team": typeof AppTeamRoute;
+  "/oauth/authorize": typeof OauthAuthorizeRoute;
+  "/p/$handle": typeof PHandleRoute;
+  "/verify/$publicId": typeof VerifyPublicIdRoute;
+  "/": typeof AppIndexRoute;
+  "/admin/projects": typeof AppAdminProjectsRoute;
+  "/certificates/$id": typeof AppCertificatesIdRoute;
+  "/certificates/new": typeof AppCertificatesNewRoute;
+  "/decisions/$id": typeof AppDecisionsIdRoute;
+  "/decisions/new": typeof AppDecisionsNewRoute;
+  "/goals/new": typeof AppGoalsNewRoute;
+  "/guides/$id": typeof AppGuidesIdRoute;
+  "/guides/new": typeof AppGuidesNewRoute;
+  "/handover/$id": typeof AppHandoverIdRoute;
+  "/prompts/$id": typeof AppPromptsIdRoute;
+  "/prompts/new": typeof AppPromptsNewRoute;
+  "/review/$id": typeof AppReviewIdRoute;
+  "/tasks/$id": typeof AppTasksIdRoute;
+  "/tasks/calendar": typeof AppTasksCalendarRoute;
+  "/tasks/new": typeof AppTasksNewRoute;
+  "/templates/new": typeof AppTemplatesNewRoute;
+  "/certificates": typeof AppCertificatesIndexRoute;
+  "/decisions": typeof AppDecisionsIndexRoute;
+  "/goals": typeof AppGoalsIndexRoute;
+  "/guides": typeof AppGuidesIndexRoute;
+  "/prompts": typeof AppPromptsIndexRoute;
+  "/review": typeof AppReviewIndexRoute;
+  "/tasks": typeof AppTasksIndexRoute;
+  "/templates": typeof AppTemplatesIndexRoute;
+  "/admin/handover/$id": typeof AppAdminHandoverIdRoute;
+  "/decisions/$id/edit": typeof AppDecisionsIdEditRoute;
+  "/goals/$id/edit": typeof AppGoalsIdEditRoute;
+  "/guides/$id/edit": typeof AppGuidesIdEditRoute;
+  "/prompts/$id/edit": typeof AppPromptsIdEditRoute;
+  "/prompts/$id/fill": typeof AppPromptsIdFillRoute;
+  "/tasks/$id/edit": typeof AppTasksIdEditRoute;
+  "/templates/$id/edit": typeof AppTemplatesIdEditRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/_app': typeof AppRouteWithChildren
-  '/signin': typeof SigninRoute
-  '/welcome': typeof WelcomeRoute
-  '/_app/admin': typeof AppAdminRoute
-  '/_app/capture': typeof AppCaptureRoute
-  '/_app/checkin': typeof AppCheckinRoute
-  '/_app/library': typeof AppLibraryRoute
-  '/_app/map': typeof AppMapRoute
-  '/_app/notifications': typeof AppNotificationsRoute
-  '/_app/search': typeof AppSearchRoute
-  '/_app/send': typeof AppSendRoute
-  '/_app/shipped': typeof AppShippedRoute
-  '/_app/team': typeof AppTeamRoute
-  '/oauth/authorize': typeof OauthAuthorizeRoute
-  '/p/$handle': typeof PHandleRoute
-  '/verify/$publicId': typeof VerifyPublicIdRoute
-  '/_app/': typeof AppIndexRoute
-  '/_app/admin_/projects': typeof AppAdminProjectsRoute
-  '/_app/certificates/$id': typeof AppCertificatesIdRoute
-  '/_app/certificates/new': typeof AppCertificatesNewRoute
-  '/_app/decisions/$id': typeof AppDecisionsIdRoute
-  '/_app/decisions/new': typeof AppDecisionsNewRoute
-  '/_app/goals/new': typeof AppGoalsNewRoute
-  '/_app/guides/$id': typeof AppGuidesIdRoute
-  '/_app/guides/new': typeof AppGuidesNewRoute
-  '/_app/handover/$id': typeof AppHandoverIdRoute
-  '/_app/prompts/$id': typeof AppPromptsIdRoute
-  '/_app/prompts/new': typeof AppPromptsNewRoute
-  '/_app/review/$id': typeof AppReviewIdRoute
-  '/_app/tasks/$id': typeof AppTasksIdRoute
-  '/_app/tasks/calendar': typeof AppTasksCalendarRoute
-  '/_app/tasks/new': typeof AppTasksNewRoute
-  '/_app/templates/new': typeof AppTemplatesNewRoute
-  '/_app/certificates/': typeof AppCertificatesIndexRoute
-  '/_app/decisions/': typeof AppDecisionsIndexRoute
-  '/_app/goals/': typeof AppGoalsIndexRoute
-  '/_app/guides/': typeof AppGuidesIndexRoute
-  '/_app/prompts/': typeof AppPromptsIndexRoute
-  '/_app/review/': typeof AppReviewIndexRoute
-  '/_app/tasks/': typeof AppTasksIndexRoute
-  '/_app/templates/': typeof AppTemplatesIndexRoute
-  '/_app/admin_/handover/$id': typeof AppAdminHandoverIdRoute
-  '/_app/decisions/$id_/edit': typeof AppDecisionsIdEditRoute
-  '/_app/goals/$id_/edit': typeof AppGoalsIdEditRoute
-  '/_app/guides/$id_/edit': typeof AppGuidesIdEditRoute
-  '/_app/prompts/$id_/edit': typeof AppPromptsIdEditRoute
-  '/_app/prompts/$id_/fill': typeof AppPromptsIdFillRoute
-  '/_app/tasks/$id_/edit': typeof AppTasksIdEditRoute
-  '/_app/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  __root__: typeof rootRouteImport;
+  "/_app": typeof AppRouteWithChildren;
+  "/signin": typeof SigninRoute;
+  "/welcome": typeof WelcomeRoute;
+  "/_app/admin": typeof AppAdminRoute;
+  "/_app/capture": typeof AppCaptureRoute;
+  "/_app/checkin": typeof AppCheckinRoute;
+  "/_app/library": typeof AppLibraryRoute;
+  "/_app/map": typeof AppMapRoute;
+  "/_app/notifications": typeof AppNotificationsRoute;
+  "/_app/search": typeof AppSearchRoute;
+  "/_app/send": typeof AppSendRoute;
+  "/_app/shipped": typeof AppShippedRoute;
+  "/_app/team": typeof AppTeamRoute;
+  "/oauth/authorize": typeof OauthAuthorizeRoute;
+  "/p/$handle": typeof PHandleRoute;
+  "/verify/$publicId": typeof VerifyPublicIdRoute;
+  "/_app/": typeof AppIndexRoute;
+  "/_app/admin_/projects": typeof AppAdminProjectsRoute;
+  "/_app/certificates/$id": typeof AppCertificatesIdRoute;
+  "/_app/certificates/new": typeof AppCertificatesNewRoute;
+  "/_app/decisions/$id": typeof AppDecisionsIdRoute;
+  "/_app/decisions/new": typeof AppDecisionsNewRoute;
+  "/_app/goals/new": typeof AppGoalsNewRoute;
+  "/_app/guides/$id": typeof AppGuidesIdRoute;
+  "/_app/guides/new": typeof AppGuidesNewRoute;
+  "/_app/handover/$id": typeof AppHandoverIdRoute;
+  "/_app/prompts/$id": typeof AppPromptsIdRoute;
+  "/_app/prompts/new": typeof AppPromptsNewRoute;
+  "/_app/review/$id": typeof AppReviewIdRoute;
+  "/_app/tasks/$id": typeof AppTasksIdRoute;
+  "/_app/tasks/calendar": typeof AppTasksCalendarRoute;
+  "/_app/tasks/new": typeof AppTasksNewRoute;
+  "/_app/templates/new": typeof AppTemplatesNewRoute;
+  "/_app/certificates/": typeof AppCertificatesIndexRoute;
+  "/_app/decisions/": typeof AppDecisionsIndexRoute;
+  "/_app/goals/": typeof AppGoalsIndexRoute;
+  "/_app/guides/": typeof AppGuidesIndexRoute;
+  "/_app/prompts/": typeof AppPromptsIndexRoute;
+  "/_app/review/": typeof AppReviewIndexRoute;
+  "/_app/tasks/": typeof AppTasksIndexRoute;
+  "/_app/templates/": typeof AppTemplatesIndexRoute;
+  "/_app/admin_/handover/$id": typeof AppAdminHandoverIdRoute;
+  "/_app/decisions/$id_/edit": typeof AppDecisionsIdEditRoute;
+  "/_app/goals/$id_/edit": typeof AppGoalsIdEditRoute;
+  "/_app/guides/$id_/edit": typeof AppGuidesIdEditRoute;
+  "/_app/prompts/$id_/edit": typeof AppPromptsIdEditRoute;
+  "/_app/prompts/$id_/fill": typeof AppPromptsIdFillRoute;
+  "/_app/tasks/$id_/edit": typeof AppTasksIdEditRoute;
+  "/_app/templates/$id/edit": typeof AppTemplatesIdEditRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
+  fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    | '/'
-    | '/signin'
-    | '/welcome'
-    | '/admin'
-    | '/capture'
-    | '/checkin'
-    | '/library'
-    | '/map'
-    | '/notifications'
-    | '/search'
-    | '/send'
-    | '/shipped'
-    | '/team'
-    | '/oauth/authorize'
-    | '/p/$handle'
-    | '/verify/$publicId'
-    | '/admin/projects'
-    | '/certificates/$id'
-    | '/certificates/new'
-    | '/decisions/$id'
-    | '/decisions/new'
-    | '/goals/new'
-    | '/guides/$id'
-    | '/guides/new'
-    | '/handover/$id'
-    | '/prompts/$id'
-    | '/prompts/new'
-    | '/review/$id'
-    | '/tasks/$id'
-    | '/tasks/calendar'
-    | '/tasks/new'
-    | '/templates/new'
-    | '/certificates/'
-    | '/decisions/'
-    | '/goals/'
-    | '/guides/'
-    | '/prompts/'
-    | '/review/'
-    | '/tasks/'
-    | '/templates/'
-    | '/admin/handover/$id'
-    | '/decisions/$id/edit'
-    | '/goals/$id/edit'
-    | '/guides/$id/edit'
-    | '/prompts/$id/edit'
-    | '/prompts/$id/fill'
-    | '/tasks/$id/edit'
-    | '/templates/$id/edit'
-  fileRoutesByTo: FileRoutesByTo
+    | "/"
+    | "/signin"
+    | "/welcome"
+    | "/admin"
+    | "/capture"
+    | "/checkin"
+    | "/library"
+    | "/map"
+    | "/notifications"
+    | "/search"
+    | "/send"
+    | "/shipped"
+    | "/team"
+    | "/oauth/authorize"
+    | "/p/$handle"
+    | "/verify/$publicId"
+    | "/admin/projects"
+    | "/certificates/$id"
+    | "/certificates/new"
+    | "/decisions/$id"
+    | "/decisions/new"
+    | "/goals/new"
+    | "/guides/$id"
+    | "/guides/new"
+    | "/handover/$id"
+    | "/prompts/$id"
+    | "/prompts/new"
+    | "/review/$id"
+    | "/tasks/$id"
+    | "/tasks/calendar"
+    | "/tasks/new"
+    | "/templates/new"
+    | "/certificates/"
+    | "/decisions/"
+    | "/goals/"
+    | "/guides/"
+    | "/prompts/"
+    | "/review/"
+    | "/tasks/"
+    | "/templates/"
+    | "/admin/handover/$id"
+    | "/decisions/$id/edit"
+    | "/goals/$id/edit"
+    | "/guides/$id/edit"
+    | "/prompts/$id/edit"
+    | "/prompts/$id/fill"
+    | "/tasks/$id/edit"
+    | "/templates/$id/edit";
+  fileRoutesByTo: FileRoutesByTo;
   to:
-    | '/signin'
-    | '/welcome'
-    | '/admin'
-    | '/capture'
-    | '/checkin'
-    | '/library'
-    | '/map'
-    | '/notifications'
-    | '/search'
-    | '/send'
-    | '/shipped'
-    | '/team'
-    | '/oauth/authorize'
-    | '/p/$handle'
-    | '/verify/$publicId'
-    | '/'
-    | '/admin/projects'
-    | '/certificates/$id'
-    | '/certificates/new'
-    | '/decisions/$id'
-    | '/decisions/new'
-    | '/goals/new'
-    | '/guides/$id'
-    | '/guides/new'
-    | '/handover/$id'
-    | '/prompts/$id'
-    | '/prompts/new'
-    | '/review/$id'
-    | '/tasks/$id'
-    | '/tasks/calendar'
-    | '/tasks/new'
-    | '/templates/new'
-    | '/certificates'
-    | '/decisions'
-    | '/goals'
-    | '/guides'
-    | '/prompts'
-    | '/review'
-    | '/tasks'
-    | '/templates'
-    | '/admin/handover/$id'
-    | '/decisions/$id/edit'
-    | '/goals/$id/edit'
-    | '/guides/$id/edit'
-    | '/prompts/$id/edit'
-    | '/prompts/$id/fill'
-    | '/tasks/$id/edit'
-    | '/templates/$id/edit'
+    | "/signin"
+    | "/welcome"
+    | "/admin"
+    | "/capture"
+    | "/checkin"
+    | "/library"
+    | "/map"
+    | "/notifications"
+    | "/search"
+    | "/send"
+    | "/shipped"
+    | "/team"
+    | "/oauth/authorize"
+    | "/p/$handle"
+    | "/verify/$publicId"
+    | "/"
+    | "/admin/projects"
+    | "/certificates/$id"
+    | "/certificates/new"
+    | "/decisions/$id"
+    | "/decisions/new"
+    | "/goals/new"
+    | "/guides/$id"
+    | "/guides/new"
+    | "/handover/$id"
+    | "/prompts/$id"
+    | "/prompts/new"
+    | "/review/$id"
+    | "/tasks/$id"
+    | "/tasks/calendar"
+    | "/tasks/new"
+    | "/templates/new"
+    | "/certificates"
+    | "/decisions"
+    | "/goals"
+    | "/guides"
+    | "/prompts"
+    | "/review"
+    | "/tasks"
+    | "/templates"
+    | "/admin/handover/$id"
+    | "/decisions/$id/edit"
+    | "/goals/$id/edit"
+    | "/guides/$id/edit"
+    | "/prompts/$id/edit"
+    | "/prompts/$id/fill"
+    | "/tasks/$id/edit"
+    | "/templates/$id/edit";
   id:
-    | '__root__'
-    | '/_app'
-    | '/signin'
-    | '/welcome'
-    | '/_app/admin'
-    | '/_app/capture'
-    | '/_app/checkin'
-    | '/_app/library'
-    | '/_app/map'
-    | '/_app/notifications'
-    | '/_app/search'
-    | '/_app/send'
-    | '/_app/shipped'
-    | '/_app/team'
-    | '/oauth/authorize'
-    | '/p/$handle'
-    | '/verify/$publicId'
-    | '/_app/'
-    | '/_app/admin_/projects'
-    | '/_app/certificates/$id'
-    | '/_app/certificates/new'
-    | '/_app/decisions/$id'
-    | '/_app/decisions/new'
-    | '/_app/goals/new'
-    | '/_app/guides/$id'
-    | '/_app/guides/new'
-    | '/_app/handover/$id'
-    | '/_app/prompts/$id'
-    | '/_app/prompts/new'
-    | '/_app/review/$id'
-    | '/_app/tasks/$id'
-    | '/_app/tasks/calendar'
-    | '/_app/tasks/new'
-    | '/_app/templates/new'
-    | '/_app/certificates/'
-    | '/_app/decisions/'
-    | '/_app/goals/'
-    | '/_app/guides/'
-    | '/_app/prompts/'
-    | '/_app/review/'
-    | '/_app/tasks/'
-    | '/_app/templates/'
-    | '/_app/admin_/handover/$id'
-    | '/_app/decisions/$id_/edit'
-    | '/_app/goals/$id_/edit'
-    | '/_app/guides/$id_/edit'
-    | '/_app/prompts/$id_/edit'
-    | '/_app/prompts/$id_/fill'
-    | '/_app/tasks/$id_/edit'
-    | '/_app/templates/$id/edit'
-  fileRoutesById: FileRoutesById
+    | "__root__"
+    | "/_app"
+    | "/signin"
+    | "/welcome"
+    | "/_app/admin"
+    | "/_app/capture"
+    | "/_app/checkin"
+    | "/_app/library"
+    | "/_app/map"
+    | "/_app/notifications"
+    | "/_app/search"
+    | "/_app/send"
+    | "/_app/shipped"
+    | "/_app/team"
+    | "/oauth/authorize"
+    | "/p/$handle"
+    | "/verify/$publicId"
+    | "/_app/"
+    | "/_app/admin_/projects"
+    | "/_app/certificates/$id"
+    | "/_app/certificates/new"
+    | "/_app/decisions/$id"
+    | "/_app/decisions/new"
+    | "/_app/goals/new"
+    | "/_app/guides/$id"
+    | "/_app/guides/new"
+    | "/_app/handover/$id"
+    | "/_app/prompts/$id"
+    | "/_app/prompts/new"
+    | "/_app/review/$id"
+    | "/_app/tasks/$id"
+    | "/_app/tasks/calendar"
+    | "/_app/tasks/new"
+    | "/_app/templates/new"
+    | "/_app/certificates/"
+    | "/_app/decisions/"
+    | "/_app/goals/"
+    | "/_app/guides/"
+    | "/_app/prompts/"
+    | "/_app/review/"
+    | "/_app/tasks/"
+    | "/_app/templates/"
+    | "/_app/admin_/handover/$id"
+    | "/_app/decisions/$id_/edit"
+    | "/_app/goals/$id_/edit"
+    | "/_app/guides/$id_/edit"
+    | "/_app/prompts/$id_/edit"
+    | "/_app/prompts/$id_/fill"
+    | "/_app/tasks/$id_/edit"
+    | "/_app/templates/$id/edit";
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  AppRoute: typeof AppRouteWithChildren
-  SigninRoute: typeof SigninRoute
-  WelcomeRoute: typeof WelcomeRoute
-  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
-  PHandleRoute: typeof PHandleRoute
-  VerifyPublicIdRoute: typeof VerifyPublicIdRoute
+  AppRoute: typeof AppRouteWithChildren;
+  SigninRoute: typeof SigninRoute;
+  WelcomeRoute: typeof WelcomeRoute;
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute;
+  PHandleRoute: typeof PHandleRoute;
+  VerifyPublicIdRoute: typeof VerifyPublicIdRoute;
 }
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    '/_app': {
-      id: '/_app'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signin': {
-      id: '/signin'
-      path: '/signin'
-      fullPath: '/signin'
-      preLoaderRoute: typeof SigninRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/welcome': {
-      id: '/welcome'
-      path: '/welcome'
-      fullPath: '/welcome'
-      preLoaderRoute: typeof WelcomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/': {
-      id: '/_app/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/admin': {
-      id: '/_app/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AppAdminRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/capture': {
-      id: '/_app/capture'
-      path: '/capture'
-      fullPath: '/capture'
-      preLoaderRoute: typeof AppCaptureRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/checkin': {
-      id: '/_app/checkin'
-      path: '/checkin'
-      fullPath: '/checkin'
-      preLoaderRoute: typeof AppCheckinRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/library': {
-      id: '/_app/library'
-      path: '/library'
-      fullPath: '/library'
-      preLoaderRoute: typeof AppLibraryRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/map': {
-      id: '/_app/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof AppMapRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/notifications': {
-      id: '/_app/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof AppNotificationsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/search': {
-      id: '/_app/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof AppSearchRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/send': {
-      id: '/_app/send'
-      path: '/send'
-      fullPath: '/send'
-      preLoaderRoute: typeof AppSendRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/shipped': {
-      id: '/_app/shipped'
-      path: '/shipped'
-      fullPath: '/shipped'
-      preLoaderRoute: typeof AppShippedRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/team': {
-      id: '/_app/team'
-      path: '/team'
-      fullPath: '/team'
-      preLoaderRoute: typeof AppTeamRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/oauth/authorize': {
-      id: '/oauth/authorize'
-      path: '/oauth/authorize'
-      fullPath: '/oauth/authorize'
-      preLoaderRoute: typeof OauthAuthorizeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/p/$handle': {
-      id: '/p/$handle'
-      path: '/p/$handle'
-      fullPath: '/p/$handle'
-      preLoaderRoute: typeof PHandleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/verify/$publicId': {
-      id: '/verify/$publicId'
-      path: '/verify/$publicId'
-      fullPath: '/verify/$publicId'
-      preLoaderRoute: typeof VerifyPublicIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/admin_/projects': {
-      id: '/_app/admin_/projects'
-      path: '/admin/projects'
-      fullPath: '/admin/projects'
-      preLoaderRoute: typeof AppAdminProjectsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/certificates/': {
-      id: '/_app/certificates/'
-      path: '/certificates'
-      fullPath: '/certificates/'
-      preLoaderRoute: typeof AppCertificatesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/certificates/$id': {
-      id: '/_app/certificates/$id'
-      path: '/certificates/$id'
-      fullPath: '/certificates/$id'
-      preLoaderRoute: typeof AppCertificatesIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/certificates/new': {
-      id: '/_app/certificates/new'
-      path: '/certificates/new'
-      fullPath: '/certificates/new'
-      preLoaderRoute: typeof AppCertificatesNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/decisions/': {
-      id: '/_app/decisions/'
-      path: '/decisions'
-      fullPath: '/decisions/'
-      preLoaderRoute: typeof AppDecisionsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/decisions/$id': {
-      id: '/_app/decisions/$id'
-      path: '/decisions/$id'
-      fullPath: '/decisions/$id'
-      preLoaderRoute: typeof AppDecisionsIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/decisions/new': {
-      id: '/_app/decisions/new'
-      path: '/decisions/new'
-      fullPath: '/decisions/new'
-      preLoaderRoute: typeof AppDecisionsNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/goals/': {
-      id: '/_app/goals/'
-      path: '/goals'
-      fullPath: '/goals/'
-      preLoaderRoute: typeof AppGoalsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/goals/new': {
-      id: '/_app/goals/new'
-      path: '/goals/new'
-      fullPath: '/goals/new'
-      preLoaderRoute: typeof AppGoalsNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/guides/': {
-      id: '/_app/guides/'
-      path: '/guides'
-      fullPath: '/guides/'
-      preLoaderRoute: typeof AppGuidesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/guides/$id': {
-      id: '/_app/guides/$id'
-      path: '/guides/$id'
-      fullPath: '/guides/$id'
-      preLoaderRoute: typeof AppGuidesIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/guides/new': {
-      id: '/_app/guides/new'
-      path: '/guides/new'
-      fullPath: '/guides/new'
-      preLoaderRoute: typeof AppGuidesNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/handover/$id': {
-      id: '/_app/handover/$id'
-      path: '/handover/$id'
-      fullPath: '/handover/$id'
-      preLoaderRoute: typeof AppHandoverIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/prompts/': {
-      id: '/_app/prompts/'
-      path: '/prompts'
-      fullPath: '/prompts/'
-      preLoaderRoute: typeof AppPromptsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/prompts/$id': {
-      id: '/_app/prompts/$id'
-      path: '/prompts/$id'
-      fullPath: '/prompts/$id'
-      preLoaderRoute: typeof AppPromptsIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/prompts/new': {
-      id: '/_app/prompts/new'
-      path: '/prompts/new'
-      fullPath: '/prompts/new'
-      preLoaderRoute: typeof AppPromptsNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/review/': {
-      id: '/_app/review/'
-      path: '/review'
-      fullPath: '/review/'
-      preLoaderRoute: typeof AppReviewIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/review/$id': {
-      id: '/_app/review/$id'
-      path: '/review/$id'
-      fullPath: '/review/$id'
-      preLoaderRoute: typeof AppReviewIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/': {
-      id: '/_app/tasks/'
-      path: '/tasks'
-      fullPath: '/tasks/'
-      preLoaderRoute: typeof AppTasksIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/$id': {
-      id: '/_app/tasks/$id'
-      path: '/tasks/$id'
-      fullPath: '/tasks/$id'
-      preLoaderRoute: typeof AppTasksIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/calendar': {
-      id: '/_app/tasks/calendar'
-      path: '/tasks/calendar'
-      fullPath: '/tasks/calendar'
-      preLoaderRoute: typeof AppTasksCalendarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/new': {
-      id: '/_app/tasks/new'
-      path: '/tasks/new'
-      fullPath: '/tasks/new'
-      preLoaderRoute: typeof AppTasksNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/templates/': {
-      id: '/_app/templates/'
-      path: '/templates'
-      fullPath: '/templates/'
-      preLoaderRoute: typeof AppTemplatesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/templates/new': {
-      id: '/_app/templates/new'
-      path: '/templates/new'
-      fullPath: '/templates/new'
-      preLoaderRoute: typeof AppTemplatesNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/admin_/handover/$id': {
-      id: '/_app/admin_/handover/$id'
-      path: '/admin/handover/$id'
-      fullPath: '/admin/handover/$id'
-      preLoaderRoute: typeof AppAdminHandoverIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/decisions/$id_/edit': {
-      id: '/_app/decisions/$id_/edit'
-      path: '/decisions/$id/edit'
-      fullPath: '/decisions/$id/edit'
-      preLoaderRoute: typeof AppDecisionsIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/goals/$id_/edit': {
-      id: '/_app/goals/$id_/edit'
-      path: '/goals/$id/edit'
-      fullPath: '/goals/$id/edit'
-      preLoaderRoute: typeof AppGoalsIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/guides/$id_/edit': {
-      id: '/_app/guides/$id_/edit'
-      path: '/guides/$id/edit'
-      fullPath: '/guides/$id/edit'
-      preLoaderRoute: typeof AppGuidesIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/prompts/$id_/edit': {
-      id: '/_app/prompts/$id_/edit'
-      path: '/prompts/$id/edit'
-      fullPath: '/prompts/$id/edit'
-      preLoaderRoute: typeof AppPromptsIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/prompts/$id_/fill': {
-      id: '/_app/prompts/$id_/fill'
-      path: '/prompts/$id/fill'
-      fullPath: '/prompts/$id/fill'
-      preLoaderRoute: typeof AppPromptsIdFillRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/$id_/edit': {
-      id: '/_app/tasks/$id_/edit'
-      path: '/tasks/$id/edit'
-      fullPath: '/tasks/$id/edit'
-      preLoaderRoute: typeof AppTasksIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/templates/$id/edit': {
-      id: '/_app/templates/$id/edit'
-      path: '/templates/$id/edit'
-      fullPath: '/templates/$id/edit'
-      preLoaderRoute: typeof AppTemplatesIdEditRouteImport
-      parentRoute: typeof AppRoute
-    }
+    "/_app": {
+      id: "/_app";
+      path: "";
+      fullPath: "/";
+      preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/signin": {
+      id: "/signin";
+      path: "/signin";
+      fullPath: "/signin";
+      preLoaderRoute: typeof SigninRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/welcome": {
+      id: "/welcome";
+      path: "/welcome";
+      fullPath: "/welcome";
+      preLoaderRoute: typeof WelcomeRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/_app/": {
+      id: "/_app/";
+      path: "/";
+      fullPath: "/";
+      preLoaderRoute: typeof AppIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/admin": {
+      id: "/_app/admin";
+      path: "/admin";
+      fullPath: "/admin";
+      preLoaderRoute: typeof AppAdminRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/capture": {
+      id: "/_app/capture";
+      path: "/capture";
+      fullPath: "/capture";
+      preLoaderRoute: typeof AppCaptureRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/checkin": {
+      id: "/_app/checkin";
+      path: "/checkin";
+      fullPath: "/checkin";
+      preLoaderRoute: typeof AppCheckinRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/library": {
+      id: "/_app/library";
+      path: "/library";
+      fullPath: "/library";
+      preLoaderRoute: typeof AppLibraryRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/map": {
+      id: "/_app/map";
+      path: "/map";
+      fullPath: "/map";
+      preLoaderRoute: typeof AppMapRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/notifications": {
+      id: "/_app/notifications";
+      path: "/notifications";
+      fullPath: "/notifications";
+      preLoaderRoute: typeof AppNotificationsRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/search": {
+      id: "/_app/search";
+      path: "/search";
+      fullPath: "/search";
+      preLoaderRoute: typeof AppSearchRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/send": {
+      id: "/_app/send";
+      path: "/send";
+      fullPath: "/send";
+      preLoaderRoute: typeof AppSendRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/shipped": {
+      id: "/_app/shipped";
+      path: "/shipped";
+      fullPath: "/shipped";
+      preLoaderRoute: typeof AppShippedRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/team": {
+      id: "/_app/team";
+      path: "/team";
+      fullPath: "/team";
+      preLoaderRoute: typeof AppTeamRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/oauth/authorize": {
+      id: "/oauth/authorize";
+      path: "/oauth/authorize";
+      fullPath: "/oauth/authorize";
+      preLoaderRoute: typeof OauthAuthorizeRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/p/$handle": {
+      id: "/p/$handle";
+      path: "/p/$handle";
+      fullPath: "/p/$handle";
+      preLoaderRoute: typeof PHandleRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/verify/$publicId": {
+      id: "/verify/$publicId";
+      path: "/verify/$publicId";
+      fullPath: "/verify/$publicId";
+      preLoaderRoute: typeof VerifyPublicIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/_app/admin_/projects": {
+      id: "/_app/admin_/projects";
+      path: "/admin/projects";
+      fullPath: "/admin/projects";
+      preLoaderRoute: typeof AppAdminProjectsRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/certificates/": {
+      id: "/_app/certificates/";
+      path: "/certificates";
+      fullPath: "/certificates/";
+      preLoaderRoute: typeof AppCertificatesIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/certificates/$id": {
+      id: "/_app/certificates/$id";
+      path: "/certificates/$id";
+      fullPath: "/certificates/$id";
+      preLoaderRoute: typeof AppCertificatesIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/certificates/new": {
+      id: "/_app/certificates/new";
+      path: "/certificates/new";
+      fullPath: "/certificates/new";
+      preLoaderRoute: typeof AppCertificatesNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/decisions/": {
+      id: "/_app/decisions/";
+      path: "/decisions";
+      fullPath: "/decisions/";
+      preLoaderRoute: typeof AppDecisionsIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/decisions/$id": {
+      id: "/_app/decisions/$id";
+      path: "/decisions/$id";
+      fullPath: "/decisions/$id";
+      preLoaderRoute: typeof AppDecisionsIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/decisions/new": {
+      id: "/_app/decisions/new";
+      path: "/decisions/new";
+      fullPath: "/decisions/new";
+      preLoaderRoute: typeof AppDecisionsNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/goals/": {
+      id: "/_app/goals/";
+      path: "/goals";
+      fullPath: "/goals/";
+      preLoaderRoute: typeof AppGoalsIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/goals/new": {
+      id: "/_app/goals/new";
+      path: "/goals/new";
+      fullPath: "/goals/new";
+      preLoaderRoute: typeof AppGoalsNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/guides/": {
+      id: "/_app/guides/";
+      path: "/guides";
+      fullPath: "/guides/";
+      preLoaderRoute: typeof AppGuidesIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/guides/$id": {
+      id: "/_app/guides/$id";
+      path: "/guides/$id";
+      fullPath: "/guides/$id";
+      preLoaderRoute: typeof AppGuidesIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/guides/new": {
+      id: "/_app/guides/new";
+      path: "/guides/new";
+      fullPath: "/guides/new";
+      preLoaderRoute: typeof AppGuidesNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/handover/$id": {
+      id: "/_app/handover/$id";
+      path: "/handover/$id";
+      fullPath: "/handover/$id";
+      preLoaderRoute: typeof AppHandoverIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/prompts/": {
+      id: "/_app/prompts/";
+      path: "/prompts";
+      fullPath: "/prompts/";
+      preLoaderRoute: typeof AppPromptsIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/prompts/$id": {
+      id: "/_app/prompts/$id";
+      path: "/prompts/$id";
+      fullPath: "/prompts/$id";
+      preLoaderRoute: typeof AppPromptsIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/prompts/new": {
+      id: "/_app/prompts/new";
+      path: "/prompts/new";
+      fullPath: "/prompts/new";
+      preLoaderRoute: typeof AppPromptsNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/review/": {
+      id: "/_app/review/";
+      path: "/review";
+      fullPath: "/review/";
+      preLoaderRoute: typeof AppReviewIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/review/$id": {
+      id: "/_app/review/$id";
+      path: "/review/$id";
+      fullPath: "/review/$id";
+      preLoaderRoute: typeof AppReviewIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/tasks/": {
+      id: "/_app/tasks/";
+      path: "/tasks";
+      fullPath: "/tasks/";
+      preLoaderRoute: typeof AppTasksIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/tasks/$id": {
+      id: "/_app/tasks/$id";
+      path: "/tasks/$id";
+      fullPath: "/tasks/$id";
+      preLoaderRoute: typeof AppTasksIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/tasks/calendar": {
+      id: "/_app/tasks/calendar";
+      path: "/tasks/calendar";
+      fullPath: "/tasks/calendar";
+      preLoaderRoute: typeof AppTasksCalendarRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/tasks/new": {
+      id: "/_app/tasks/new";
+      path: "/tasks/new";
+      fullPath: "/tasks/new";
+      preLoaderRoute: typeof AppTasksNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/templates/": {
+      id: "/_app/templates/";
+      path: "/templates";
+      fullPath: "/templates/";
+      preLoaderRoute: typeof AppTemplatesIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/templates/new": {
+      id: "/_app/templates/new";
+      path: "/templates/new";
+      fullPath: "/templates/new";
+      preLoaderRoute: typeof AppTemplatesNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/admin_/handover/$id": {
+      id: "/_app/admin_/handover/$id";
+      path: "/admin/handover/$id";
+      fullPath: "/admin/handover/$id";
+      preLoaderRoute: typeof AppAdminHandoverIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/decisions/$id_/edit": {
+      id: "/_app/decisions/$id_/edit";
+      path: "/decisions/$id/edit";
+      fullPath: "/decisions/$id/edit";
+      preLoaderRoute: typeof AppDecisionsIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/goals/$id_/edit": {
+      id: "/_app/goals/$id_/edit";
+      path: "/goals/$id/edit";
+      fullPath: "/goals/$id/edit";
+      preLoaderRoute: typeof AppGoalsIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/guides/$id_/edit": {
+      id: "/_app/guides/$id_/edit";
+      path: "/guides/$id/edit";
+      fullPath: "/guides/$id/edit";
+      preLoaderRoute: typeof AppGuidesIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/prompts/$id_/edit": {
+      id: "/_app/prompts/$id_/edit";
+      path: "/prompts/$id/edit";
+      fullPath: "/prompts/$id/edit";
+      preLoaderRoute: typeof AppPromptsIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/prompts/$id_/fill": {
+      id: "/_app/prompts/$id_/fill";
+      path: "/prompts/$id/fill";
+      fullPath: "/prompts/$id/fill";
+      preLoaderRoute: typeof AppPromptsIdFillRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/tasks/$id_/edit": {
+      id: "/_app/tasks/$id_/edit";
+      path: "/tasks/$id/edit";
+      fullPath: "/tasks/$id/edit";
+      preLoaderRoute: typeof AppTasksIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    "/_app/templates/$id/edit": {
+      id: "/_app/templates/$id/edit";
+      path: "/templates/$id/edit";
+      fullPath: "/templates/$id/edit";
+      preLoaderRoute: typeof AppTemplatesIdEditRouteImport;
+      parentRoute: typeof AppRoute;
+    };
   }
 }
 
 interface AppRouteChildren {
-  AppAdminRoute: typeof AppAdminRoute
-  AppCaptureRoute: typeof AppCaptureRoute
-  AppCheckinRoute: typeof AppCheckinRoute
-  AppLibraryRoute: typeof AppLibraryRoute
-  AppMapRoute: typeof AppMapRoute
-  AppNotificationsRoute: typeof AppNotificationsRoute
-  AppSearchRoute: typeof AppSearchRoute
-  AppSendRoute: typeof AppSendRoute
-  AppShippedRoute: typeof AppShippedRoute
-  AppTeamRoute: typeof AppTeamRoute
-  AppIndexRoute: typeof AppIndexRoute
-  AppAdminProjectsRoute: typeof AppAdminProjectsRoute
-  AppCertificatesIdRoute: typeof AppCertificatesIdRoute
-  AppCertificatesNewRoute: typeof AppCertificatesNewRoute
-  AppDecisionsIdRoute: typeof AppDecisionsIdRoute
-  AppDecisionsNewRoute: typeof AppDecisionsNewRoute
-  AppGoalsNewRoute: typeof AppGoalsNewRoute
-  AppGuidesIdRoute: typeof AppGuidesIdRoute
-  AppGuidesNewRoute: typeof AppGuidesNewRoute
-  AppHandoverIdRoute: typeof AppHandoverIdRoute
-  AppPromptsIdRoute: typeof AppPromptsIdRoute
-  AppPromptsNewRoute: typeof AppPromptsNewRoute
-  AppReviewIdRoute: typeof AppReviewIdRoute
-  AppTasksIdRoute: typeof AppTasksIdRoute
-  AppTasksCalendarRoute: typeof AppTasksCalendarRoute
-  AppTasksNewRoute: typeof AppTasksNewRoute
-  AppTemplatesNewRoute: typeof AppTemplatesNewRoute
-  AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute
-  AppDecisionsIndexRoute: typeof AppDecisionsIndexRoute
-  AppGoalsIndexRoute: typeof AppGoalsIndexRoute
-  AppGuidesIndexRoute: typeof AppGuidesIndexRoute
-  AppPromptsIndexRoute: typeof AppPromptsIndexRoute
-  AppReviewIndexRoute: typeof AppReviewIndexRoute
-  AppTasksIndexRoute: typeof AppTasksIndexRoute
-  AppTemplatesIndexRoute: typeof AppTemplatesIndexRoute
-  AppAdminHandoverIdRoute: typeof AppAdminHandoverIdRoute
-  AppDecisionsIdEditRoute: typeof AppDecisionsIdEditRoute
-  AppGoalsIdEditRoute: typeof AppGoalsIdEditRoute
-  AppGuidesIdEditRoute: typeof AppGuidesIdEditRoute
-  AppPromptsIdEditRoute: typeof AppPromptsIdEditRoute
-  AppPromptsIdFillRoute: typeof AppPromptsIdFillRoute
-  AppTasksIdEditRoute: typeof AppTasksIdEditRoute
-  AppTemplatesIdEditRoute: typeof AppTemplatesIdEditRoute
+  AppAdminRoute: typeof AppAdminRoute;
+  AppCaptureRoute: typeof AppCaptureRoute;
+  AppCheckinRoute: typeof AppCheckinRoute;
+  AppLibraryRoute: typeof AppLibraryRoute;
+  AppMapRoute: typeof AppMapRoute;
+  AppNotificationsRoute: typeof AppNotificationsRoute;
+  AppSearchRoute: typeof AppSearchRoute;
+  AppSendRoute: typeof AppSendRoute;
+  AppShippedRoute: typeof AppShippedRoute;
+  AppTeamRoute: typeof AppTeamRoute;
+  AppIndexRoute: typeof AppIndexRoute;
+  AppAdminProjectsRoute: typeof AppAdminProjectsRoute;
+  AppCertificatesIdRoute: typeof AppCertificatesIdRoute;
+  AppCertificatesNewRoute: typeof AppCertificatesNewRoute;
+  AppDecisionsIdRoute: typeof AppDecisionsIdRoute;
+  AppDecisionsNewRoute: typeof AppDecisionsNewRoute;
+  AppGoalsNewRoute: typeof AppGoalsNewRoute;
+  AppGuidesIdRoute: typeof AppGuidesIdRoute;
+  AppGuidesNewRoute: typeof AppGuidesNewRoute;
+  AppHandoverIdRoute: typeof AppHandoverIdRoute;
+  AppPromptsIdRoute: typeof AppPromptsIdRoute;
+  AppPromptsNewRoute: typeof AppPromptsNewRoute;
+  AppReviewIdRoute: typeof AppReviewIdRoute;
+  AppTasksIdRoute: typeof AppTasksIdRoute;
+  AppTasksCalendarRoute: typeof AppTasksCalendarRoute;
+  AppTasksNewRoute: typeof AppTasksNewRoute;
+  AppTemplatesNewRoute: typeof AppTemplatesNewRoute;
+  AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute;
+  AppDecisionsIndexRoute: typeof AppDecisionsIndexRoute;
+  AppGoalsIndexRoute: typeof AppGoalsIndexRoute;
+  AppGuidesIndexRoute: typeof AppGuidesIndexRoute;
+  AppPromptsIndexRoute: typeof AppPromptsIndexRoute;
+  AppReviewIndexRoute: typeof AppReviewIndexRoute;
+  AppTasksIndexRoute: typeof AppTasksIndexRoute;
+  AppTemplatesIndexRoute: typeof AppTemplatesIndexRoute;
+  AppAdminHandoverIdRoute: typeof AppAdminHandoverIdRoute;
+  AppDecisionsIdEditRoute: typeof AppDecisionsIdEditRoute;
+  AppGoalsIdEditRoute: typeof AppGoalsIdEditRoute;
+  AppGuidesIdEditRoute: typeof AppGuidesIdEditRoute;
+  AppPromptsIdEditRoute: typeof AppPromptsIdEditRoute;
+  AppPromptsIdFillRoute: typeof AppPromptsIdFillRoute;
+  AppTasksIdEditRoute: typeof AppTasksIdEditRoute;
+  AppTemplatesIdEditRoute: typeof AppTemplatesIdEditRoute;
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1057,9 +1057,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppPromptsIdFillRoute: AppPromptsIdFillRoute,
   AppTasksIdEditRoute: AppTasksIdEditRoute,
   AppTemplatesIdEditRoute: AppTemplatesIdEditRoute,
-}
+};
 
-const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
@@ -1068,7 +1068,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
   VerifyPublicIdRoute: VerifyPublicIdRoute,
-}
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();

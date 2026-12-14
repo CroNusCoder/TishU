@@ -49,6 +49,8 @@ export const ACTIONS = [
   "see_map_overlays",
   "see_map_history",
   "capture",
+  "share_view",
+  "edit_view",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -248,6 +250,10 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   see_map_history: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   // Quick capture (step 3.09): private drafts on your own Captured list. Guests only work on what they're given.
   capture: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  // Step 3.10: anyone can save a view of Tasks for themselves; owners, admins and leads can share one with the team.
+  share_view: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
+  // Changing or deleting a saved view: your own, and owners and admins can tidy any view shared with the team.
+  edit_view: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: themselves },
 };
 
 /** Whether `actor` may do `action` to `resource`. */
