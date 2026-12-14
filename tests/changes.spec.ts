@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Response, test } from "@playwright/test";
 import { e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
@@ -86,11 +86,24 @@ test("coming back to the tab asks at once, and refetches only when something cha
   page.on("request", (r) => {
     if (r.url().endsWith("/api/home")) homeLoads += 1;
   });
+  const polls: Response[] = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/api/changes")) polls.push(r);
+  });
   const backToTab = async () => {
-    const poll = page.waitForResponse((r) => r.url().includes("/api/changes"), { timeout: 5_000 });
-    // What the browser sends when the tab is shown again; TanStack Query listens on window.
-    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    return (await (await poll).json()) as { changed: boolean };
+    // What the browser sends when the tab is shown again; TanStack Query listens on window. A focus that lands while
+    // the previous poll is still being handled joins that poll instead of asking again, so send it again until a
+    // fresh poll goes out. Every poll that answers counts, so a second one can't hide the first.
+    const before = polls.length;
+    for (let attempt = 0; attempt < 20 && polls.length === before; attempt += 1) {
+      await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(250);
+    }
+    const answers = (await Promise.all(polls.slice(before).map((r) => r.json()))) as {
+      changed: boolean;
+    }[];
+    expect(answers.length).toBeGreaterThan(0);
+    return { changed: answers.some((a) => a.changed) };
   };
 
   // Nothing changed: one cheap poll, and the screen isn't loaded again.
