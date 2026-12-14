@@ -66,10 +66,14 @@ test("a signed-out visitor can't reach the screen", async ({ browser }) => {
 test("an admin puts someone in charge of a project", async ({ page }) => {
   const name = `Owned ${Date.now()}`;
   await page.goto("/admin/projects");
-  await page.getByLabel("New project", { exact: true }).fill(name);
+  // Typed only once the list has loaded, so the form can't be reset under the typing.
+  await expect(page.getByTestId("project-row").first()).toBeVisible();
+  const field = page.getByLabel("New project", { exact: true });
+  await field.fill(name);
+  await expect(field).toHaveValue(name);
   await page.getByRole("button", { name: "Add project" }).click();
   const owner = page.getByLabel(`Who is in charge of ${name}`);
-  await expect(owner).toHaveValue("");
+  await expect(owner).toHaveValue("", { timeout: 10_000 });
   const someone = await owner.locator("option").nth(1).getAttribute("value");
   if (!someone) throw new Error("No one to put in charge");
   await owner.selectOption(someone);
