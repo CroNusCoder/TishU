@@ -18,6 +18,8 @@
 | `/api/team` | 15 | 15 |  |
 | `/api/devices` | 25 | 25 |  |
 | `/api/projects/tree` | 70 | 66 | Every project, open and overdue counts per project and person, and who has access. One pass over each; grows with projects and people. |
+| `/api/projects/overlays` | 58 | 54 | Step 3.06, read only while an overlay is on. Every project, open-task counts per project and person, members, guides, this quarter's goals and their links. One pass over each; grows with projects and people. |
+| `/api/shipped` | 35 | 20 |  |
 | `/api/projects/:id` | 14 | 10 |  |
 | `/api/projects/:id/people` | 46 | 42 |  |
 | `/api/tasks?scope=mine` | 48 | 29 |  |

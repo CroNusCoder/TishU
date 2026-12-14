@@ -19,6 +19,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { todayQuery } from "@/lib/checkins";
 import { ProjectDecisions } from "@/components/Decisions";
 import { HealthDot } from "@/components/HealthDot";
+import { OverlayList, overlaysQuery, OverlaySwitch } from "@/components/MapOverlays";
+import { type OverlayChoice, overlayMarks } from "@/lib/map-overlays";
 import { BackIcon, ChevronRightIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
@@ -523,6 +525,16 @@ export function ProjectMap() {
 
   const today = useQuery({ ...todayQuery, enabled: isLaptop });
 
+  // Step 3.06: one overlay at a time, read only while it's on.
+  const seesOverlays = actor ? can(actor, "see_map_overlays") : false;
+  const [overlay, setOverlay] = useState<OverlayChoice>("none");
+  const overlays = useQuery({ ...overlaysQuery, enabled: seesOverlays && overlay !== "none" });
+  const marks = useMemo(
+    () => overlayMarks(overlay, overlays.data, overlays.dataUpdatedAt, timeZone),
+    [overlay, overlays.data, overlays.dataUpdatedAt, timeZone],
+  );
+  const overlaySwitch = seesOverlays && <OverlaySwitch value={overlay} onChange={setOverlay} />;
+
   const roots = useMemo(() => tree.data?.roots ?? [], [tree.data]);
   const now = tasks.dataUpdatedAt;
   const summaries = useMemo(
@@ -588,6 +600,7 @@ export function ProjectMap() {
           </div>
           {dashedHint}
           <Legend />
+          {overlaySwitch}
         </header>
         <div className="px-4 pt-1.5 pb-6">
           {failed && (
@@ -597,6 +610,17 @@ export function ProjectMap() {
           )}
           {empty && <p className="text-base text-muted-foreground">{emptyText}</p>}
           {tree.isPending && <ListSkeleton rows={5} />}
+          {overlay !== "none" && (
+            <div className="pb-3">
+              <OverlayList
+                choice={overlay}
+                data={overlays.data}
+                now={overlays.dataUpdatedAt}
+                timeZone={timeZone}
+                failed={overlays.isError}
+              />
+            </div>
+          )}
           {roots.length > 0 && <FoldList roots={roots} summaries={summaries} now={now} />}
         </div>
       </div>
@@ -617,6 +641,12 @@ export function ProjectMap() {
         </div>
         <Legend />
       </div>
+      {overlaySwitch}
+      {overlays.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Couldn&apos;t load this overlay. Reload to try again.
+        </p>
+      )}
       {failed && (
         <p role="alert" className="text-sm text-danger">
           Couldn&apos;t load the map. Reload to try again.
@@ -634,6 +664,7 @@ export function ProjectMap() {
               <MapCanvas
                 roots={roots}
                 summaries={summaries}
+                marks={marks}
                 selectedId={selected?.id ?? null}
                 onSelect={select}
                 canReorder={canReorder}

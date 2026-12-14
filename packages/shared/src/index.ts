@@ -34,6 +34,7 @@ export * from "./weekly-review";
 export * from "./goals";
 export * from "./decisions";
 export * from "./rhythm";
+export * from "./map-overlays";
 
 import { z } from "zod";
 
