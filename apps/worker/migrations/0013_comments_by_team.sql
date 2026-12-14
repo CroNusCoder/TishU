@@ -1,0 +1,1 @@
+CREATE INDEX `comments_team_created_idx` ON `comments` (`team_id`,`created_at`);

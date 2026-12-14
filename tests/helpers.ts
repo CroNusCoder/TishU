@@ -13,7 +13,8 @@ export function e2eEmail() {
 export async function signIn(page: Page, email: string, { name }: { name?: string } = {}) {
   await page.goto("/signin");
   await chooseGoogleAccount(page, email, { name });
-  await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/welcome");
+  // Owners, admins and leads open on the map; everyone else on their day (step 1.15).
+  await page.waitForURL((url) => ["/", "/map", "/welcome"].includes(url.pathname));
   if (new URL(page.url()).pathname === "/welcome") {
     await page.getByRole("link", { name: "See my tasks" }).click();
     await page.waitForURL((url) => url.pathname === "/");

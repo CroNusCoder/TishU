@@ -1,7 +1,8 @@
+import { startPageFor } from "@tishu/shared";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthLayout } from "@/components/AuthLayout";
 import { InstallCard } from "@/components/InstallCard";
-import { meQuery } from "@/lib/me";
+import { actorOf, meQuery } from "@/lib/me";
 
 type SignInSearch = { error?: string; account?: string; returnTo?: string };
 
@@ -103,7 +104,8 @@ export const Route = createFileRoute("/signin")({
   beforeLoad: async ({ context, search }) => {
     if (search.error) return;
     const me = await context.queryClient.ensureQueryData(meQuery);
-    if (me) throw redirect({ to: "/", replace: true });
+    const actor = actorOf(me);
+    if (actor) throw redirect({ to: startPageFor(actor), replace: true });
   },
   component: SignInScreen,
 });

@@ -102,7 +102,8 @@ test("a lead changes only the branch they are in charge of", async ({ browser, r
   });
   const page = await context.newPage();
   await signIn(page, lead.email);
-  await page.getByRole("heading", { name: "Due soon" }).waitFor();
+  // A lead opens on the map (step 1.15).
+  await page.getByRole("heading", { level: 1, name: /project map/i }).waitFor();
   await page.goto("/team");
   await page.locator("#main").getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");

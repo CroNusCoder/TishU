@@ -21,7 +21,10 @@ async function joinNewMember(
   });
   const page = await context.newPage();
   await signIn(page, email);
-  await page.getByRole("heading", { name: "Due soon" }).waitFor();
+  // Leads open on the map, members on their day (step 1.15).
+  await page
+    .getByRole("heading", { level: 1, name: role === "lead" ? /project map/i : "Due soon" })
+    .waitFor();
   return { name, email, context, page };
 }
 

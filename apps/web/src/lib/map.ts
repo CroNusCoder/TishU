@@ -1,7 +1,8 @@
 import {
-  dueBucket,
-  formatDue,
-  formatIstWeekdayDay,
+  dueBucketIn,
+  formatDueIn,
+  formatZonedWeekdayDay,
+  type HealthLevel,
   type ProjectNode,
   type ProjectPerson,
   type ProjectStatus,
@@ -30,6 +31,22 @@ export const NEXT_TEXT: Record<NextTone, string> = {
   none: "text-muted-foreground",
 };
 
+/** The health dot on each box (step 1.15). The words beside it, never the colour alone, say what it means. */
+export const HEALTH_DOT: Record<HealthLevel, string> = {
+  red: "bg-danger",
+  amber: "bg-warn",
+  green: "bg-ok",
+  grey: "bg-muted-foreground",
+};
+
+/** The "why this colour" panel. */
+export const HEALTH_PANEL: Record<HealthLevel, string> = {
+  red: "bg-danger-soft text-danger",
+  amber: "bg-warn-soft text-warn",
+  green: "bg-ok-soft text-ok",
+  grey: "bg-muted text-secondary-foreground",
+};
+
 export type BranchSummary = {
   /** Everyone with a task in this project or under it. */
   people: ProjectPerson[];
@@ -48,7 +65,7 @@ export function branchIds(node: ProjectNode): string[] {
 }
 
 /** "Next: MCQs · today, 9 PM", from the soonest open task. Done tasks don't count. */
-function nextLine(tasks: TaskSummary[], now: number): BranchSummary["next"] {
+function nextLine(tasks: TaskSummary[], now: number, timeZone: string): BranchSummary["next"] {
   const soonest = tasks
     .filter((task) => task.status !== "done" && task.dueAt !== null)
     .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0))[0];
@@ -56,22 +73,32 @@ function nextLine(tasks: TaskSummary[], now: number): BranchSummary["next"] {
     const open = tasks.filter((task) => task.status !== "done");
     return { text: open.length > 0 ? `${open.length} open` : "Nothing open", tone: "none" };
   }
-  const bucket = dueBucket(soonest.dueAt, now);
+  const bucket = dueBucketIn(soonest.dueAt, now, timeZone);
   if (bucket === "overdue") return { text: `Overdue: ${soonest.title}`, tone: "overdue" };
   if (bucket === "today") {
-    return { text: `Next: ${soonest.title} · ${formatDue(soonest.dueAt, now)}`, tone: "today" };
+    return {
+      text: `Next: ${soonest.title} · ${formatDueIn(soonest.dueAt, now, timeZone)}`,
+      tone: "today",
+    };
   }
   return {
-    text: `Next: ${soonest.title} · ${formatIstWeekdayDay(soonest.dueAt)}`,
+    text: `Next: ${soonest.title} · ${formatZonedWeekdayDay(soonest.dueAt, timeZone)}`,
     tone: "later",
   };
 }
 
-/** A project this member isn't on: only the counts, as a task's title would give away what's inside. */
-function countsLine({ open, overdue }: ProjectNode): BranchSummary["next"] {
-  if (open === 0) return { text: "Nothing open", tone: "none" };
-  if (overdue === 0) return { text: `${open} open`, tone: "none" };
-  return { text: `${open} open · ${overdue} overdue`, tone: "overdue" };
+/**
+ * A project this member isn't on: the counts and the next deadline's day, as a task's title would give away what's
+ * inside.
+ */
+function countsLine({ open, overdue, nextDueAt }: ProjectNode, timeZone: string) {
+  if (open === 0) return { text: "Nothing open", tone: "none" } as const;
+  if (overdue > 0) return { text: `${open} open · ${overdue} overdue`, tone: "overdue" } as const;
+  if (nextDueAt === null) return { text: `${open} open`, tone: "none" } as const;
+  return {
+    text: `${open} open · next ${formatZonedWeekdayDay(nextDueAt, timeZone)}`,
+    tone: "none",
+  } as const;
 }
 
 /** Access covers everything under a project, so only the projects above someone's own can have their work further down. */
@@ -94,7 +121,12 @@ export function openAtFirst(roots: ProjectNode[]) {
 }
 
 /** What each project's box shows, rolled up through its branch. */
-export function summarise(roots: ProjectNode[], tasks: TaskSummary[], now: number) {
+export function summarise(
+  roots: ProjectNode[],
+  tasks: TaskSummary[],
+  now: number,
+  timeZone: string,
+) {
   const byProject = new Map<string, TaskSummary[]>();
   for (const task of tasks) {
     byProject.set(task.projectId, [...(byProject.get(task.projectId) ?? []), task]);
@@ -103,14 +135,14 @@ export function summarise(roots: ProjectNode[], tasks: TaskSummary[], now: numbe
   const summaries = new Map<string, BranchSummary>();
   for (const node of flatten(roots)) {
     if (!node.canContribute) {
-      summaries.set(node.id, { people: node.people, tasks: [], next: countsLine(node) });
+      summaries.set(node.id, { people: node.people, tasks: [], next: countsLine(node, timeZone) });
       continue;
     }
     const inBranch = branchIds(node).flatMap((id) => byProject.get(id) ?? []);
     summaries.set(node.id, {
       people: node.people,
       tasks: inBranch,
-      next: nextLine(inBranch, now),
+      next: nextLine(inBranch, now, timeZone),
     });
   }
   return summaries;
@@ -123,6 +155,14 @@ export const peopleLine = (people: { name: string }[]) =>
         .slice(0, 3)
         .map((person) => person.name.split(/\s+/)[0])
         .join(", ") + (people.length > 3 ? ` +${people.length - 3}` : "");
+
+/** A box's second line: who is in charge first, then the others on it. */
+export function boxPeopleLine(ownerName: string | null, people: { name: string }[]) {
+  if (ownerName === null) return peopleLine(people);
+  const first = ownerName.split(/\s+/)[0];
+  const others = people.filter((person) => person.name !== ownerName);
+  return others.length === 0 ? `${first} leads` : `${first} leads · ${peopleLine(others)}`;
+}
 
 /** The names above a project, from the top down. */
 export function ancestors(roots: ProjectNode[], id: string): string[] {

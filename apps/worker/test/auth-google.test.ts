@@ -165,7 +165,8 @@ describe("GET /api/auth/google/callback", () => {
     await googleSignIn(email, { sub: "sub-later" });
 
     const again = await googleSignIn(fresh("renamed"), { sub: "sub-later" });
-    expect(again.location).toBe("/");
+    // With nowhere asked for, the app opens on their start page, which the web app picks by role.
+    expect(again.location).toBe("/?from=start");
     expect((await me(again.session)).body?.member.id).toBe(id);
     expect(await db().select().from(users).where(eq(users.googleSub, "sub-later"))).toHaveLength(1);
   });
@@ -188,7 +189,7 @@ describe("GET /api/auth/google/callback", () => {
       "tasks",
     ]) {
       const result = await googleSignIn(email, { sub: "sub-return", returnTo });
-      expect(result.location, returnTo).toBe("/");
+      expect(result.location, returnTo).toBe("/?from=start");
     }
   });
 

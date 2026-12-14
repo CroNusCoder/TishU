@@ -28,7 +28,7 @@ test.describe("on the built app", () => {
     expect(manifest).toMatchObject({
       name: "TishU",
       display: "standalone",
-      start_url: "/",
+      start_url: "/?from=start",
       background_color: "#FBFBFA",
       theme_color: "#FBFBFA",
     });

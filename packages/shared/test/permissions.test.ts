@@ -9,6 +9,7 @@ import {
   type Resource,
   ROLES,
   type Role,
+  startPageFor,
   type TeamSettings,
 } from "../src";
 
@@ -365,6 +366,8 @@ const CASES: Case[] = [
 
   // Read the audit log: owner and admin.
   ...all("read_audit_log", { owner: T, admin: T, lead: F, member: F, guest: F }, "the log"),
+  // Step 1.15: the whole tree on the map. Members and guests see only their own part of it.
+  ...all("see_whole_map", { owner: T, admin: T, lead: T, member: F, guest: F }, "the map"),
 
   // Prompts (team setting, default on, used from step 2.04).
   ...all(
@@ -434,6 +437,16 @@ describe("can()", () => {
         can(guest, action, { projectId: MINE, assigneeId: ME, createdBy: ME, part: "status" }),
       ).toBe(false);
     }
+  });
+});
+
+describe("startPageFor", () => {
+  it("opens the map for people who look after branches, and their day for everyone else", () => {
+    expect(startPageFor(actor("owner"))).toBe("/map");
+    expect(startPageFor(actor("admin"))).toBe("/map");
+    expect(startPageFor(actor("lead"))).toBe("/map");
+    expect(startPageFor(actor("member"))).toBe("/");
+    expect(startPageFor(actor("guest"))).toBe("/");
   });
 });
 
