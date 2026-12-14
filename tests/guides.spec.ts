@@ -15,7 +15,12 @@ async function codingLab(request: APIRequestContext) {
 const madeProjects: string[] = [];
 test.afterEach(async ({ request }) => {
   for (const id of madeProjects.splice(0)) {
-    await request.post(`/api/projects/${id}/archive`, { headers: ORIGIN });
+    // The API takes JSON bodies only, so even an empty one says so.
+    const archived = await request.post(`/api/projects/${id}/archive`, {
+      headers: ORIGIN,
+      data: {},
+    });
+    expect(archived.ok()).toBe(true);
   }
 });
 
@@ -46,7 +51,9 @@ test("a guide written in the library shows on a task below its project, folded o
   await page.getByRole("link", { name: "Guides" }).click();
   await expect(page.getByRole("heading", { name: "Guides", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "New", exact: true }).click();
-  await page.getByLabel("Title").fill(title);
+  // Wait for the form: the list's "Search guides by title" box also answers to "Title".
+  await expect(page.getByRole("heading", { name: "New guide" })).toBeVisible();
+  await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Where it belongs").selectOption({ label: lab.name });
   await page
     .getByRole("textbox", { name: "Guide", exact: true })
@@ -68,12 +75,15 @@ test("a guide written in the library shows on a task below its project, folded o
   await expect(preview.locator("strong", { hasText: "all" })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "tmp/guide-1280-preview.png" });
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel("Where it belongs")).toHaveValue(lab.id);
   await page.getByRole("button", { name: "Add guide" }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByTestId("guide-version")).toHaveCount(1);
 
   // A second save is a new version, and the first can be read again.
   await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Edit guide" })).toBeVisible();
   await page
     .getByRole("textbox", { name: "Guide", exact: true })
     .fill("## Before you start\n\nAsk in #code first.");
