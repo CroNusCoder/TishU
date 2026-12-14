@@ -208,7 +208,7 @@ function AdminLinks() {
     <section className="flex max-w-md flex-col gap-2.5">
       <h2 className={sectionTitle}>Admin</h2>
       <div className={`${card} p-3.5`}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Link to="/admin" className={button}>
             Members
           </Link>
@@ -217,6 +217,9 @@ function AdminLinks() {
           </Link>
           <Link to="/map" className={button}>
             Project map
+          </Link>
+          <Link to="/certificates/new" className={button}>
+            Issue a certificate
           </Link>
         </div>
       </div>
@@ -458,6 +461,14 @@ export function Team() {
                 <p role="alert" className="text-sm text-danger">
                   {revokeError}
                 </p>
+              )}
+              {yourRole !== undefined && yourRole !== "guest" && (
+                <Link
+                  to="/certificates"
+                  className="flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-base font-semibold text-foreground no-underline hover:text-foreground"
+                >
+                  Certificates and portfolio
+                </Link>
               )}
             </section>
           )}

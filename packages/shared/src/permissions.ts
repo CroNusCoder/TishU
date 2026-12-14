@@ -30,6 +30,9 @@ export const ACTIONS = [
   "tag_skills",
   "see_skill_counts",
   "see_skill_grid",
+  "issue_certificates",
+  "see_certificates",
+  "manage_portfolio",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -170,6 +173,23 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   tag_skills: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   see_skill_counts: { owner: yes, admin: yes, lead: yes, member: themselves, guest: no },
   see_skill_grid: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
+  // Certificates and letters (step 2.11) speak for the team, so owners and admins issue, revoke and hide them. Each
+  // person sees their own; a portfolio is theirs alone to turn on or off.
+  issue_certificates: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  see_certificates: {
+    owner: yes,
+    admin: yes,
+    lead: themselves,
+    member: themselves,
+    guest: themselves,
+  },
+  manage_portfolio: {
+    owner: themselves,
+    admin: themselves,
+    lead: themselves,
+    member: themselves,
+    guest: themselves,
+  },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

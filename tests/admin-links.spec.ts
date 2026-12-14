@@ -56,7 +56,12 @@ test.describe("on a phone", () => {
     const section = page.locator("section", {
       has: page.getByRole("heading", { name: "Admin", exact: true }),
     });
-    await expect(section.getByRole("link")).toHaveText(["Members", "Projects", "Project map"]);
+    await expect(section.getByRole("link")).toHaveText([
+      "Members",
+      "Projects",
+      "Project map",
+      "Issue a certificate",
+    ]);
     for (const link of await section.getByRole("link").all()) {
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }

@@ -15,6 +15,8 @@ import { limitByIp, limitBySession, limitPublic } from "./lib/rate-limit";
 import { logout, me, signOut } from "./routes/auth";
 import { google } from "./routes/google";
 import { changes } from "./routes/changes";
+import { certificates, findPortfolio, portfolio, publicPages } from "./routes/certificates";
+import { getDb } from "./db/client";
 import { availability } from "./routes/availability";
 import { checkins } from "./routes/checkins";
 import { devices } from "./routes/devices";
@@ -99,7 +101,10 @@ app.use("/api/*", (c, next) =>
 );
 app.use("/api/*", writeGuard);
 const isPublic = (path: string) =>
-  PUBLIC_PATHS.includes(path) || path.startsWith("/api/auth/") || path.startsWith("/api/clip/");
+  PUBLIC_PATHS.includes(path) ||
+  path.startsWith("/api/auth/") ||
+  path.startsWith("/api/clip/") ||
+  path.startsWith("/api/public/");
 app.use("/api/*", (c, next) =>
   isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
 );
@@ -128,6 +133,9 @@ app.route("/api/checkins", checkins);
 app.route("/api/availability", availability);
 app.route("/api/templates", templates);
 app.route("/api/skills", skillRoutes);
+app.route("/api/certificates", certificates);
+app.route("/api/portfolio", portfolio);
+app.route("/api/public", publicPages);
 app.route("/api/waitlist", waitlist);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
@@ -159,7 +167,32 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
   if (url.pathname === "/f" || url.pathname.startsWith("/f/")) {
     return withPageHeaders(new Response("Not found", { status: 404 }), env.ENVIRONMENT === "local");
   }
-  return withPageHeaders(await env.ASSETS.fetch(request), env.ENVIRONMENT === "local");
+  const page = withPageHeaders(await env.ASSETS.fetch(request), env.ENVIRONMENT === "local");
+  return (await keepOutOfSearch(url, env)) ? withRobotsNoindex(page) : page;
+}
+
+/**
+ * Step 2.11: verify pages are never indexed, and a portfolio only when its owner allows it. The page itself also says
+ * so, but search engines read this header without running the app.
+ */
+async function keepOutOfSearch(url: URL, env: Env) {
+  if (url.pathname.startsWith("/verify/")) return true;
+  const portfolio = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
+  if (!portfolio) return false;
+  let handle: string;
+  try {
+    handle = decodeURIComponent(portfolio[1] ?? "");
+  } catch {
+    return true;
+  }
+  const owner = await findPortfolio(getDb(env), handle).catch(() => null);
+  return owner?.indexable !== true;
+}
+
+function withRobotsNoindex(res: Response) {
+  const headers = new Headers(res.headers);
+  headers.set("X-Robots-Tag", "noindex");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
 export default { fetch: route, scheduled } satisfies ExportedHandler<Env>;

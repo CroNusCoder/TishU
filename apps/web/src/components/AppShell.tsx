@@ -96,7 +96,7 @@ function Sidebar() {
   const isAdmin = me !== null && isManager(me.member.role);
 
   return (
-    <aside className="hidden w-[220px] flex-none flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
+    <aside className="hidden w-[220px] flex-none print:hidden flex-col gap-6 overflow-y-auto border-r border-border bg-card px-4 py-6 md:flex">
       <div className="flex flex-col gap-0.5 px-2">
         <div className="flex items-center gap-2.5">
           <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
@@ -161,7 +161,7 @@ function BottomTabs() {
   return (
     <nav
       aria-label="Main"
-      className="flex flex-none border-t border-border bg-card px-1.5 pt-1.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:hidden"
+      className="flex flex-none border-t border-border bg-card px-1.5 pt-1.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:hidden print:hidden"
     >
       {TAB_ITEMS.map((item) => (
         <TabLink key={item.to} item={item} />
@@ -174,7 +174,7 @@ export function AppShell() {
   // Quick Send has this shell too and works signed out, so there may be nobody to poll for.
   useChangePolling(useMe() !== null);
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row">
+    <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row print:block print:h-auto">
       <a
         href="#main"
         onClick={(event) => {
@@ -186,7 +186,11 @@ export function AppShell() {
         Skip to content
       </a>
       <Sidebar />
-      <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
+      >
         <Outlet />
       </main>
       <BottomTabs />

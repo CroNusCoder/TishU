@@ -21,7 +21,12 @@ import { Route as AppNotificationsRouteImport } from './routes/_app/notification
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
+import { Route as PHandleRouteImport } from './routes/p.$handle'
+import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
+import { Route as AppCertificatesIndexRouteImport } from './routes/_app/certificates.index'
+import { Route as AppCertificatesIdRouteImport } from './routes/_app/certificates.$id'
+import { Route as AppCertificatesNewRouteImport } from './routes/_app/certificates.new'
 import { Route as AppGuidesIndexRouteImport } from './routes/_app/guides.index'
 import { Route as AppGuidesIdRouteImport } from './routes/_app/guides.$id'
 import { Route as AppGuidesNewRouteImport } from './routes/_app/guides.new'
@@ -99,9 +104,34 @@ const AppTeamRoute = AppTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
+const PHandleRoute = PHandleRouteImport.update({
+  id: '/p/$handle',
+  path: '/p/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyPublicIdRoute = VerifyPublicIdRouteImport.update({
+  id: '/verify/$publicId',
+  path: '/verify/$publicId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
   id: '/admin_/projects',
   path: '/admin/projects',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCertificatesIndexRoute = AppCertificatesIndexRouteImport.update({
+  id: '/certificates/',
+  path: '/certificates/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCertificatesIdRoute = AppCertificatesIdRouteImport.update({
+  id: '/certificates/$id',
+  path: '/certificates/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCertificatesNewRoute = AppCertificatesNewRouteImport.update({
+  id: '/certificates/new',
+  path: '/certificates/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGuidesIndexRoute = AppGuidesIndexRouteImport.update({
@@ -202,7 +232,11 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
+  '/p/$handle': typeof PHandleRoute
+  '/verify/$publicId': typeof VerifyPublicIdRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/certificates/$id': typeof AppCertificatesIdRoute
+  '/certificates/new': typeof AppCertificatesNewRoute
   '/guides/$id': typeof AppGuidesIdRoute
   '/guides/new': typeof AppGuidesNewRoute
   '/prompts/$id': typeof AppPromptsIdRoute
@@ -211,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
   '/templates/new': typeof AppTemplatesNewRoute
+  '/certificates/': typeof AppCertificatesIndexRoute
   '/guides/': typeof AppGuidesIndexRoute
   '/prompts/': typeof AppPromptsIndexRoute
   '/tasks/': typeof AppTasksIndexRoute
@@ -232,8 +267,12 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/send': typeof AppSendRoute
   '/team': typeof AppTeamRoute
+  '/p/$handle': typeof PHandleRoute
+  '/verify/$publicId': typeof VerifyPublicIdRoute
   '/': typeof AppIndexRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/certificates/$id': typeof AppCertificatesIdRoute
+  '/certificates/new': typeof AppCertificatesNewRoute
   '/guides/$id': typeof AppGuidesIdRoute
   '/guides/new': typeof AppGuidesNewRoute
   '/prompts/$id': typeof AppPromptsIdRoute
@@ -242,6 +281,7 @@ export interface FileRoutesByTo {
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
   '/templates/new': typeof AppTemplatesNewRoute
+  '/certificates': typeof AppCertificatesIndexRoute
   '/guides': typeof AppGuidesIndexRoute
   '/prompts': typeof AppPromptsIndexRoute
   '/tasks': typeof AppTasksIndexRoute
@@ -265,8 +305,12 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/send': typeof AppSendRoute
   '/_app/team': typeof AppTeamRoute
+  '/p/$handle': typeof PHandleRoute
+  '/verify/$publicId': typeof VerifyPublicIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin_/projects': typeof AppAdminProjectsRoute
+  '/_app/certificates/$id': typeof AppCertificatesIdRoute
+  '/_app/certificates/new': typeof AppCertificatesNewRoute
   '/_app/guides/$id': typeof AppGuidesIdRoute
   '/_app/guides/new': typeof AppGuidesNewRoute
   '/_app/prompts/$id': typeof AppPromptsIdRoute
@@ -275,6 +319,7 @@ export interface FileRoutesById {
   '/_app/tasks/calendar': typeof AppTasksCalendarRoute
   '/_app/tasks/new': typeof AppTasksNewRoute
   '/_app/templates/new': typeof AppTemplatesNewRoute
+  '/_app/certificates/': typeof AppCertificatesIndexRoute
   '/_app/guides/': typeof AppGuidesIndexRoute
   '/_app/prompts/': typeof AppPromptsIndexRoute
   '/_app/tasks/': typeof AppTasksIndexRoute
@@ -299,7 +344,11 @@ export interface FileRouteTypes {
     | '/search'
     | '/send'
     | '/team'
+    | '/p/$handle'
+    | '/verify/$publicId'
     | '/admin/projects'
+    | '/certificates/$id'
+    | '/certificates/new'
     | '/guides/$id'
     | '/guides/new'
     | '/prompts/$id'
@@ -308,6 +357,7 @@ export interface FileRouteTypes {
     | '/tasks/calendar'
     | '/tasks/new'
     | '/templates/new'
+    | '/certificates/'
     | '/guides/'
     | '/prompts/'
     | '/tasks/'
@@ -329,8 +379,12 @@ export interface FileRouteTypes {
     | '/search'
     | '/send'
     | '/team'
+    | '/p/$handle'
+    | '/verify/$publicId'
     | '/'
     | '/admin/projects'
+    | '/certificates/$id'
+    | '/certificates/new'
     | '/guides/$id'
     | '/guides/new'
     | '/prompts/$id'
@@ -339,6 +393,7 @@ export interface FileRouteTypes {
     | '/tasks/calendar'
     | '/tasks/new'
     | '/templates/new'
+    | '/certificates'
     | '/guides'
     | '/prompts'
     | '/tasks'
@@ -361,8 +416,12 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/send'
     | '/_app/team'
+    | '/p/$handle'
+    | '/verify/$publicId'
     | '/_app/'
     | '/_app/admin_/projects'
+    | '/_app/certificates/$id'
+    | '/_app/certificates/new'
     | '/_app/guides/$id'
     | '/_app/guides/new'
     | '/_app/prompts/$id'
@@ -371,6 +430,7 @@ export interface FileRouteTypes {
     | '/_app/tasks/calendar'
     | '/_app/tasks/new'
     | '/_app/templates/new'
+    | '/_app/certificates/'
     | '/_app/guides/'
     | '/_app/prompts/'
     | '/_app/tasks/'
@@ -386,6 +446,8 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   SigninRoute: typeof SigninRoute
   WelcomeRoute: typeof WelcomeRoute
+  PHandleRoute: typeof PHandleRoute
+  VerifyPublicIdRoute: typeof VerifyPublicIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -474,11 +536,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/p/$handle': {
+      id: '/p/$handle'
+      path: '/p/$handle'
+      fullPath: '/p/$handle'
+      preLoaderRoute: typeof PHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify/$publicId': {
+      id: '/verify/$publicId'
+      path: '/verify/$publicId'
+      fullPath: '/verify/$publicId'
+      preLoaderRoute: typeof VerifyPublicIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/admin_/projects': {
       id: '/_app/admin_/projects'
       path: '/admin/projects'
       fullPath: '/admin/projects'
       preLoaderRoute: typeof AppAdminProjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/certificates/': {
+      id: '/_app/certificates/'
+      path: '/certificates'
+      fullPath: '/certificates/'
+      preLoaderRoute: typeof AppCertificatesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/certificates/$id': {
+      id: '/_app/certificates/$id'
+      path: '/certificates/$id'
+      fullPath: '/certificates/$id'
+      preLoaderRoute: typeof AppCertificatesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/certificates/new': {
+      id: '/_app/certificates/new'
+      path: '/certificates/new'
+      fullPath: '/certificates/new'
+      preLoaderRoute: typeof AppCertificatesNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/guides/': {
@@ -614,6 +711,8 @@ interface AppRouteChildren {
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminProjectsRoute: typeof AppAdminProjectsRoute
+  AppCertificatesIdRoute: typeof AppCertificatesIdRoute
+  AppCertificatesNewRoute: typeof AppCertificatesNewRoute
   AppGuidesIdRoute: typeof AppGuidesIdRoute
   AppGuidesNewRoute: typeof AppGuidesNewRoute
   AppPromptsIdRoute: typeof AppPromptsIdRoute
@@ -622,6 +721,7 @@ interface AppRouteChildren {
   AppTasksCalendarRoute: typeof AppTasksCalendarRoute
   AppTasksNewRoute: typeof AppTasksNewRoute
   AppTemplatesNewRoute: typeof AppTemplatesNewRoute
+  AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute
   AppGuidesIndexRoute: typeof AppGuidesIndexRoute
   AppPromptsIndexRoute: typeof AppPromptsIndexRoute
   AppTasksIndexRoute: typeof AppTasksIndexRoute
@@ -644,6 +744,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminProjectsRoute: AppAdminProjectsRoute,
+  AppCertificatesIdRoute: AppCertificatesIdRoute,
+  AppCertificatesNewRoute: AppCertificatesNewRoute,
   AppGuidesIdRoute: AppGuidesIdRoute,
   AppGuidesNewRoute: AppGuidesNewRoute,
   AppPromptsIdRoute: AppPromptsIdRoute,
@@ -652,6 +754,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksCalendarRoute: AppTasksCalendarRoute,
   AppTasksNewRoute: AppTasksNewRoute,
   AppTemplatesNewRoute: AppTemplatesNewRoute,
+  AppCertificatesIndexRoute: AppCertificatesIndexRoute,
   AppGuidesIndexRoute: AppGuidesIndexRoute,
   AppPromptsIndexRoute: AppPromptsIndexRoute,
   AppTasksIndexRoute: AppTasksIndexRoute,
@@ -669,6 +772,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   SigninRoute: SigninRoute,
   WelcomeRoute: WelcomeRoute,
+  PHandleRoute: PHandleRoute,
+  VerifyPublicIdRoute: VerifyPublicIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

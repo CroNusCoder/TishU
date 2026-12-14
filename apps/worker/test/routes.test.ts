@@ -154,6 +154,39 @@ const ROUTES: Record<string, { access: Access; rule: string }> = {
     access: "session",
     rule: 'can("create_task") for someone else in a project they can see',
   },
+  "GET /api/certificates": {
+    access: "session",
+    rule: 'the team\'s for can("issue_certificates"), otherwise their own',
+  },
+  "GET /api/certificates/settings": { access: "session", rule: 'can("issue_certificates")' },
+  "PUT /api/certificates/settings": { access: "session", rule: 'can("issue_certificates")' },
+  "GET /api/certificates/facts": {
+    access: "session",
+    rule: 'can("issue_certificates"); a non-guest member of the team',
+  },
+  "POST /api/certificates": {
+    access: "session",
+    rule: 'can("issue_certificates"); facts worked out on the server; tasks must be their approved work',
+  },
+  "GET /api/certificates/:id": {
+    access: "session",
+    rule: 'the team\'s; can("see_certificates", memberId)',
+  },
+  "POST /api/certificates/:id/revoke": { access: "session", rule: 'can("issue_certificates")' },
+  "PATCH /api/certificates/:id": {
+    access: "session",
+    rule: 'can("issue_certificates"); task titles can only be removed',
+  },
+  "GET /api/portfolio": { access: "session", rule: 'can("manage_portfolio", themselves)' },
+  "PUT /api/portfolio": { access: "session", rule: 'can("manage_portfolio", themselves)' },
+  "GET /api/public/verify/:publicId": {
+    access: "public",
+    rule: "128-bit public id; who, role, dates and valid or revoked only; no emails",
+  },
+  "GET /api/public/portfolio/:handle": {
+    access: "public",
+    rule: "only when its owner turned it on; no revoked or hidden items; no emails",
+  },
 };
 
 /** Middleware entries, not routes. */

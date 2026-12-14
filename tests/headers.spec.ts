@@ -41,6 +41,7 @@ test.describe("on the built app", () => {
       ["/prompts", "Prompts"],
       ["/team", "Team"],
       ["/map", "Project map"],
+      ["/certificates", "Certificates"],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: ready }).first()).toBeVisible();
