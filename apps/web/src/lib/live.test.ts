@@ -1,4 +1,4 @@
-import { LIVE_CLOSE } from "@tishu/shared";
+import { LIVE_CLOSE, LIVE_SIGNED_OUT } from "@tishu/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POLL_MS } from "./changes";
 import {
@@ -142,6 +142,23 @@ describe("the live socket", () => {
       vi.advanceTimersByTime(1);
       expect(sockets).toHaveLength(2);
     }
+  });
+
+  it("on the room's signed-out message, gives up the socket, asks the API at once and waits a minute", () => {
+    const { sockets, changes, states, latest } = setUp();
+    latest().up();
+    latest().say(LIVE_SIGNED_OUT);
+    expect(latest().closedWith).toBe(LIVE_CLOSE.signedOut);
+    expect(changes).toHaveLength(1);
+    expect(states.at(-1)).toBe(false);
+    // The close frame may still come, or never: either way nothing more happens.
+    latest().drop(LIVE_CLOSE.signedOut);
+    vi.advanceTimersByTime(REFRESH_DELAY_MS);
+    expect(changes).toHaveLength(1);
+    vi.advanceTimersByTime(MAX_RETRY_MS - REFRESH_DELAY_MS - 1);
+    expect(sockets).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(2);
   });
 
   it("tries again at once when the tab comes back, and stops cleanly", () => {

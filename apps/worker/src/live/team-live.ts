@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { LIVE_CLOSE, LIVE_PING, LIVE_PONG, type LiveEvent } from "@tishu/shared";
+import { LIVE_CLOSE, LIVE_PING, LIVE_PONG, LIVE_SIGNED_OUT, type LiveEvent } from "@tishu/shared";
 import { liveSessions } from "../auth/sessions";
 import { getDb } from "../db/client";
 import { log } from "../lib/log";
@@ -76,7 +76,7 @@ export class TeamLive extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = readAttachment(socket);
       if (!attachment || (attachment.endsOn !== null && attachment.endsOn <= now)) {
-        closeSocket(socket, LIVE_CLOSE.signedOut);
+        signOutSocket(socket);
         continue;
       }
       try {
@@ -107,7 +107,7 @@ export class TeamLive extends DurableObject<Env> {
       const attachment = attachments[index];
       const endsOn = attachment ? alive.get(attachment.sessionId) : undefined;
       if (!attachment || endsOn === undefined) {
-        closeSocket(socket, LIVE_CLOSE.signedOut);
+        signOutSocket(socket);
         closed += 1;
         return;
       }
@@ -131,7 +131,7 @@ export class TeamLive extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = readAttachment(socket);
       if (!attachment || (attachment.endsOn !== null && attachment.endsOn <= now)) {
-        closeSocket(socket, LIVE_CLOSE.signedOut);
+        signOutSocket(socket);
       } else if (attachment.endsOn !== null && (next === null || attachment.endsOn < next)) {
         next = attachment.endsOn;
       }
@@ -173,6 +173,16 @@ function readAttachment(socket: WebSocket): Attachment | null {
     sessionId: a.sessionId,
     endsOn: typeof a.endsOn === "number" ? a.endsOn : null,
   };
+}
+
+/** Tells the tab it was signed out, then closes. The message lets the tab act even if the close frame is lost. */
+function signOutSocket(socket: WebSocket) {
+  try {
+    socket.send(LIVE_SIGNED_OUT);
+  } catch {
+    // Already closing.
+  }
+  closeSocket(socket, LIVE_CLOSE.signedOut);
 }
 
 function closeSocket(socket: WebSocket, code: number) {
