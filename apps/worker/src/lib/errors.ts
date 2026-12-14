@@ -4,6 +4,8 @@
  */
 const MESSAGES: Record<string, string> = {
   bad_json: "That request couldn't be read. Try again.",
+  read_only:
+    "TishU is read-only for a short while, so changes can't be saved. You can still look at everything.",
   bad_request: "Something in that request isn't right. Check it and try again.",
   bad_data: "Something in that request isn't right. Check it and try again.",
   bad_move: "That can't be moved there.",

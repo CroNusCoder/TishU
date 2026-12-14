@@ -1,5 +1,54 @@
 # Load test report
 
+## Step 2.14 · Rows read by each screen (Dec 2026)
+
+**Measured by `apps/worker/test/rows-per-endpoint.test.ts`, which runs on every change.** It loads the seeded sample team (`pnpm db:seed`: 5 people, 9 projects, 11 tasks, 7 skills) and calls each screen's endpoint once, as the owner, who sees the most, and as an intern. The number is D1's own `rows_read`, the one the free plan's 5 million a day counts, including the session check.
+
+**One fix.** The skills list read every tag in the team once for every skill, so it grew with skills × tags: 167 rows here, and thousands for a busy team. Two-column indexes on task tags (migration 0022) make it grow with tags only (90 here), and a task's page now finds its own tags by key. A test adds 120 tags and checks each adds at most 4 rows to the list and nothing to another task's page.
+
+**The rest are explained, not fixed.** Every endpoint over 50 reads a whole-team list or total in one pass, so it grows in step with the team rather than faster. The test holds each to a ceiling of about 1.5 times today's reading, so a change that makes one worse fails the build.
+
+| Endpoint | Owner | Intern | Why over 50 |
+| --- | ---: | ---: | --- |
+| `/api/me` | 21 | 10 |  |
+| `/api/changes?since=1` | 3 | 4 |  |
+| `/api/home` | 16 | 19 |  |
+| `/api/notifications` | 5 | 5 |  |
+| `/api/notifications/unread` | 4 | 4 |  |
+| `/api/team` | 15 | 15 |  |
+| `/api/devices` | 25 | 25 |  |
+| `/api/projects/tree` | 70 | 66 | Every project, open and overdue counts per project and person, and who has access. One pass over each; grows with projects and people. |
+| `/api/projects/:id` | 14 | 10 |  |
+| `/api/projects/:id/people` | 46 | 42 |  |
+| `/api/tasks?scope=mine` | 48 | 29 |  |
+| `/api/tasks?scope=everyone` | 80 | 29 | The team's task list itself: about one row per task plus its project and assignee. |
+| `/api/tasks/:id` | 87 | 82 | 19 small reads for one page (task, checklist, comments, files, guides, tags, path, who may take it). Only "who may take it" reads the whole team, once. |
+| `/api/search?q=problem` | 69 | 31 | The matches, then each matching task's row. Capped by the result limit. |
+| `/api/prompts` | 55 | 25 | The prompts with their current version, plus how many visible tasks use each. |
+| `/api/guides` | 14 | 10 |  |
+| `/api/templates` | 37 | 33 |  |
+| `/api/checkins/today` | 21 | 36 |  |
+| `/api/handover/wrap-up` | 10 | 10 |  |
+| `/api/team/health` | 3 | – |  |
+| `/api/members` | 59 | – | Admin screen: every member, their project grants and their session counts. |
+| `/api/members/options` | 22 | – |  |
+| `/api/members/:id/handover` | 72 | – | The person's open work and owned branches, plus everyone who may take each piece. |
+| `/api/projects/owners` | 14 | – |  |
+| `/api/availability?from=<day>&to=<day>` | 6 | – |  |
+| `/api/skills` | 90 | – | Every skill with a count of visible tasks tagged with it. Was 167 before this step's index fix. |
+| `/api/skills/map` | 91 | – | Everyone's top skills, from the team's approved, tagged tasks. |
+| `/api/skills/people/:id` | 66 | – | One person's skills, from the team's approved, tagged tasks. |
+| `/api/handover/:id` | 52 | – | The person's open work, reviews and owned branches. |
+| `/api/certificates` | 5 | – |  |
+| `/api/certificates/settings` | 5 | – |  |
+| `/api/certificates/facts?memberId=:id` | 74 | – | Counts and highlights from one person's finished tasks, for the certificate form. |
+
+**Against the daily limit.** The heaviest screen, a task's page, reads under 100 rows. Even 15 people opening 300 task pages each in a day would read about 450,000 rows, under a tenth of the 5 million.
+
+**Not run in this step: the 10-minute run on staging.** `pnpm load-test` signs in with the local-only dev sign-in, and staging uses Google, which a script can't. Running it against staging needs a test path for sign-in first; until then it runs against `pnpm dev` and the figures below, from 1 Nov, are the last staging run.
+
+## Staging run, 1 Nov 2026
+
 **Run on staging, 1 Nov 2026, 16:05–16:17 IST (10:35–10:47 UTC).** 15 test members used the app normally for 10 minutes, and an admin added a task every 2 minutes. Tool: `pnpm load-test`.
 
 **Result: no failures, and well inside the free plan for this run.** The one thing to watch is daily use: if 15 people worked at this pace for 8 hours straight, requests and rows written would both get close to the free limits. Real use should be much lighter, but this test can't prove that. See [Limits](#against-the-free-plans-limits).

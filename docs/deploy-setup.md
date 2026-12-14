@@ -29,8 +29,9 @@ The rate limits (step 1.08) use Cloudflare's rate-limiting binding, set up by th
 tell Claude Code, which will move the limits to a small Durable Object instead.
 
 For a brand-new environment the full list is `wrangler d1 create`, `wrangler r2 bucket create` and
-`wrangler kv namespace create` for `DB`, `FILES`, `CLIPS` and `CACHE`. The weekly backups also use a private bucket,
-`tishu-backups`, which the Worker never touches.
+`wrangler kv namespace create` for `DB`, `FILES`, `CLIPS` and `CACHE`. The daily backups also use a private bucket,
+`tishu-backups`, which the Worker never touches. After creating it, add its 30-day rule once:
+`pnpm exec wrangler r2 bucket lifecycle add tishu-backups keep-30-days production/ --expire-days 30`.
 
 ## 2. The domain
 

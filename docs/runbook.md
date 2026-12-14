@@ -15,21 +15,32 @@ Examples use `--env production`. Use `--env staging` to practise.
 | Data was deleted or damaged in the last 7 days | [Restore with Time Travel](#restore-with-time-travel) |
 | The damage is older than 7 days, or the database is gone | [Restore from an export](#restore-from-an-export) |
 | A device or session may have been stolen | [Sign everyone out](#sign-everyone-out) |
-| A secret may have leaked | [Rotate the VAPID keys](#rotate-the-vapid-keys) |
+| A secret may have leaked | [Rotate the VAPID keys](#rotate-the-vapid-keys), [Rotate the Google client secret](#rotate-the-google-client-secret) |
+| No owner can get in | [Every owner is locked out](#every-owner-is-locked-out) |
+| You need to stop all changes for a while | [Take the app read-only](#take-the-app-read-only) |
 | The app shows error 1027 | [Error 1027](#error-1027-daily-limit-reached) |
 
 ## What the backups cover
 
 | Data | Protected by | Not protected |
 | --- | --- | --- |
-| Database (D1) | Time Travel for 7 days on the free plan, plus a weekly export kept in the private `tishu-backups` bucket | Anything since the last export, once it's older than Time Travel's 7 days |
+| Database (D1) | Time Travel for 7 days on the free plan, plus a daily export kept for 30 days in the private `tishu-backups` bucket | Anything since the last export, once it's older than Time Travel's 7 days |
 | Attachments (R2) | **Nothing.** Neither backup includes the files | A deleted file is gone. A restored database can list a file that no longer exists |
 | Quick Send (KV) | Nothing, on purpose: clips are short-lived and encrypted | |
 | Worker secrets | Nothing: Cloudflare can't show them again | Keep the Google client secret and VAPID private key somewhere safe when you create them |
 
 An export holds names, emails, comments and hashed session tokens, so treat a downloaded copy as private and delete it when you're done. It holds no Google client secret or VAPID private key.
 
-The weekly export runs on Sundays at 02:00 IST (`.github/workflows/backup.yml`). GitHub emails you if it fails. To run one now: Actions → Backup → Run workflow.
+The export runs every day at 02:00 IST (`.github/workflows/backup.yml`). GitHub emails you if it fails. To run one now: Actions → Backup → Run workflow.
+
+The bucket deletes exports older than 30 days by itself, through a lifecycle rule you add once when you create it:
+
+```powershell
+pnpm exec wrangler r2 bucket lifecycle add tishu-backups keep-30-days production/ --expire-days 30
+pnpm exec wrangler r2 bucket lifecycle list tishu-backups
+```
+
+The second command should show the rule. At a few MB a day, 30 exports stay far inside R2's free 10 GB.
 
 ## Restore with Time Travel
 
@@ -51,7 +62,7 @@ The first choice for anything in the last 7 days. It rewinds the whole database 
    ```
 5. Open the app and check the data, then tell the team what was lost.
 
-If anyone signed in after that moment, they're signed out and need a new code. So will anyone who joined after it.
+If anyone signed in after that moment, they're signed out and sign in again with Google. Anyone who joined after it is gone from the team and needs a new invite.
 
 ## Restore from an export
 
@@ -111,6 +122,48 @@ If the private key leaks, someone could send pushes to anyone subscribed. One pa
 5. Tell everyone to tap Allow again. Until they do, their inbox still works but no pushes arrive.
 
 Between steps 2 and 3 pushes fail, because the two keys don't match. Nothing else breaks.
+
+## Rotate the Google client secret
+
+If the secret leaks, someone could pose as TishU to Google. Rotating it signs nobody out: sessions are TishU's own.
+
+1. Google Cloud console → **APIs & Services** → **Credentials** → the TishU web client → **Add secret**. Copy the new secret. Keep the old one for now.
+2. Replace it in each environment. Paste the new value when asked:
+   ```powershell
+   pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env staging
+   pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env production
+   ```
+   This takes effect in seconds, with no deploy.
+3. Sign out and back in on staging, then on production, to check sign-in works.
+4. Back in the Google console, **disable** the old secret, then delete it.
+
+If the client **id** has to change too (a new client), also replace `GOOGLE_CLIENT_ID` the same way and add the redirect addresses to the new client, as in `docs/deploy-setup.md`.
+
+## Every owner is locked out
+
+For when no owner can sign in, for example the only owner lost their Google account. This points the team's first owner at a new Google address. It signs that owner out everywhere, keeps their name and history, and writes `owner.email_set` to the audit log.
+
+```powershell
+pnpm admin:bootstrap --env production --set-owner-email --email new.address@example.com
+```
+
+Then sign in with Google as that address. If another owner can still sign in, ask them first: they can change the address on the Members screen, with no command.
+
+## Take the app read-only
+
+Stops every change while people can still sign in, look at everything and sign out. Use it while you check a restore, investigate an incident, or wait out a D1 write limit. Changes show "TishU is read-only for a short while, so changes can't be saved. You can still look at everything." The cron waits too.
+
+Turn it on (enter `1` when asked):
+```powershell
+pnpm exec wrangler secret put READ_ONLY --env production
+```
+
+Turn it off:
+```powershell
+pnpm exec wrangler secret delete READ_ONLY --env production
+```
+
+Both take effect in seconds with no deploy. Anything other than exactly `1` counts as off. A summary or nudge whose time passed while it was on is skipped for that day; reminders and the rest pick up on the next run.
 
 ## Error 1027: daily limit reached
 
