@@ -34,6 +34,9 @@
     // Step 5.01: who may create a team. "open": anyone signed in; "waitlist": approved waitlist addresses only.
     // Open on a developer's machine so the end-to-end tests can make teams; staging and production start waitlist-only.
     "TEAM_CREATION": "open",
+    // Step 5.04: "off" lifts the seat, storage and map-history limits, but only where ENVIRONMENT is "local", so the
+    // end-to-end tests can keep adding people to the sample team. Staging and production don't set it: always on.
+    "PLAN_LIMITS": "off",
     // Step 5.02: email. Off here: EMAIL_PROVIDER is empty. Staging and production send through Resend once the founder
     // sets EMAIL_PROVIDER, EMAIL_FROM and APP_ORIGIN here and the EMAIL_API_KEY and EMAIL_WEBHOOK_SECRET secrets
     // (docs/plans/5.02.md). The limits are emails per day: per team, and for the whole app.

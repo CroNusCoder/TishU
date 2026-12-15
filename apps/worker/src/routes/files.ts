@@ -20,6 +20,7 @@ import { type Db, getDb } from "../db/client";
 import { attachments, tasks, teams } from "../db/schema";
 import { apiError, describeError } from "../lib/http";
 import { addToSearch, removeFromSearch } from "../search";
+import { checkStorageFree } from "../lib/plans";
 import type { AppEnv, AuthContext } from "../types";
 import { log } from "../lib/log";
 
@@ -148,6 +149,8 @@ export async function receiveUpload(
     throw apiError(400, "file_size_unknown");
   }
   if (length > MAX_FILE_BYTES) throw apiError(413, "too_large");
+  // Step 5.04: the plan's storage. Checked before anything is read, so a full team spends nothing on the upload.
+  await checkStorageFree(c.env, db, auth.team, length, now);
 
   if (!(await takeAttempt(db, uploadRule(auth.member.id), now))) {
     throw apiError(429, "too_many_uploads");

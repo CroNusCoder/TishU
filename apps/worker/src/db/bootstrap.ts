@@ -42,6 +42,8 @@ export function buildBootstrap(input: {
       slug,
       task_prefix: taskPrefixFromSlug(slug),
       timezone: input.timeZone,
+      // Step 5.04: the deployment's own first team starts on the Team plan with no end.
+      plan: "team",
       changed_at: now,
       members_can_edit_prompts: 1,
       members_can_assign: 0,

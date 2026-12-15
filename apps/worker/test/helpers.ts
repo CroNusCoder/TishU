@@ -28,7 +28,10 @@ type Role = "owner" | "admin" | "lead" | "member" | "guest";
 export async function makeTeam(teamName = "Team") {
   const now = Date.now();
   const teamId = ulid();
-  await db().insert(teams).values({ id: teamId, name: teamName, changedAt: now, createdAt: now });
+  // Teams in tests are on the Team plan, as every team made before step 5.04 is; plan tests set their own.
+  await db()
+    .insert(teams)
+    .values({ id: teamId, name: teamName, plan: "team", changedAt: now, createdAt: now });
 
   const addMember = async (
     name: string,

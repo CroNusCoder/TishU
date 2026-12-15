@@ -14,6 +14,7 @@
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:seed": "tsx scripts/seed.ts",
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
+    "admin:grant-plan": "tsx scripts/admin-grant-plan.ts",
     "backup": "tsx scripts/backup.ts",
     "restore-backup": "tsx scripts/restore-backup.ts",
     "load-test": "tsx scripts/load-test.ts",

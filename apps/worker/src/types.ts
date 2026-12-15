@@ -43,6 +43,9 @@ export type AuthContext = {
     aiPreReviewOwn: boolean;
     /** Step 5.03: the ways members may sign in to this team. */
     signInMethods: SignInProvider[];
+    /** Step 5.04: read with `teamPlan`, which treats a broken value or an ended plan as free. */
+    plan: string;
+    planUntil: number | null;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

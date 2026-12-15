@@ -55,6 +55,8 @@ export function buildSeed(now: number, names: SeedNames = DEFAULT_SEED_NAMES) {
       slug,
       task_prefix: taskPrefixFromSlug(slug),
       timezone: DEFAULT_TIME_ZONE,
+      // Step 5.04: the sample team has more people than the free plan allows, so it's on the Team plan.
+      plan: "team",
       changed_at: now,
       members_can_edit_prompts: 1,
       members_can_assign: 0,

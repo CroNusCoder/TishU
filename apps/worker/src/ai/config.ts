@@ -73,13 +73,18 @@ export function costMicros(price: AiPrice, inputTokens: number, outputTokens: nu
   return Math.round(inputTokens * price.input + outputTokens * price.output);
 }
 
-/** A team's budget in force: its own when set, never above the environment's default. */
+/**
+ * A team's budget in force: its own when set, never above the environment's default, and (step 5.04) never above what
+ * the team's plan gives.
+ */
 export function teamBudgetMicros(
   config: Pick<AiConfig, "teamMonthlyBudgetMicros">,
   own: number | null,
+  planCapMicros = Number.POSITIVE_INFINITY,
 ) {
-  if (own === null) return config.teamMonthlyBudgetMicros;
-  return Math.min(own, config.teamMonthlyBudgetMicros);
+  const max = Math.min(config.teamMonthlyBudgetMicros, planCapMicros);
+  if (own === null) return max;
+  return Math.min(own, max);
 }
 
 /** The default (and largest) monthly budget for a team, read even when AI is off so the AI page can show it. */

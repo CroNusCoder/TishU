@@ -73,6 +73,7 @@ import {
 } from "../ai/pre-review";
 import { NOTES_PROMPT, notesAnswerSchema, notesInput, notesTask, resolveNotes } from "../ai/notes";
 import { aiConfig, defaultBudgetMicros, teamBudgetMicros } from "../ai/config";
+import { planAiCapMicros } from "../lib/plans";
 import { actorFor, allowed, requireCan } from "../auth/permissions";
 import { getDb } from "../db/client";
 import {
@@ -184,7 +185,11 @@ ai.get("/", requireCan("see_ai_usage"), async (c) => {
     .groupBy(aiUsage.memberId, members.name)
     .orderBy(desc(sql`cost_micros`), members.name);
 
-  const maxBudget = config?.teamMonthlyBudgetMicros ?? defaultBudgetMicros(c.env);
+  // Step 5.04: the most this team can spend is the deployment's default or its plan's cap, whichever is lower.
+  const maxBudget = Math.min(
+    config?.teamMonthlyBudgetMicros ?? defaultBudgetMicros(c.env),
+    planAiCapMicros(current, Date.now()),
+  );
   const zero = (n: number | null) => n ?? 0;
   return c.json<AiOverviewResponse>({
     deploymentReady: config !== null,
@@ -229,6 +234,9 @@ ai.patch("/", requireCan("manage_ai"), async (c) => {
       : Math.round(body.monthlyBudgetUsd * MICROS_PER_USD);
   if (typeof budgetMicros === "number" && budgetMicros > max)
     throw apiError(400, "ai_budget_too_high");
+  // Step 5.04: within the deployment's default, but more than the plan gives.
+  if (typeof budgetMicros === "number" && budgetMicros > planAiCapMicros(current, Date.now()))
+    throw apiError(409, "plan_limit_ai");
 
   const db = getDb(c.env);
   const now = Date.now();

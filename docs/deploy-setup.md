@@ -151,6 +151,15 @@ pnpm admin:bootstrap --env production --team "<team name>" --timezone Asia/Kolka
 
 Then open the app, choose **Continue with Google** and pick that account. It prints nothing secret.
 
+That first team starts on the Team plan with no end (step 5.04). To put a team on a plan by hand, for a team that
+pays another way or is given one:
+
+```powershell
+pnpm admin:grant-plan --env production --team <team id or slug> --plan team --until 2027-12-31
+```
+
+Leave out `--until` for no end; `--plan free` takes a team back to the free limits. Nothing is deleted either way.
+
 Each deployed environment runs a cron trigger every 5 minutes, which sends real reminders and summaries to whoever
 is on that environment.
 

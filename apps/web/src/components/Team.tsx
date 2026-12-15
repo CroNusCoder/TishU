@@ -305,6 +305,7 @@ function CheckinSettings({ rhythm }: { rhythm: TeamResponse["rhythm"] }) {
 
 /** The bottom tabs have no room for these, so this is how an admin reaches them on a phone. */
 function AdminLinks() {
+  const seesUsage = useCan("see_usage");
   const button =
     "flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-2 text-center text-base font-semibold text-foreground no-underline hover:text-foreground";
   return (
@@ -327,6 +328,11 @@ function AdminLinks() {
           <Link to="/admin/ai" className={button}>
             AI use
           </Link>
+          {seesUsage && (
+            <Link to="/admin/usage" className={button}>
+              Plan and usage
+            </Link>
+          )}
         </div>
       </div>
     </section>

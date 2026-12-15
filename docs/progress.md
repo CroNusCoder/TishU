@@ -82,7 +82,7 @@ File: `docs/phases/phase-5-product.md`
 - [x] 5.01 · Self-serve teams and the team switcher
 - [x] 5.02 · Email: invites and digests
 - [x] 5.03 · More ways to sign in
-- [ ] 5.04 · Plans, limits and usage
+- [x] 5.04 · Plans, limits and usage
 - [ ] 5.05 · Billing
 - [ ] 5.06 · Data controls and legal pages
 - [ ] 5.07 · Operator console

@@ -565,6 +565,11 @@ const CASES: Case[] = [
     "hand the team to another member",
   ),
   ...all(
+    "see_usage",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "see the plan, its limits and what is used",
+  ),
+  ...all(
     "see_setup_checklist",
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "see the new team's setup checklist",

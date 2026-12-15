@@ -8,6 +8,7 @@ export const queryKeys = {
   signInOptions: ["sign-in-options"],
   team: ["team"],
   teamHealth: ["team", "health"],
+  teamUsage: ["team", "usage"],
   aiOverview: ["ai"],
   aiStatus: ["ai", "status"],
   projectTree: ["projects", "tree"],
