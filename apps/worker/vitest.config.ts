@@ -30,6 +30,8 @@ export default defineConfig({
         },
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+          // Gate E: refuse any db.batch that selects two columns with the same name (src/db/client.ts).
+          DB_BATCH_CHECK: "1",
           // Fixed so tests don't depend on .dev.vars, which CI doesn't have.
           // The real Google path, with its token endpoint mocked in auth-google.test.ts.
           GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",

@@ -89,6 +89,10 @@ const MESSAGES: Record<string, string> = {
   too_many: "Too many sign-in tries. Wait a few minutes and try again.",
   rate_limited: "Too many requests. Wait a minute and try again.",
   too_many_attempts: "Too many tries. Wait a few minutes and try again.",
+  too_many_tries: "Too many wrong passcodes. Wait 15 minutes and try again.",
+  passcode_required: "This link needs its passcode.",
+  too_many_share_links:
+    "Your team has as many live share links as it can. Revoke one to make another.",
   too_many_searches: "Too many searches at once. Wait a moment and try again.",
   too_many_uploads: "Too many uploads at once. Wait a moment and try again.",
   unauthorized: "Sign in to continue.",

@@ -17,6 +17,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
+import { takeAttempt } from "../auth/throttle";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
@@ -30,6 +31,7 @@ import {
   templates,
 } from "../db/schema";
 import { apiError, parseJson, parseQuery } from "../lib/http";
+import { clientIp } from "../lib/rate-limit";
 import { canWriteGuide } from "../lib/guides";
 import { replaceGuideInSearch } from "../search";
 import { auditSource, type AppEnv, type AuthContext } from "../types";
@@ -376,13 +378,24 @@ export async function galleryTemplate(c: Context<AppEnv>) {
   });
 }
 
-/** Anyone may report a listing; an operator reads the count. */
+/**
+ * Anyone may report a listing; an operator reads the count. Gate E: one address counts once per listing per day, so a
+ * single person can't run the count up. The answer is the same either way.
+ */
 export async function galleryReport(c: Context<AppEnv>) {
   const db = getDb(c.env);
+  const now = Date.now();
   const row = await findListed(db, c.req.param("publicId") ?? "");
-  await db
-    .update(galleryTemplates)
-    .set({ reports: sql`${galleryTemplates.reports} + 1` })
-    .where(eq(galleryTemplates.id, row.id));
+  const first = await takeAttempt(
+    db,
+    { key: `gallery_report:${row.id}:${clientIp(c)}`, limit: 1, windowMs: 24 * 60 * 60 * 1000 },
+    now,
+  );
+  if (first) {
+    await db
+      .update(galleryTemplates)
+      .set({ reports: sql`${galleryTemplates.reports} + 1` })
+      .where(eq(galleryTemplates.id, row.id));
+  }
   return c.json({ ok: true });
 }
