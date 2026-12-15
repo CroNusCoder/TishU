@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed-scale": "tsx scripts/seed-scale.ts",
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
     "admin:grant-plan": "tsx scripts/admin-grant-plan.ts",
     "backup": "tsx scripts/backup.ts",

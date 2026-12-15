@@ -11,6 +11,7 @@ import {
 } from "@tishu/shared";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { OPEN_SQL, TASKS_BY_OPEN_STATUS } from "./open-tasks";
 
 type ProjectRow = { id: string; parent_id: string | null; name: string };
 type CountRow = { project_id: string; assignee_id: string | null; open: number; due_week: number };
@@ -46,8 +47,8 @@ export async function loadMapOverlays(
         assignee_id,
         COUNT(*) AS open,
         COUNT(*) FILTER (WHERE due_at BETWEEN ${week.start} AND ${week.end}) AS due_week
-      FROM tasks
-      WHERE team_id = ${team.id} AND archived_at IS NULL AND status <> 'done'
+      FROM ${TASKS_BY_OPEN_STATUS}
+      WHERE team_id = ${team.id} AND ${OPEN_SQL} AND archived_at IS NULL
       GROUP BY project_id, assignee_id`),
     db.all<MemberRow>(sql`
       SELECT id, name, status, ends_on FROM members WHERE team_id = ${team.id}`),

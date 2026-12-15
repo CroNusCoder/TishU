@@ -10,6 +10,7 @@ import {
   filterTasks,
   inDueRange,
   inColumn,
+  withTaskStatus,
   NOBODY,
 } from "./tasks";
 
@@ -240,5 +241,37 @@ describe("cardAction", () => {
     const other = person("m-other", "member");
     expect(cardAction(other, task({ ...reviewed, status: "todo" }))).toBeNull();
     expect(cardAction(null, task({ ...reviewed, status: "todo" }))).toBeNull();
+  });
+});
+
+describe("withTaskStatus", () => {
+  const one = task({ id: "t1", status: "doing" });
+  const other = task({ id: "t2", status: "done", doneAt: 5 });
+
+  it("changes the task in a list and keeps where older done tasks start", () => {
+    const list = { tasks: [one, other], olderDoneBefore: 100, olderDoneBeforeId: null };
+    expect(withTaskStatus(list, "t1", "done", 9)).toEqual({
+      tasks: [{ ...one, status: "done", doneAt: 9 }, other],
+      olderDoneBefore: 100,
+      olderDoneBeforeId: null,
+    });
+  });
+
+  it("changes the task in pages of older done tasks too", () => {
+    const pages = {
+      pages: [{ tasks: [other], olderDoneBefore: null, olderDoneBeforeId: null }],
+      pageParams: [{ before: 100, id: null }],
+    };
+    expect(withTaskStatus(pages, "t2", "doing", null)).toEqual({
+      ...pages,
+      pages: [
+        {
+          tasks: [{ ...other, status: "doing", doneAt: null }],
+          olderDoneBefore: null,
+          olderDoneBeforeId: null,
+        },
+      ],
+    });
+    expect(withTaskStatus(undefined, "t1", "done", 1)).toBeUndefined();
   });
 });

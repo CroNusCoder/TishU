@@ -7,7 +7,7 @@ import {
   type ViewDue,
   type ViewStatus,
 } from "@tishu/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SavedViews } from "@/components/SavedViews";
@@ -266,6 +266,37 @@ export function Tasks({ search }: { search: TasksSearch }) {
         `/api/tasks?scope=${scope}${skill ? `&skillId=${encodeURIComponent(skill)}` : ""}`,
       ),
   });
+  // Step 5.09: the list holds open tasks and the last 14 days of done ones; older done tasks load a page at a time.
+  const [showOlder, setShowOlder] = useState(false);
+  const olderStart = list.data?.olderDoneBefore ?? null;
+  const older = useInfiniteQuery({
+    queryKey: [
+      ...(skill ? queryKeys.tasksWithSkill(scope, skill) : queryKeys.tasks(scope)),
+      "older",
+      olderStart,
+    ],
+    enabled: showOlder && olderStart !== null,
+    initialPageParam: { before: olderStart ?? 0, id: null as string | null },
+    queryFn: ({ pageParam }) =>
+      api.get(
+        listTasksResponseSchema,
+        `/api/tasks?scope=${scope}&doneBefore=${pageParam.before}` +
+          (pageParam.id ? `&doneBeforeId=${encodeURIComponent(pageParam.id)}` : "") +
+          (skill ? `&skillId=${encodeURIComponent(skill)}` : ""),
+      ),
+    getNextPageParam: (last) =>
+      last.olderDoneBefore === null
+        ? undefined
+        : { before: last.olderDoneBefore, id: last.olderDoneBeforeId },
+  });
+  const olderDone = (
+    <OlderDone
+      hasOlder={olderStart !== null && (!showOlder || older.hasNextPage)}
+      loading={older.isFetching}
+      failed={older.isError}
+      onMore={() => (showOlder ? void older.fetchNextPage() : setShowOlder(true))}
+    />
+  );
   const skills = useQuery({ ...skillsQuery, enabled: seesSkills });
   const setStatus = useSetTaskStatus();
   const now = list.dataUpdatedAt;
@@ -281,7 +312,10 @@ export function Tasks({ search }: { search: TasksSearch }) {
     void navigate({ to: "/tasks", search: searchOfView(view), replace: true });
   const clearView = () => void navigate({ to: "/tasks", search: {}, replace: true });
 
-  const all = list.data?.tasks ?? [];
+  const all = [
+    ...(list.data?.tasks ?? []),
+    ...(older.data?.pages.flatMap((page) => page.tasks) ?? []),
+  ];
   const options = filterOptions(all);
   // A filter for a project or person no longer in the list would hide everything, so it's dropped. A saved view's
   // project or person may have gone quiet, though, so a view's own filters stay.
@@ -548,6 +582,7 @@ export function Tasks({ search }: { search: TasksSearch }) {
               onAction={(action) => act(task, action)}
             />
           ))}
+          {tab === "done" && olderDone}
         </div>
         <NewTaskFab />
       </div>
@@ -619,6 +654,9 @@ export function Tasks({ search }: { search: TasksSearch }) {
                 <ListRow key={task.id} task={task} now={now} timeZone={timeZone} />
               ))}
             </ul>
+            {(status === undefined || status === "done") && (
+              <div className="border-t border-border px-4 py-2 empty:hidden">{olderDone}</div>
+            )}
           </section>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4">
@@ -643,11 +681,41 @@ export function Tasks({ search }: { search: TasksSearch }) {
                 {inStatus(column.key).map((task) => (
                   <BoardCard key={task.id} task={task} now={now} timeZone={timeZone} />
                 ))}
+                {column.key === "done" && olderDone}
               </section>
             ))}
           </div>
         )}
       </div>
     </>
+  );
+}
+
+/** Step 5.09: loads done tasks finished before the list's last 14 days, a page at a time. */
+function OlderDone(props: {
+  hasOlder: boolean;
+  loading: boolean;
+  failed: boolean;
+  onMore: () => void;
+}) {
+  if (!props.hasOlder && !props.failed) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      {props.failed && (
+        <p role="alert" className="text-sm text-danger">
+          Couldn&apos;t load older tasks. Try again.
+        </p>
+      )}
+      {props.hasOlder && (
+        <button
+          type="button"
+          onClick={props.onMore}
+          disabled={props.loading}
+          className="min-h-11 cursor-pointer rounded-md px-3 text-sm font-semibold text-link disabled:cursor-default disabled:opacity-60"
+        >
+          {props.loading ? "Loading…" : "Show older done tasks"}
+        </button>
+      )}
+    </div>
   );
 }

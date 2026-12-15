@@ -15,6 +15,7 @@ import {
 } from "@tishu/shared";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { OPEN_SQL, TASKS_BY_OPEN_STATUS } from "./open-tasks";
 
 type ProjectRow = {
   id: string;
@@ -38,6 +39,17 @@ type TaskCountRow = {
   last_update: number | null;
 };
 
+const NO_COUNTS: Omit<TaskCountRow, "project_id"> = {
+  assignee_id: null,
+  open: 0,
+  overdue: 0,
+  long_overdue: 0,
+  done: 0,
+  to_review: 0,
+  next_due: null,
+  last_update: null,
+};
+
 type MemberRow = {
   id: string;
   name: string;
@@ -50,16 +62,33 @@ type ActivityRow = { project_id: string; last: number | null; blocked: number };
 type AccessRow = { project_id: string; member_id: string };
 
 /**
- * Everything the map needs for one team, in six reads that each walk the team's rows once (or only the last 5 days of
- * comments and check-ins). Rolling up in the Worker reads far fewer rows than a recursive query from every project
- * (docs/plans/1.09.md).
+ * Everything the map needs for one team, in a few reads that each walk only the team's open tasks, its recent work
+ * (the last 5 days of comments, check-ins and finished tasks) and its rows of people and projects. Rolling up in the
+ * Worker reads far fewer rows than a recursive query from every project (docs/plans/1.09.md).
+ *
+ * Step 5.09: the all-time done count per project comes from the latest nightly snapshot plus what was finished since
+ * that day ended, so a year of done tasks isn't counted on every visit (docs/scale.md). The nightly snapshot itself
+ * passes `countAllDone`, which counts them once a night; a team with no snapshot yet counts them too.
  */
-export async function loadTreeData(db: Db, teamId: string, timeZone: string, now: number) {
+export async function loadTreeData(
+  db: Db,
+  teamId: string,
+  timeZone: string,
+  now: number,
+  { countAllDone = false }: { countAllDone?: boolean } = {},
+) {
   const today = zonedDay(now, timeZone);
   const yesterday = addDays(today, -1);
   const quietSince = now - HEALTH_RULES.quietMs;
   const quietDay = zonedDay(quietSince, timeZone);
-  const [projects, tasks, members, checkins, comments, access] = await Promise.all([
+  const latest = countAllDone
+    ? []
+    : await db.all<{ day: string }>(sql`
+        SELECT MAX(day) AS day FROM map_snapshots WHERE team_id = ${teamId}`);
+  const snapshotDay = latest[0]?.day ?? null;
+  // Done counts after the snapshot, and recent finishing for the quiet rule, from one read of the latest done tasks.
+  const doneSince = snapshotDay === null ? null : zonedDaySpan(snapshotDay, timeZone).end;
+  const [projects, tasks, done, snapshot, members, checkins, comments, access] = await Promise.all([
     db.all<ProjectRow>(sql`
       SELECT id, parent_id, owner_member_id, name, status, sort, created_at FROM projects
       WHERE team_id = ${teamId} AND archived_at IS NULL
@@ -68,16 +97,35 @@ export async function loadTreeData(db: Db, teamId: string, timeZone: string, now
       SELECT
         project_id,
         assignee_id,
-        COUNT(*) FILTER (WHERE status <> 'done') AS open,
-        COUNT(*) FILTER (WHERE status <> 'done' AND due_at < ${now}) AS overdue,
-        COUNT(*) FILTER (WHERE status <> 'done' AND due_at < ${now - HEALTH_RULES.longOverdueMs}) AS long_overdue,
-        COUNT(*) FILTER (WHERE status = 'done') AS done,
+        COUNT(*) AS open,
+        COUNT(*) FILTER (WHERE due_at < ${now}) AS overdue,
+        COUNT(*) FILTER (WHERE due_at < ${now - HEALTH_RULES.longOverdueMs}) AS long_overdue,
+        0 AS done,
         COUNT(*) FILTER (WHERE status = 'submitted') AS to_review,
-        MIN(due_at) FILTER (WHERE status <> 'done' AND due_at >= ${now}) AS next_due,
+        MIN(due_at) FILTER (WHERE due_at >= ${now}) AS next_due,
         MAX(updated_at) AS last_update
-      FROM tasks
-      WHERE team_id = ${teamId} AND archived_at IS NULL
+      FROM ${TASKS_BY_OPEN_STATUS}
+      WHERE team_id = ${teamId} AND ${OPEN_SQL} AND archived_at IS NULL
       GROUP BY project_id, assignee_id`),
+    db.all<TaskCountRow>(sql`
+      SELECT
+        project_id,
+        assignee_id,
+        0 AS open,
+        0 AS overdue,
+        0 AS long_overdue,
+        COUNT(*) FILTER (WHERE ${doneSince === null ? sql`1` : sql`done_at >= ${doneSince}`}) AS done,
+        0 AS to_review,
+        NULL AS next_due,
+        MAX(updated_at) FILTER (WHERE done_at >= ${quietSince}) AS last_update
+      FROM tasks
+      WHERE team_id = ${teamId} AND status = 'done' AND archived_at IS NULL
+        ${doneSince === null ? sql`` : sql`AND done_at >= ${Math.min(doneSince, quietSince)}`}
+      GROUP BY project_id, assignee_id`),
+    snapshotDay === null
+      ? []
+      : db.all<{ project_id: string; done: number }>(sql`
+          SELECT project_id, done FROM map_snapshots WHERE team_id = ${teamId} AND day = ${snapshotDay}`),
     db.all<MemberRow>(sql`
       SELECT id, name, role, status, ends_on FROM members WHERE team_id = ${teamId}`),
     db.all<ActivityRow>(sql`
@@ -98,7 +146,12 @@ export async function loadTreeData(db: Db, teamId: string, timeZone: string, now
   ]);
   // Someone counts as finishing soon until the end of the 7th day from today, in the team's time.
   const endingBy = zonedDaySpan(addDays(today, HEALTH_RULES.endingWithinDays), timeZone).end;
-  return { projects, tasks, members, checkins, comments, access, now, endingBy };
+  const counts: TaskCountRow[] = [
+    ...tasks,
+    ...done,
+    ...snapshot.map((row) => ({ ...NO_COUNTS, project_id: row.project_id, done: row.done })),
+  ];
+  return { projects, tasks: counts, members, checkins, comments, access, now, endingBy };
 }
 
 export type TreeData = Awaited<ReturnType<typeof loadTreeData>>;

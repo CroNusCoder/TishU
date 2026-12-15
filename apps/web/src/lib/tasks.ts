@@ -16,7 +16,12 @@ import {
   type TaskStatus,
   type TaskSummary,
 } from "@tishu/shared";
-import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export type DueTone = "overdue" | "today" | "plain" | "done";
@@ -202,6 +207,25 @@ export function invalidateTask(queryClient: QueryClient, id?: string) {
   ]);
 }
 
+/** A cached task list: one list, or the pages of older done tasks that "Show older" loads (step 5.09). */
+export type TaskListData = ListTasksResponse | InfiniteData<ListTasksResponse>;
+
+/** `current` with one task's status and finish time changed, in either shape of task list. */
+export function withTaskStatus(
+  current: TaskListData | undefined,
+  id: string,
+  status: TaskStatus,
+  doneAt: number | null,
+): TaskListData | undefined {
+  const change = (list: ListTasksResponse): ListTasksResponse => ({
+    ...list,
+    tasks: list.tasks.map((t) => (t.id === id ? { ...t, status, doneAt } : t)),
+  });
+  if (!current) return current;
+  if ("pages" in current) return { ...current, pages: current.pages.map(change) };
+  return change(current);
+}
+
 /** Changes a task's status straight away. If the save fails, the refetch puts the real value back. */
 export function useSetTaskStatus() {
   const queryClient = useQueryClient();
@@ -215,10 +239,9 @@ export function useSetTaskStatus() {
         queryClient.cancelQueries({ queryKey: queryKeys.task(id) }),
       ]);
       const doneAt = status === "done" ? Date.now() : null;
-      queryClient.setQueriesData<ListTasksResponse>({ queryKey: queryKeys.allTasks }, (current) =>
-        current
-          ? { tasks: current.tasks.map((t) => (t.id === id ? { ...t, status, doneAt } : t)) }
-          : current,
+      // The task lists, and the pages of older done tasks under them (step 5.09).
+      queryClient.setQueriesData<TaskListData>({ queryKey: queryKeys.allTasks }, (current) =>
+        withTaskStatus(current, id, status, doneAt),
       );
       queryClient.setQueryData<TaskDetail>(
         queryKeys.task(id),

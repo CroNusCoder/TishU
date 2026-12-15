@@ -4,6 +4,7 @@ import {
   EMAIL_KINDS,
   HEALTH_LEVELS,
   STATUS_LEVELS,
+  type StreakAnchor,
   type TeamSetup,
 } from "@tishu/shared";
 import {
@@ -191,6 +192,17 @@ export const members = sqliteTable(
     preferredLanguage: text("preferred_language"),
     /** Step 5.06: when their personal details were removed at their request. Their name reads "Former member". */
     erasedAt: integer("erased_at"),
+    /**
+     * Step 5.09: their check-in streak as it stood on a recent day, so the next count stops there instead of reading a
+     * year of check-ins. Cleared when the team's working days or their away days change.
+     */
+    streakAnchor: text("streak_anchor", { mode: "json" }).$type<StreakAnchor>(),
+    /** Step 5.09: their finished and late tasks over the at-risk lookback, as counted on `day` (a team day). */
+    lateRecord: text("late_record", { mode: "json" }).$type<{
+      day: string;
+      finished: number;
+      late: number;
+    }>(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -416,11 +428,28 @@ export const tasks = sqliteTable(
   },
   (t) => [
     uniqueIndex("tasks_team_number_idx").on(t.teamId, t.number),
+    // Step 5.09: a year of work is mostly done tasks, so every everyday read goes through an index that starts with the
+    // team and puts the status before any range, and asks for open work as `status IN (OPEN_TASK_STATUSES)`. Then
+    // SQLite seeks straight to the open tasks (or the done ones in a window) and never walks the year. docs/scale.md.
+    index("tasks_team_assignee_status_idx").on(t.teamId, t.assigneeId, t.status, t.dueAt),
+    // Covers the map's counts of open work (step 5.09): read from the index alone, one row per open task.
+    index("tasks_team_status_project_idx").on(
+      t.teamId,
+      t.status,
+      t.projectId,
+      t.assigneeId,
+      t.archivedAt,
+      t.dueAt,
+      t.updatedAt,
+    ),
+    index("tasks_team_status_done_idx").on(t.teamId, t.status, t.doneAt),
+    index("tasks_team_due_idx").on(t.teamId, t.dueAt),
+    index("tasks_team_prompt_idx").on(t.teamId, t.promptVersionId),
     index("tasks_assignee_due_idx").on(t.assigneeId, t.dueAt),
     index("tasks_project_status_idx").on(t.projectId, t.status),
     index("tasks_team_project_idx").on(t.teamId, t.projectId),
-    // Home's "To review" list (step 1.13).
-    index("tasks_reviewer_status_idx").on(t.reviewerId, t.status),
+    // Home's "To review" list (step 1.13), inside the team since step 5.09.
+    index("tasks_team_reviewer_status_idx").on(t.teamId, t.reviewerId, t.status),
   ],
 );
 
@@ -436,7 +465,8 @@ export const checklistItems = sqliteTable(
     done: integer("done", { mode: "boolean" }).notNull().default(false),
     sort: integer("sort").notNull().default(0),
   },
-  (t) => [index("checklist_items_task_idx").on(t.taskId)],
+  // Covers the at-risk report's progress counts (step 5.09).
+  (t) => [index("checklist_items_task_idx").on(t.taskId, t.teamId, t.done)],
 );
 
 export const comments = sqliteTable(
@@ -456,7 +486,9 @@ export const comments = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("comments_task_idx").on(t.taskId),
+    // Step 5.09: the task and the time, so "last comment on each task" reads one row per task.
+    // Covers the at-risk report's "last comment" per task (step 5.09).
+    index("comments_task_created_idx").on(t.taskId, t.createdAt, t.teamId),
     // The map looks for comments from the last 5 days (step 1.15).
     index("comments_team_created_idx").on(t.teamId, t.createdAt),
   ],
@@ -586,6 +618,8 @@ export const notifications = sqliteTable(
   (t) => [
     index("notifications_member_read_idx").on(t.memberId, t.readAt),
     index("notifications_member_kind_idx").on(t.memberId, t.kind, t.createdAt),
+    // Step 5.09: the newest page of a member's list, without sorting the year behind it.
+    index("notifications_member_id_idx").on(t.memberId, t.id),
   ],
 );
 

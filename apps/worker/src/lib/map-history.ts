@@ -41,7 +41,7 @@ export async function snapshotMap(db: Db, team: Team, now: number) {
   // Projects made after the day ended weren't there that day.
   const dayEnd = zonedDaySpan(day, team.timezone).end;
   const [data, existing] = await Promise.all([
-    loadTreeData(db, team.id, team.timezone, now),
+    loadTreeData(db, team.id, team.timezone, now, { countAllDone: true }),
     db.all<{ project_id: string }>(sql`
       SELECT project_id FROM map_snapshots WHERE team_id = ${team.id} AND day = ${day}`),
   ]);

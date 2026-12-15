@@ -44,6 +44,7 @@ A phone app (Expo) comes after the web.
 - `pnpm db:generate`    drizzle-kit migration from schema changes
 - `pnpm db:migrate`     apply migrations to the LOCAL D1
 - `pnpm db:seed`        local sample data
+- `pnpm db:seed-scale`  synthetic year-long teams (local, or SQL files for staging with `--out`)
 - `pnpm e2e`            Playwright
 - `pnpm build`          build every app (the deploy runs it)
 - `pnpm format`         Prettier, writing the fixes

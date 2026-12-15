@@ -18,7 +18,7 @@ import { auditLog, members, pushSubscriptions, sessions, signInMethods, teams } 
 import { readTeamSignInMethods, sessionProvider } from "../auth/sign-in-policy";
 import { apiError, parseJson } from "../lib/http";
 import { usageFor } from "../lib/plans";
-import { streaksFor } from "../lib/streaks";
+import { clearStreakAnchors, streaksFor } from "../lib/streaks";
 import { afterResponse, liveRooms } from "../live/announce";
 import type { AppEnv } from "../types";
 
@@ -95,6 +95,8 @@ team.patch("/settings", requireCan("team_settings"), async (c) => {
       .update(teams)
       .set({ ...body, changedAt: now })
       .where(eq(teams.id, current.id)),
+    // Kept streaks were counted on the old working week (step 5.09).
+    clearStreakAnchors(db, current.id),
     db.insert(auditLog).values({
       id: ulid(now),
       teamId: current.id,
@@ -119,6 +121,8 @@ team.patch("/rhythm", requireCan("team_settings"), async (c) => {
       .update(teams)
       .set({ ...body, changedAt: now })
       .where(eq(teams.id, current.id)),
+    // Kept streaks were counted on the old working week (step 5.09).
+    clearStreakAnchors(db, current.id),
     db.insert(auditLog).values({
       id: ulid(now),
       teamId: current.id,

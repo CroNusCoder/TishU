@@ -137,6 +137,44 @@ describe("check-in streaks", () => {
     expect(await streakOf(team.internId)).toBe(31);
   });
 
+  it("keep where a long streak stood, so later counts stop there", async () => {
+    const team = await oldTeam(IST);
+    const days: string[] = [];
+    for (let day = "2026-11-02"; day <= "2026-12-14"; day = addDays(day, 1)) {
+      if (weekdayOf(day) >= 1 && weekdayOf(day) <= 5) days.push(day);
+    }
+    await checkIn(team, team.internId, ...days);
+    expect(await streakOf(team.internId)).toBe(31);
+    const anchorOf = async () =>
+      (
+        await db()
+          .select({ anchor: members.streakAnchor })
+          .from(members)
+          .where(eq(members.id, team.internId))
+      )[0]?.anchor;
+    expect(await anchorOf()).toEqual({ day: "2026-12-14", days: 31, capped: false });
+
+    // With the anchor kept, check-ins before it are no longer read: removing them changes nothing.
+    await db().run(
+      `DELETE FROM checkins WHERE member_id = '${team.internId}' AND day < '2026-12-01'`,
+    );
+    expect(await streakOf(team.internId)).toBe(31);
+    await checkIn(team, team.internId, "2026-12-15");
+    expect(await streakOf(team.internId)).toBe(32);
+
+    // Away days and a change to the working days can change any past count, so both clear the anchor.
+    const res = await as(team.internId, "/api/availability", {
+      body: {
+        reason: "exams",
+        memberId: team.internId,
+        fromDay: "2026-12-21",
+        toDay: "2026-12-21",
+      },
+    });
+    expect(res.status).toBe(201);
+    expect(await anchorOf()).toBeNull();
+  });
+
   it("end after more than a month with no check-in, even while away", async () => {
     const team = await oldTeam(IST);
     await checkIn(team, team.internId, "2026-10-30");

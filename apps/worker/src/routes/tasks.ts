@@ -11,8 +11,11 @@ import {
   findMentionIds,
   formatZonedDateTime,
   idSchema,
+  DONE_PAGE_SIZE,
   type ListTasksResponse,
   listTasksQuerySchema,
+  RECENT_DONE_DAYS,
+  type TaskSummary,
   type TaskDetail,
   taskKey,
   taskKeySchema,
@@ -21,10 +24,23 @@ import {
   setTaskSkillsRequestSchema,
   updateTaskRequestSchema,
 } from "@tishu/shared";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { loadPeopleWhoCanSee } from "../auth/access";
+import { inIds, loadPeopleWhoCanSee } from "../auth/access";
 import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
@@ -54,7 +70,13 @@ import {
 } from "../lib/skills";
 import { loadTaskReview, mayReview, maySubmit, moverFor } from "../lib/review";
 import { nextTaskNumber } from "../lib/task-numbers";
-import { selectTaskSummaries, TASK_ORDER } from "../lib/task-summaries";
+import { isOpen } from "../lib/open-tasks";
+import {
+  selectTaskRows,
+  selectTaskSummaries,
+  summarizeTasks,
+  TASK_ORDER,
+} from "../lib/task-summaries";
 import { type Notice, notify, type Runtime, runtimeFor, snippet } from "../notify";
 import { clearReminders, remindersFor, rewriteReminders } from "../reminders";
 import {
@@ -219,22 +241,154 @@ tasks.get("/", async (c) => {
     projectIds = projectIds.filter((id) => subtree.has(id));
   }
 
-  const rows = await selectTaskSummaries(db, {
-    teamId: auth.team.id,
-    projectIds,
-    where: and(
-      query.scope === "mine" ? eq(tasksTable.assigneeId, auth.member.id) : undefined,
-      query.status ? eq(tasksTable.status, query.status) : undefined,
-      query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
-      query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
-      // Step 3.10: a saved view's skill. Matched inside this team only.
-      query.skillId
-        ? sql`EXISTS (SELECT 1 FROM task_skills ts WHERE ts.task_id = ${tasksTable.id} AND ts.team_id = ${auth.team.id} AND ts.skill_id = ${query.skillId})`
-        : undefined,
-    ),
-  }).orderBy(...TASK_ORDER);
-  return c.json<ListTasksResponse>({ tasks: rows });
+  const list = { teamId: auth.team.id, projectIds, prefix: auth.team.taskPrefix };
+  const base = and(
+    query.scope === "mine" ? eq(tasksTable.assigneeId, auth.member.id) : undefined,
+    // Step 3.10: a saved view's skill. Matched inside this team only.
+    query.skillId
+      ? sql`EXISTS (SELECT 1 FROM task_skills ts WHERE ts.task_id = ${tasksTable.id} AND ts.team_id = ${auth.team.id} AND ts.skill_id = ${query.skillId})`
+      : undefined,
+  );
+
+  // A range of deadlines (the calendar): every status, and the range keeps it short.
+  if (query.dueFrom || query.dueBefore) {
+    const rows = await selectTaskSummaries(db, {
+      ...list,
+      where: and(
+        base,
+        query.status ? eq(tasksTable.status, query.status) : undefined,
+        query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
+        query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
+      ),
+      orderBy: TASK_ORDER,
+    });
+    return c.json<ListTasksResponse>({
+      tasks: rows,
+      olderDoneBefore: null,
+      olderDoneBeforeId: null,
+    });
+  }
+
+  // Step 5.09: a page of older done tasks, newest first, for "Show older".
+  if (query.doneBefore !== undefined) {
+    if (query.status && query.status !== "done") {
+      return c.json<ListTasksResponse>({
+        tasks: [],
+        olderDoneBefore: null,
+        olderDoneBeforeId: null,
+      });
+    }
+    const before = query.doneBefore;
+    const after = query.doneBeforeId;
+    const rows = await selectTaskSummaries(db, {
+      ...list,
+      where: and(
+        base,
+        eq(tasksTable.status, "done"),
+        after === undefined
+          ? lt(tasksTable.doneAt, before)
+          : or(
+              lt(tasksTable.doneAt, before),
+              and(eq(tasksTable.doneAt, before), lt(tasksTable.id, after)),
+            ),
+      ),
+      limit: DONE_PAGE_SIZE + 1,
+      orderBy: [desc(tasksTable.doneAt), desc(tasksTable.id)],
+    });
+    const page = donePage(rows);
+    return c.json<ListTasksResponse>(page);
+  }
+
+  // Step 5.09: the open tasks and the ones done lately, each read through an index on the status, so a year of
+  // finished work isn't walked (docs/scale.md). Older done tasks come a page at a time.
+  const since = Date.now() - RECENT_DONE_DAYS * 86_400_000;
+  const wantsOpen = query.status !== "done";
+  const wantsDone = !query.status || query.status === "done";
+  const mineOnly = query.scope === "mine";
+  const [openRows, doneRows, older] = await Promise.all([
+    wantsOpen
+      ? selectTaskRows(db, {
+          ...list,
+          checkProject: mineOnly,
+          where: and(base, query.status ? eq(tasksTable.status, query.status) : isOpen()),
+        })
+      : [],
+    wantsDone
+      ? selectTaskRows(db, {
+          ...list,
+          checkProject: mineOnly,
+          where: and(base, eq(tasksTable.status, "done"), gte(tasksTable.doneAt, since)),
+          orderBy: [desc(tasksTable.doneAt), desc(tasksTable.id)],
+        })
+      : [],
+    wantsDone ? hasOlderDone(db, auth.team.id, projectIds, base, since) : false,
+  ]);
+  // One lookup of projects and people for both.
+  const summaries = await summarizeTasks(db, auth.team.id, [...openRows, ...doneRows], list.prefix);
+  const doneIds = new Set(doneRows.map((row) => row.id));
+  const open = summaries.filter((row) => !doneIds.has(row.id));
+  const done = summaries.filter((row) => doneIds.has(row.id));
+  // Short lists, so sorted here: D1 counts the rows SQLite sorts as rows read.
+  open.sort(
+    (a, b) =>
+      Number(a.dueAt === null) - Number(b.dueAt === null) ||
+      (a.dueAt ?? 0) - (b.dueAt ?? 0) ||
+      a.id.localeCompare(b.id),
+  );
+  return c.json<ListTasksResponse>({
+    tasks: [...open, ...done],
+    olderDoneBefore: older ? since : null,
+    olderDoneBeforeId: null,
+  });
 });
+
+/**
+ * Whether the list has done tasks finished before `since`. First the team's oldest finish, one index entry, which on
+ * a young team settles it; then a probe with the list's own filters.
+ */
+async function hasOlderDone(
+  db: Db,
+  teamId: string,
+  projectIds: string[],
+  base: SQL | undefined,
+  since: number,
+) {
+  const [oldest] = await db
+    .select({ at: sql<number | null>`min(${tasksTable.doneAt})` })
+    .from(tasksTable)
+    .where(and(eq(tasksTable.teamId, teamId), eq(tasksTable.status, "done")));
+  if (oldest?.at === null || oldest?.at === undefined || oldest.at >= since) return false;
+  const probe = await db
+    .select({ id: tasksTable.id })
+    .from(tasksTable)
+    .where(
+      and(
+        eq(tasksTable.teamId, teamId),
+        isNull(tasksTable.archivedAt),
+        inIds(tasksTable.projectId, projectIds),
+        base,
+        eq(tasksTable.status, "done"),
+        // Unary plus: not a range SQLite should seek on. Nearly every done task is older than `since`, so any index
+        // that narrows by assignee or project finds one at once.
+        sql`+${tasksTable.doneAt} < ${since}`,
+      ),
+    )
+    .limit(1);
+  return probe.length > 0;
+}
+
+/**
+ * One page of done tasks from a query that asked for one more than a page, newest first. The next page starts after
+ * this page's last task, by when it was finished and then by id, so tasks finished at the same moment (a bulk close)
+ * are neither skipped nor shown twice.
+ */
+function donePage(rows: TaskSummary[]): ListTasksResponse {
+  if (rows.length <= DONE_PAGE_SIZE)
+    return { tasks: rows, olderDoneBefore: null, olderDoneBeforeId: null };
+  const page = rows.slice(0, DONE_PAGE_SIZE);
+  const last = page[page.length - 1] as TaskSummary;
+  return { tasks: page, olderDoneBefore: last.doneAt ?? 0, olderDoneBeforeId: last.id };
+}
 
 tasks.post("/", async (c) => {
   const auth = c.var.auth;

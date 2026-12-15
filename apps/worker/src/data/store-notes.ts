@@ -26,7 +26,7 @@ export const STORE_NOTES: Record<string, StoreNote> = {
   },
   members: {
     group: "Your account",
-    what: "You in one team: your name and email there, role, end date, notification choices, portfolio switch and handover note.",
+    what: "You in one team: your name and email there, role, end date, notification choices, portfolio switch and handover note, plus running counts kept so pages load fast: where your check-in streak stood, and today's count of your finished and late tasks.",
     kept: "With the team. When an owner removes a former member's data, the name becomes Former member and the rest is cleared.",
   },
   notifications: {

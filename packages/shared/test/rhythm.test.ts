@@ -107,6 +107,51 @@ describe("checkinStreak", () => {
     expect(result).toEqual({ days: STREAK_LOOKBACK_DAYS, capped: true });
     expect(formatStreak(result)).toBe(`${STREAK_LOOKBACK_DAYS}+ days in a row`);
   });
+
+  it("stops at an anchor and adds the streak that stood there, with the same result as the full count", () => {
+    // Every weekday for 20 weeks up to and including Monday the 14th.
+    const days: string[] = [];
+    for (let day = MON; days.length < 100; day = addDays(day, -1)) {
+      const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+      if (weekday >= 1 && weekday <= 5) days.push(day);
+    }
+    const full = streak(MON, days);
+    const anchorDay = "2026-12-04";
+    const atAnchor = streak(anchorDay, days);
+    const anchored = checkinStreak({
+      today: MON,
+      workingDays: WEEKDAYS,
+      // Only the days after the anchor and the anchor itself: the rest is what the anchor saves reading.
+      checkinDays: new Set(days.filter((day) => day >= anchorDay)),
+      away: [],
+      lookback: 15,
+      anchor: { day: anchorDay, ...atAnchor },
+    });
+    expect(anchored).toEqual(full);
+    expect(full).toEqual({ days: 100, capped: false });
+  });
+
+  it("ignores an anchor on a day with no check-in, and one on today", () => {
+    const anchor = { day: "2026-12-11", days: 50, capped: false };
+    expect(
+      checkinStreak({
+        today: MON,
+        workingDays: WEEKDAYS,
+        checkinDays: new Set([MON]),
+        away: [],
+        anchor,
+      }),
+    ).toEqual({ days: 1, capped: false });
+    expect(
+      checkinStreak({
+        today: MON,
+        workingDays: WEEKDAYS,
+        checkinDays: new Set([MON]),
+        away: [],
+        anchor: { ...anchor, day: MON },
+      }),
+    ).toEqual({ days: 1, capped: false });
+  });
 });
 
 describe("formatting", () => {
