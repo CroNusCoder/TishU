@@ -45,6 +45,7 @@
 | `/api/certificates` | 5 | – |  |
 | `/api/certificates/settings` | 5 | – |  |
 | `/api/certificates/facts?memberId=:id` | 74 | – | Counts and highlights from one person's finished tasks, for the certificate form. |
+| `/api/risk` | 103 | 9 | Step 4.07: open tasks due within a week, with their checklists, comments, hand-ins, review rounds, the assignees' away days and last 90 days of finished tasks, and blocked check-ins. Grouped queries, one pass each; grows with the team's open work. |
 
 **Step 3.07: the map's history, written once a day.** The cron run stores one row per project per team day, and D1 counts each row and its primary-key entry: 18 rows written and 61 read for the seeded team's 9 projects (`map-history.test.ts` measures it). A 200-project team writes about 400 rows a day, and about as many again once the oldest day starts being deleted after 180 days (deletes count as writes): under 1% of the 100,000 the free plan allows. Its 180 days of history is about 36,000 rows. The deletes happen in the same run, 1,000 at most at a time.
 

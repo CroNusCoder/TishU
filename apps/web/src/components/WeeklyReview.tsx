@@ -17,6 +17,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { GoalBar, GoalStatusBadge } from "@/components/Goals";
 import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
+import { RiskRadar } from "@/components/RiskRadar";
 import { api } from "@/lib/api";
 import { useTeamTimeZone } from "@/lib/me";
 
@@ -59,6 +60,8 @@ export function WeeklyReviewsScreen() {
         {list.data?.canManage &&
           " You add notes and publish it; then everyone sees the parts they work on."}
       </p>
+      {/* Step 4.07: last week is behind you; this is what could slip in the one ahead. */}
+      <RiskRadar className="max-w-xl" />
       {list.isPending && <ListSkeleton className="max-w-xl" />}
       {list.isError && (
         <ErrorNote

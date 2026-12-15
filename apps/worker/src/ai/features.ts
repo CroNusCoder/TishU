@@ -36,7 +36,8 @@ export const AI_FEATURE_SETTINGS: Record<AiFeature, AiFeatureSettings> = {
   },
   pre_review: { tier: "smart", effort: "medium", maxTokens: 16_000, timeoutMs: 60_000, perDay: 20 },
   ask_task: { tier: "fast", effort: "low", maxTokens: 4_000, timeoutMs: 20_000, perDay: 40 },
-  risk_radar: { tier: "smart", effort: "medium", maxTokens: 16_000, timeoutMs: 60_000, perDay: 10 },
+  // Step 4.07: a sentence for each of at most ten tasks, from their titles and reasons: small and quick.
+  risk_radar: { tier: "fast", effort: "low", maxTokens: 6_000, timeoutMs: 30_000, perDay: 10 },
   draft_update: {
     tier: "smart",
     effort: "medium",

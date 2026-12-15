@@ -654,6 +654,31 @@ describe("tools", () => {
     expect(await res.json()).toMatchObject({ error: { code: -32602 } });
   });
 
+  it("lists the tasks at risk this week with their reasons in plain words", async () => {
+    const team = await makeTeam();
+    const now = Date.now();
+    await db()
+      .insert(tasks)
+      .values({
+        id: ulid(),
+        teamId: team.teamId,
+        projectId: team.projectA,
+        title: "Late landing page",
+        createdBy: team.adminId,
+        assigneeId: team.internId,
+        status: "doing",
+        dueAt: now - 2.5 * 86_400_000,
+        createdAt: now - 6 * 86_400_000,
+        updatedAt: now,
+      });
+    const { tokens } = await connect(team.adminId);
+    const res = await tool(tokens.access_token, "list_at_risk");
+    expect(res.isError).toBe(false);
+    expect(res.text).toContain("1 task at risk this week");
+    expect(res.text).toContain("Late landing page");
+    expect(res.text).toContain("2 days past its deadline.");
+  });
+
   it("lists people without their emails", async () => {
     const team = await makeTeam();
     await team.addMember("Has email", "member", "active", null, "secret.person@example.com");

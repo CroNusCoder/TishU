@@ -24,7 +24,7 @@ To disconnect, open **Team → Connected apps** in TishU and press **Disconnect*
 
 ## Tools
 
-Read (scope `read`): `team_briefing`, `get_project_tree`, `list_tasks`, `get_task`, `list_check_ins`,
+Read (scope `read`): `team_briefing`, `get_project_tree`, `list_tasks`, `get_task`, `list_check_ins`, `list_at_risk`,
 `list_guides`, `get_guide`, `list_prompts`, `list_members`, `get_weekly_review` (step 3.02).
 
 Write (scope `write`): `create_task`, `update_task`, `add_checklist_items`, `add_comment`, `save_guide`,

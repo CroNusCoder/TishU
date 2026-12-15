@@ -41,6 +41,7 @@ export * from "./captures";
 export * from "./palette";
 export * from "./views";
 export * from "./ai";
+export * from "./risk";
 
 import { z } from "zod";
 

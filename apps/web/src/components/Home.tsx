@@ -38,6 +38,7 @@ import { unreadQuery } from "@/lib/notifications";
 import { type CardAction, homeAction, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { RiskRadar } from "@/components/RiskRadar";
 
 export const homeQuery = {
   queryKey: queryKeys.home,
@@ -328,6 +329,7 @@ export function Home() {
               </section>
             ),
         )}
+        <RiskRadar />
         <CapturedList />
       </div>
       <NewTaskFab />

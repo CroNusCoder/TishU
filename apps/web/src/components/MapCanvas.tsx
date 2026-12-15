@@ -22,6 +22,7 @@ import {
   STATUS_PILL,
 } from "@/lib/map";
 import { HealthDot } from "@/components/HealthDot";
+import { RiskPill, useBranchRisk } from "@/components/RiskRadar";
 import type { PastProject } from "@/lib/map-history";
 import type { OverlayMark } from "@/lib/map-overlays";
 import { useTheme } from "@/lib/theme";
@@ -45,6 +46,7 @@ const handle = "!min-h-0 !min-w-0 !size-px !border-0 !bg-transparent";
 function ProjectBox({ data }: NodeProps<BoxNode>) {
   const { project, summary, isRoot, selected, mark, past } = data;
   const branch = project.children.length;
+  const risk = useBranchRisk();
   return (
     <>
       <Handle type="target" position={Position.Left} className={handle} />
@@ -85,6 +87,7 @@ function ProjectBox({ data }: NodeProps<BoxNode>) {
               {branch > 0 ? `${branch} projects` : STATUS_LABELS[project.status]}
             </span>
           )}
+          {!past && !project.missing && <RiskPill count={risk(project)} />}
         </span>
         <span className="truncate text-muted-foreground">
           {project.missing
