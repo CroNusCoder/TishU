@@ -1,6 +1,6 @@
 import { type PaletteResponse } from "@tishu/shared";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { projects } from "../src/db/schema";
 import { as, db, errorBody, makeTeam } from "./helpers";
 
@@ -106,13 +106,21 @@ describe("the command palette (step 3.10)", () => {
     const team = await makeTeam();
     const empty = await as(team.adminId, "/api/palette?q=%20");
     expect(empty.status).toBe(400);
-    for (let i = 0; i < 120; i += 1) {
-      expect((await as(team.internId, "/api/palette?q=a")).status).toBe(200);
+    // The limit counts in one-minute windows; the clock is held at a window's start so a slow run can't cross into
+    // the next one halfway through and start counting afresh.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Math.floor(Date.now() / 60_000) * 60_000 + 1_000);
+    try {
+      for (let i = 0; i < 120; i += 1) {
+        expect((await as(team.internId, "/api/palette?q=a")).status).toBe(200);
+      }
+      const over = await as(team.internId, "/api/palette?q=a");
+      expect(over.status).toBe(429);
+      expect(await over.json()).toEqual(errorBody("too_many_searches"));
+      // Someone else isn't held up.
+      expect((await as(team.adminId, "/api/palette?q=a")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
     }
-    const over = await as(team.internId, "/api/palette?q=a");
-    expect(over.status).toBe(429);
-    expect(await over.json()).toEqual(errorBody("too_many_searches"));
-    // Someone else isn't held up.
-    expect((await as(team.adminId, "/api/palette?q=a")).status).toBe(200);
   });
 });
