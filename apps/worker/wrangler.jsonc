@@ -128,6 +128,11 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-staging" }],
+      // Step 5.07: one data point per signed-in request, for the operator console's request counts. Reading them back
+      // needs the ANALYTICS_ACCOUNT_ID and ANALYTICS_API_TOKEN secrets (docs/deploy-setup.md).
+      "analytics_engine_datasets": [
+        { "binding": "REQUEST_COUNTS", "dataset": "tishu_requests_staging" },
+      ],
       "durable_objects": { "bindings": [{ "name": "TEAM_LIVE", "class_name": "TeamLive" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamLive"] }],
       // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.
@@ -197,6 +202,11 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      // Step 5.07: one data point per signed-in request, for the operator console's request counts. Reading them back
+      // needs the ANALYTICS_ACCOUNT_ID and ANALYTICS_API_TOKEN secrets (docs/deploy-setup.md).
+      "analytics_engine_datasets": [
+        { "binding": "REQUEST_COUNTS", "dataset": "tishu_requests_production" },
+      ],
       "durable_objects": { "bindings": [{ "name": "TEAM_LIVE", "class_name": "TeamLive" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamLive"] }],
       // Step 2.02: the Worker calls its own PushBatches entrypoint, so each batch of pushes gets its own CPU allowance.

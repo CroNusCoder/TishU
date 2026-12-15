@@ -618,7 +618,7 @@
     {
       "group": "Your team's work",
       "table": "teams",
-      "what": "The team: its name, timezone, settings, plan and billing status, and whether it is being deleted.",
+      "what": "The team: its name, timezone, settings, plan and billing status, whether it is suspended, and whether it is being deleted.",
       "kept": "Until the team is deleted, plus up to 30 days in which an owner can undo that.",
       "fields": [
         "name",
@@ -653,6 +653,7 @@
         "deletion_requested_at",
         "deletion_due_at",
         "deletion_requested_by",
+        "suspended_at",
         "created_at"
       ]
     },
@@ -908,6 +909,32 @@
       "fields": [
         "to_hash",
         "reason",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "operator_audit",
+      "what": "What TishU's operators did and why: a plan granted, a team suspended or restored, a waitlist place approved. It names the team, never its content.",
+      "kept": "For as long as TishU runs, as a record of what operators did.",
+      "fields": [
+        "operator_email",
+        "action",
+        "subject_team_id",
+        "target",
+        "detail",
+        "at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "operator_sessions",
+      "what": "Sign-ins to TishU's own operator console, by the people who run TishU. Not your team's.",
+      "kept": "One hour; cleared daily after that.",
+      "fields": [
+        "email",
+        "token_hash",
+        "expires_at",
         "created_at"
       ]
     },

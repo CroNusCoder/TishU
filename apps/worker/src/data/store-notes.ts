@@ -78,7 +78,7 @@ export const STORE_NOTES: Record<string, StoreNote> = {
   // Your team's work
   teams: {
     group: "Your team's work",
-    what: "The team: its name, timezone, settings, plan and billing status, and whether it is being deleted.",
+    what: "The team: its name, timezone, settings, plan and billing status, whether it is suspended, and whether it is being deleted.",
     kept: "Until the team is deleted, plus up to 30 days in which an owner can undo that.",
   },
   projects: {
@@ -313,6 +313,16 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     group: "Running the service",
     what: "That a team was deleted: when, and how many rows and files were removed. No names and no content.",
     kept: "For as long as TishU runs, as proof of deletion.",
+  },
+  operator_sessions: {
+    group: "Running the service",
+    what: "Sign-ins to TishU's own operator console, by the people who run TishU. Not your team's.",
+    kept: "One hour; cleared daily after that.",
+  },
+  operator_audit: {
+    group: "Running the service",
+    what: "What TishU's operators did and why: a plan granted, a team suspended or restored, a waitlist place approved. It names the team, never its content.",
+    kept: "For as long as TishU runs, as a record of what operators did.",
   },
 };
 

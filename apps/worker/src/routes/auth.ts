@@ -72,6 +72,8 @@ me.get("/", async (c) => {
       team.deletionRequestedAt !== null && team.deletionDueAt !== null
         ? { requestedAt: team.deletionRequestedAt, dueAt: team.deletionDueAt }
         : null,
+    // Step 5.07: the operator suspended the team, so it's read-only for now.
+    suspended: team.suspendedAt !== null,
   });
 });
 

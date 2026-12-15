@@ -3,7 +3,14 @@ import { z } from "zod";
 // Step 5.02: email. Invites are needed to join, so they always go; digests are each person's choice and every one
 // carries a one-click unsubscribe.
 
-export const EMAIL_KINDS = ["invite", "summary", "weekly_review", "sign_in_code"] as const;
+export const EMAIL_KINDS = [
+  "invite",
+  "summary",
+  "weekly_review",
+  "sign_in_code",
+  // Step 5.07: the operator approved a waitlist signup.
+  "waitlist_approved",
+] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 /** The kinds a person can turn off. Invites can't be: they're how someone learns they were added. */

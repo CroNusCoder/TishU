@@ -25,8 +25,11 @@ export function cookieFrom(res: Response, name: string) {
 }
 
 /** Step one: GET /start. Returns the short-lived cookie and the state and nonce sent to Google. */
-export async function startGoogle(returnTo?: string) {
-  const query = returnTo === undefined ? "" : `?returnTo=${encodeURIComponent(returnTo)}`;
+export async function startGoogle(returnTo?: string, forOperator = false) {
+  const params = new URLSearchParams();
+  if (returnTo !== undefined) params.set("returnTo", returnTo);
+  if (forOperator) params.set("for", "operator");
+  const query = params.size === 0 ? "" : `?${params.toString()}`;
   const res = await call(`/api/auth/google/start${query}`);
   const location = new URL(res.headers.get("location") ?? "");
   return {
@@ -53,9 +56,11 @@ export async function googleSignIn(
     state?: (real: string) => string;
     tokenStatus?: number;
     headers?: Record<string, string>;
+    /** Step 5.07: the operator console's sign-in (`/start?for=operator`). */
+    forOperator?: boolean;
   } = {},
 ) {
-  const flow = await startGoogle(options.returnTo);
+  const flow = await startGoogle(options.returnTo, options.forOperator);
   const claims = {
     iss: "https://accounts.google.com",
     aud: CLIENT_ID,
@@ -89,6 +94,7 @@ export async function googleSignIn(
       requests,
       location: res.headers.get("location") ?? "",
       session: cookieFrom(res, "tishu_session"),
+      operator: cookieFrom(res, "tishu_operator"),
     };
   } finally {
     spy.mockRestore();

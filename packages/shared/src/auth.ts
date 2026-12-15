@@ -52,5 +52,7 @@ export const meResponseSchema = signedInSchema.extend({
   billing: billingWarningSchema.default(null),
   /** Step 5.06: set while the team is waiting to be deleted. Defaulted for a worker that predates it. */
   deletion: teamDeletionSchema.default(null),
+  /** Step 5.07: the people running TishU have paused the team. It is read-only until they restore it. */
+  suspended: z.boolean().default(false),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

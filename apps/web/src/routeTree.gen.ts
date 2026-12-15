@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -71,6 +72,11 @@ import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperatorRoute = OperatorRouteImport.update({
+  id: '/operator',
+  path: '/operator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -366,6 +372,7 @@ const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/operator': typeof OperatorRoute
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesByTo {
+  '/operator': typeof OperatorRoute
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
@@ -487,6 +495,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/operator': typeof OperatorRoute
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
@@ -550,6 +559,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/operator'
     | '/privacy'
     | '/signin'
     | '/terms'
@@ -609,6 +619,7 @@ export interface FileRouteTypes {
     | '/templates/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/operator'
     | '/privacy'
     | '/signin'
     | '/terms'
@@ -670,6 +681,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/operator'
     | '/privacy'
     | '/signin'
     | '/terms'
@@ -732,6 +744,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  OperatorRoute: typeof OperatorRoute
   PrivacyRoute: typeof PrivacyRoute
   SigninRoute: typeof SigninRoute
   TermsRoute: typeof TermsRoute
@@ -750,6 +763,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operator': {
+      id: '/operator'
+      path: '/operator'
+      fullPath: '/operator'
+      preLoaderRoute: typeof OperatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -1269,6 +1289,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  OperatorRoute: OperatorRoute,
   PrivacyRoute: PrivacyRoute,
   SigninRoute: SigninRoute,
   TermsRoute: TermsRoute,

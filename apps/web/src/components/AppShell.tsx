@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { PastDueBanner } from "@/components/Billing";
+import { SuspendedBanner } from "@/components/SuspendedBanner";
 import { CaptureProvider, useCapture } from "@/components/Capture";
 import { DeletionNotice } from "@/components/DataControls";
 import { homeQuery } from "@/components/Home";
@@ -270,6 +271,7 @@ export function AppShell() {
             tabIndex={-1}
             className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
           >
+            <SuspendedBanner />
             <PastDueBanner />
             <Outlet />
           </main>

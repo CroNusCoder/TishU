@@ -40,6 +40,11 @@ if (!has("FILES_SIGNING_KEY")) {
   lines.push(`FILES_SIGNING_KEY=${randomBytes(32).toString("base64url")}`);
 }
 
+// Step 5.07: the operator console locally, for the address the local Google stand-in signs in as.
+if (!has("OPERATOR_EMAILS")) {
+  lines.push("OPERATOR_EMAILS=operator@tishu.local");
+}
+
 if (lines.length > 0) {
   const gap = current === "" || current.endsWith("\n") ? "" : "\n";
   appendFileSync(path, `${gap}${lines.join("\n")}\n`);

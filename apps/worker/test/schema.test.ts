@@ -134,6 +134,10 @@ describe("schema", () => {
       "email_suppressions",
       "join_attempts",
       "oauth_clients",
+      // Step 5.07: the operator console's own sign-ins and its log, kept apart from every team's data. A line in the
+      // log names the team it was about in subject_team_id, so it isn't exported or deleted with the team.
+      "operator_audit",
+      "operator_sessions",
       "setup_grants",
       // Step 5.03: the ways into an account, which belongs to a person, not a team.
       "sign_in_methods",

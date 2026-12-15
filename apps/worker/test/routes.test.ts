@@ -13,7 +13,7 @@ import { call, makeTeam, randomIp, signIn } from "./helpers";
  * JSON checks on writes, then either the stricter signed-out limit (public) or sign-in and the per-session limit
  * (session). Bodies and queries go through Zod (`parseJson`, `parseQuery`); every query is limited to the session's team.
  */
-type Access = "public" | "session";
+type Access = "public" | "session" | "operator";
 /** `oauth`: signed out but called by apps, so the connector's own per-address limit (OAUTH_LIMIT) applies instead. */
 const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> = {
   "GET /api/health": { access: "public", rule: "nothing to protect: answers ok" },
@@ -616,6 +616,41 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("use_connector") or 404; the team\'s grants only',
   },
+  // Step 5.07: the operator console. Its own short session on its own cookie (operator/session.ts); with none, or for an
+  // address no longer in OPERATOR_EMAILS, every route is a 404 that counts against the signed-out limit.
+  // test/operator.test.ts covers each rule, and that every write leaves an operator_audit line.
+  "ALL /api/operator/*": { access: "operator", rule: "operator session or 404, before any route" },
+  "GET /api/operator/me": {
+    access: "operator",
+    rule: "the operator's own address and session end",
+  },
+  "POST /api/operator/signout": { access: "operator", rule: "ends only this session; audited" },
+  "GET /api/operator/teams": {
+    access: "operator",
+    rule: "numbers only: name, plan, seats, last active day, storage, AI spend, requests",
+  },
+  "GET /api/operator/teams/:id": { access: "operator", rule: "numbers only; 404 for no such team" },
+  "POST /api/operator/teams/:id/plan": {
+    access: "operator",
+    rule: "Zod body with a reason; 409 while billing is active; audited in both logs",
+  },
+  "POST /api/operator/teams/:id/suspend": {
+    access: "operator",
+    rule: "Zod body with a reason; 409 when already suspended; audited in both logs",
+  },
+  "POST /api/operator/teams/:id/unsuspend": {
+    access: "operator",
+    rule: "Zod body with a reason; 409 when not suspended; audited in both logs",
+  },
+  "GET /api/operator/waitlist": {
+    access: "operator",
+    rule: "addresses on the waitlist; no team data",
+  },
+  "POST /api/operator/waitlist/:id/approve": {
+    access: "operator",
+    rule: "409 once approved; audited",
+  },
+  "GET /api/operator/audit": { access: "operator", rule: "the operator log, newest first" },
 };
 
 /** Middleware entries, not routes. */
@@ -673,6 +708,20 @@ describe("every /api route", () => {
     }
   });
 
+  it.each(
+    Object.entries(ROUTES)
+      .filter(([key, row]) => row.access === "operator" && !key.startsWith("ALL "))
+      .map(([key]) => key.split(" ") as [string, string]),
+  )(
+    "%s %s is a 404 without an operator session, even with a team session",
+    async (method, path) => {
+      expect((await send(method, path)).status).toBe(404);
+      const team = await makeTeam();
+      const { token } = await signIn(team.adminId);
+      expect((await send(method, path, { authorization: `Bearer ${token}` })).status).toBe(404);
+    },
+  );
+
   it("the signed-out rate limit covers every public route", async () => {
     const ip = randomIp();
     const from = { "cf-connecting-ip": ip };
@@ -682,7 +731,12 @@ describe("every /api route", () => {
     }
     expect(limited).toBe(true);
     const publicRoutes = Object.entries(ROUTES)
-      .filter(([key, row]) => row.access === "public" && !row.limit && !key.startsWith("ALL "))
+      .filter(
+        ([key, row]) =>
+          (row.access === "public" || row.access === "operator") &&
+          !row.limit &&
+          !key.startsWith("ALL "),
+      )
       .map(([key]) => key.split(" ") as [string, string]);
     for (const [method, path] of publicRoutes) {
       const res = await send(method, path, from);

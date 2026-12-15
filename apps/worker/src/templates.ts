@@ -288,6 +288,8 @@ export async function runRepeatingTemplates(runtime: Runtime, now: number, limit
     .where(
       and(
         isNull(templates.archivedAt),
+        // Step 5.07: a suspended team gets no new tasks; its repeats pick up again once it is restored.
+        isNull(teams.suspendedAt),
         isNotNull(templates.nextRunAt),
         lte(templates.nextRunAt, now + REPEAT_LEAD_MS),
       ),

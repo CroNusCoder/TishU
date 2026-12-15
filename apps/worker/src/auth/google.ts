@@ -88,6 +88,8 @@ export const flowSchema = z.object({
   verifier: z.string().min(43).max(128),
   nonce: z.string().min(32).max(64),
   returnTo: z.string().max(512).nullable(),
+  /** Step 5.07: set when the sign-in is for the operator console, which has its own session. */
+  purpose: z.literal("operator").optional(),
 });
 export type Flow = z.infer<typeof flowSchema>;
 

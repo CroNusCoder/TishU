@@ -18,6 +18,7 @@ import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
 import { clearOldEmailCodes } from "./auth/email-code";
 import { clearOldSetupGrants } from "./auth/setup-grant";
+import { clearOldOperatorSessions } from "./operator/session";
 import { type Db, getDb } from "./db/client";
 import {
   aiCache,
@@ -553,6 +554,7 @@ async function runDaily(db: Db, now: number) {
   if (last && day(last.at) === day(now)) return;
   await clearOldAttempts(db, now);
   await clearOldSetupGrants(db, now);
+  await clearOldOperatorSessions(db, now);
   // Step 3.01: expired codes and tokens, and registered apps nobody approved.
   await sweepConnector(db, now);
   // Step 4.03: cached AI answers made more than six months ago.
@@ -580,10 +582,17 @@ export async function runCron(runtime: Runtime, now: number) {
       name: teams.name,
       timezone: teams.timezone,
       workingDays: teams.workingDays,
+      suspendedAt: teams.suspendedAt,
     })
     .from(teams)
     .orderBy(asc(teams.id));
   for (const team of allTeams) {
+    // Step 5.07: a suspended team is read-only, so it gets no summaries, nudges or new weekly reviews meanwhile. The
+    // day's housekeeping (internships that end, work handed over) still runs: it protects the team.
+    if (team.suspendedAt !== null) {
+      await runTeamDay(runtime, team, now);
+      continue;
+    }
     const summary = teamWindow(now, team, SUMMARY_AT);
     if (summary !== null && !(await doneToday(db, team, "summary", now))) {
       if (await sendSummaries(runtime, team, now, budget, summary)) {
