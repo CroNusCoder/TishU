@@ -68,6 +68,11 @@ describe("schema", () => {
       tasks_team_number_idx: ["team_id", "number"],
       projects_team_parent_idx: ["team_id", "parent_id"],
       users_google_sub_idx: ["google_sub"],
+      // Step 5.03.
+      sign_in_methods_subject_idx: ["provider", "subject"],
+      sign_in_methods_user_idx: ["user_id"],
+      sign_in_methods_email_idx: ["email"],
+      email_codes_email_idx: ["email_hash", "created_at"],
       teams_slug_idx: ["slug"],
       notifications_member_read_idx: ["member_id", "read_at"],
       sessions_token_hash_idx: ["token_hash"],
@@ -98,6 +103,7 @@ describe("schema", () => {
     expect(await unique("teams")).toContain("teams_slug_idx");
     expect(await unique("users")).toContain("users_google_sub_idx");
     expect(await unique("tasks")).toContain("tasks_team_number_idx");
+    expect(await unique("sign_in_methods")).toContain("sign_in_methods_subject_idx");
   });
 
   it("gives every table a team except the few that are not team data", async () => {
@@ -117,11 +123,15 @@ describe("schema", () => {
     expect(withoutTeam.sort()).toEqual([
       "connector_tokens",
       "cron_runs",
+      // Step 5.03: a sign-in code is for an address, before anyone knows who or which team.
+      "email_codes",
       // Step 5.02: kept by address hash, across teams; one bounce stops email to that address everywhere.
       "email_suppressions",
       "join_attempts",
       "oauth_clients",
       "setup_grants",
+      // Step 5.03: the ways into an account, which belongs to a person, not a team.
+      "sign_in_methods",
       "users",
       "waitlist",
     ]);

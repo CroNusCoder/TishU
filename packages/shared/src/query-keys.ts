@@ -3,6 +3,9 @@ export const queryKeys = {
   changes: ["changes"],
   push: ["push"],
   devices: ["devices"],
+  /** Step 5.03: the ways into your account, and which ways this TishU offers. */
+  signInMethods: ["sign-in-methods"],
+  signInOptions: ["sign-in-options"],
   team: ["team"],
   teamHealth: ["team", "health"],
   aiOverview: ["ai"],

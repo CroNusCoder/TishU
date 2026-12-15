@@ -1,3 +1,4 @@
+import { sessionProvider, teamAllows } from "../auth/sign-in-policy";
 import {
   type CreateTeamRequest,
   MAX_TEAMS_CREATED_PER_USER,
@@ -118,7 +119,7 @@ export async function createTeam(
     team: Required<CreateTeamRequest>;
     ip: string;
     /** For someone with no session yet (the setup grant): the device a new session is for. Null opens none. */
-    newSessionFor: { deviceName: string | null } | null;
+    newSessionFor: { deviceName: string | null; signInMethodId: string | null } | null;
   },
   now: number,
 ) {
@@ -141,7 +142,12 @@ export async function createTeam(
   const numbering = nextTaskNumber(db, teamId);
   const session = input.newSessionFor
     ? await newSession(
-        { userId: user.id, teamId, memberId: ownerId },
+        {
+          userId: user.id,
+          teamId,
+          memberId: ownerId,
+          signInMethodId: input.newSessionFor.signInMethodId,
+        },
         null,
         now,
         input.newSessionFor.deviceName,
@@ -265,12 +271,16 @@ export async function createTeam(
  */
 export async function switchSession(
   db: Db,
-  session: { id: string; userId: string },
+  session: { id: string; userId: string; signInMethodId: string | null },
   teamId: string,
   now: number,
 ) {
   const [row] = (await liveTeamsOf(db, session.userId, now)).filter((r) => r.team.id === teamId);
   if (!row) throw apiError(404, "not_found");
+  // Step 5.03: a team that doesn't allow the way this session signed in can't be opened with it.
+  if (!teamAllows(row.team, await sessionProvider(db, session.signInMethodId))) {
+    throw apiError(409, "sign_in_method_not_allowed");
+  }
   const expiresAt = sessionExpiry(now, row.member.endsOn);
   await db.batch([
     db

@@ -3,8 +3,7 @@ import { addDays, type ListTemplatesResponse, zonedDateTime, zonedDay } from "@t
 import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { GoogleIdentity } from "../src/auth/google";
-import { signInWithGoogle } from "../src/auth/signin";
+import { signInWithIdentity, type VerifiedIdentity } from "../src/auth/signin";
 import { runCron } from "../src/cron";
 import { buildSeed } from "../src/db/seed";
 import {
@@ -371,8 +370,9 @@ describe("playbooks", () => {
     });
   }
 
-  const identity = (email: string, sub = `sub-${email}`): GoogleIdentity => ({
-    sub,
+  const identity = (email: string, sub = `sub-${email}`): VerifiedIdentity => ({
+    provider: "google",
+    subject: sub,
     email,
     name: "New Intern",
     avatarUrl: null,
@@ -463,7 +463,7 @@ describe("playbooks", () => {
     await addWithPlaybook(team, playbookId, "first@example.com");
     const now = ist("2026-06-10", "10:00");
 
-    const result = await signInWithGoogle(runtime(), identity("first@example.com"), now);
+    const result = await signInWithIdentity(runtime(), identity("first@example.com"), now);
     expect(result.kind).toBe("signed_in");
     const member = await newMember("first@example.com");
     const rows = await taskRows(team.teamId);
@@ -480,7 +480,7 @@ describe("playbooks", () => {
     expect(items.map((item) => item.label)).toEqual(["Install Node"]);
 
     // Signing in again, on another day, makes nothing more.
-    await signInWithGoogle(runtime(), identity("first@example.com"), ist("2026-06-11", "10:00"));
+    await signInWithIdentity(runtime(), identity("first@example.com"), ist("2026-06-11", "10:00"));
     expect(await taskRows(team.teamId)).toHaveLength(3);
   });
 
@@ -488,11 +488,11 @@ describe("playbooks", () => {
     const { team, playbookId } = await setUp();
     await addWithPlaybook(team, playbookId, "twice@example.com");
     const now = ist("2026-06-10", "10:00");
-    await signInWithGoogle(runtime(), identity("twice@example.com"), now);
+    await signInWithIdentity(runtime(), identity("twice@example.com"), now);
     // The membership is now theirs; a second device signing in at once still finds the claim gone.
     await Promise.all([
-      signInWithGoogle(runtime(), identity("twice@example.com"), now),
-      signInWithGoogle(runtime(), identity("twice@example.com"), now),
+      signInWithIdentity(runtime(), identity("twice@example.com"), now),
+      signInWithIdentity(runtime(), identity("twice@example.com"), now),
     ]);
     expect(await taskRows(team.teamId)).toHaveLength(3);
   });
@@ -502,7 +502,7 @@ describe("playbooks", () => {
     await addWithPlaybook(team, playbookId, "away@example.com");
     const member = await newMember("away@example.com");
     await away(team, member.id, "2026-06-12", "2026-06-12");
-    await signInWithGoogle(runtime(), identity("away@example.com"), ist("2026-06-10", "10:00"));
+    await signInWithIdentity(runtime(), identity("away@example.com"), ist("2026-06-10", "10:00"));
     const fix = (await taskRows(team.teamId)).find((row) => row.title === "First small fix");
     expect(fix?.dueAt).toBe(ist("2026-06-13"));
   });
@@ -511,7 +511,7 @@ describe("playbooks", () => {
     const { team, playbookId } = await setUp();
     await addWithPlaybook(team, playbookId, "late@example.com");
     await as(team.adminId, `/api/templates/${playbookId}/archive`, { body: {} });
-    const result = await signInWithGoogle(runtime(), identity("late@example.com"), Date.now());
+    const result = await signInWithIdentity(runtime(), identity("late@example.com"), Date.now());
     expect(result.kind).toBe("signed_in");
     expect(await taskRows(team.teamId)).toEqual([]);
   });
@@ -521,7 +521,7 @@ describe("playbooks", () => {
     await db().update(teams).set({ timezone: "America/New_York" }).where(eq(teams.id, team.teamId));
     await addWithPlaybook(team, playbookId, "ny@example.com");
     // 08:00 on 11 June in Kolkata is still 10 June in New York.
-    await signInWithGoogle(runtime(), identity("ny@example.com"), ist("2026-06-11", "08:00"));
+    await signInWithIdentity(runtime(), identity("ny@example.com"), ist("2026-06-11", "08:00"));
     const first = (await taskRows(team.teamId))[0];
     expect(first?.dueAt).toBe(zonedDateTime("2026-06-10", "21:00", "America/New_York"));
     expect(zonedDay(first?.dueAt ?? 0, "America/New_York")).toBe(addDays("2026-06-09", 1));

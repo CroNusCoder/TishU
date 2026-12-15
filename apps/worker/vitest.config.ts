@@ -32,6 +32,9 @@ export default defineConfig({
           // The real Google path, with its token endpoint mocked in auth-google.test.ts.
           GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
           GOOGLE_CLIENT_SECRET: "test-secret",
+          // Step 5.03: the real Microsoft path, with its token endpoint mocked in auth-microsoft.test.ts.
+          MICROSOFT_CLIENT_ID: "11111111-2222-4333-8444-555555555555",
+          MICROSOFT_CLIENT_SECRET: "test-ms-secret",
           VAPID_PUBLIC_KEY: vapidPublic,
           VAPID_PRIVATE_KEY: vapidPrivate,
           FILES_SIGNING_KEY: randomBytes(32).toString("base64url"),

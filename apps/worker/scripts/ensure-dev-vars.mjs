@@ -17,6 +17,12 @@ if (!has("GOOGLE_CLIENT_ID")) {
   lines.push("GOOGLE_CLIENT_SECRET=fake");
 }
 
+// Step 5.03: the same for Microsoft. A local stand-in picks a personal or an unverified work account.
+if (!has("MICROSOFT_CLIENT_ID")) {
+  lines.push("MICROSOFT_CLIENT_ID=fake");
+  lines.push("MICROSOFT_CLIENT_SECRET=fake");
+}
+
 // A fresh VAPID pair for this machine, so push works locally and in CI's end-to-end tests. Both halves go here, since
 // .dev.vars overrides the public key in wrangler.jsonc. Staging and production use their own keys (docs/deploy-setup.md).
 if (!has("VAPID_PRIVATE_KEY")) {

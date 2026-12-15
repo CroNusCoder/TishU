@@ -2,12 +2,12 @@ import { meResponseSchema } from "@tishu/shared";
 import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { type GoogleIdentity, pkceChallenge, safeReturnTo, verifyClaims } from "../src/auth/google";
-import { signInWithGoogle } from "../src/auth/signin";
+import { pkceChallenge, safeReturnTo, verifyClaims } from "../src/auth/google";
+import { signInWithIdentity, type VerifiedIdentity } from "../src/auth/signin";
 import { auditLog, members, sessions, users } from "../src/db/schema";
 import app from "../src/index";
 import type { Runtime } from "../src/notify";
-import { as, call, db, makeTeam, signIn } from "./helpers";
+import { as, call, db, makeTeam, signIn, userBySub } from "./helpers";
 import { bearer, CLIENT_ID, cookieFrom, googleSignIn, startGoogle } from "./google";
 
 // Storage is shared within this file, so every test uses its own addresses.
@@ -118,7 +118,7 @@ describe("GET /api/auth/google/callback", () => {
     expect(location).toBe("/welcome");
     const [member] = await db().select().from(members).where(eq(members.id, id));
     expect(member?.status).toBe("active");
-    const [user] = await db().select().from(users).where(eq(users.googleSub, "sub-first"));
+    const [user] = await userBySub("sub-first");
     expect(member?.userId).toBe(user?.id);
     expect(user).toMatchObject({ email, name: "Signed In Person", currentTeamId: team.teamId });
 
@@ -168,7 +168,7 @@ describe("GET /api/auth/google/callback", () => {
     // With nowhere asked for, the app opens on their start page, which the web app picks by role.
     expect(again.location).toBe("/?from=start");
     expect((await me(again.session)).body?.member.id).toBe(id);
-    expect(await db().select().from(users).where(eq(users.googleSub, "sub-later"))).toHaveLength(1);
+    expect(await userBySub("sub-later")).toHaveLength(1);
   });
 
   it("comes back to a safe returnTo, and ignores an unsafe one", async () => {
@@ -301,7 +301,7 @@ describe("GET /api/auth/google/callback", () => {
     expect(other.location).toMatch(/error=not_invited/);
     expect(other.session).toBeUndefined();
     const [member] = await db().select().from(members).where(eq(members.id, id));
-    const [owner] = await db().select().from(users).where(eq(users.googleSub, "sub-owner-of-row"));
+    const [owner] = await userBySub("sub-owner-of-row");
     expect(member?.userId).toBe(owner?.id);
   });
 
@@ -309,16 +309,17 @@ describe("GET /api/auth/google/callback", () => {
     const email = fresh("race");
     const { id } = await invite(email);
     const runtime: Runtime = { db: db(), keys: {}, waitUntil: () => undefined };
-    const identity = (sub: string): GoogleIdentity => ({
-      sub,
+    const identity = (sub: string): VerifiedIdentity => ({
+      provider: "google",
+      subject: sub,
       email,
       name: "Racer",
       avatarUrl: null,
     });
     const now = Date.now();
     const results = await Promise.all([
-      signInWithGoogle(runtime, identity("sub-race-a"), now),
-      signInWithGoogle(runtime, identity("sub-race-b"), now),
+      signInWithIdentity(runtime, identity("sub-race-a"), now),
+      signInWithIdentity(runtime, identity("sub-race-b"), now),
     ]);
     const winners = results.filter((result) => result.kind === "signed_in");
     expect(winners).toHaveLength(1);
@@ -356,7 +357,7 @@ describe("GET /api/auth/google/callback", () => {
     const result = await googleSignIn(email, { sub: "sub-two-teams" });
     expect(result.location).toBe("/welcome");
 
-    const [user] = await db().select().from(users).where(eq(users.googleSub, "sub-two-teams"));
+    const [user] = await userBySub("sub-two-teams");
     const rows = await db()
       .select()
       .from(members)
@@ -377,7 +378,7 @@ describe("GET /api/auth/google/callback", () => {
     await db()
       .update(users)
       .set({ currentTeamId: two.team.teamId })
-      .where(eq(users.googleSub, "sub-current"));
+      .where(eq(users.id, (await userBySub("sub-current"))[0]?.id ?? ""));
     const again = await googleSignIn(email, { sub: "sub-current" });
     expect((await me(again.session)).body?.member.id).toBe(two.id);
 

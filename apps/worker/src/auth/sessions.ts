@@ -31,7 +31,7 @@ export function randomToken() {
 }
 
 export async function newSession(
-  ids: { userId: string; teamId: string; memberId: string },
+  ids: { userId: string; teamId: string; memberId: string; signInMethodId?: string | null },
   endsOn: number | null,
   now: number,
   deviceName: string | null = null,
@@ -48,6 +48,7 @@ export async function newSession(
       memberId: ids.memberId,
       tokenHash: await sha256Hex(token),
       deviceName,
+      signInMethodId: ids.signInMethodId ?? null,
       lastSeenAt: now,
       expiresAt,
       createdAt: now,
@@ -120,6 +121,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   c.set("auth", {
     sessionId: row.session.id,
     userId: row.session.userId,
+    signInMethodId: row.session.signInMethodId,
     member: row.member,
     team: row.team,
     allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, row.member, row.team.id)),

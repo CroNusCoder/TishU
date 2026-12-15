@@ -29,6 +29,7 @@ import { ConnectedApps } from "@/components/ConnectedApps";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
+import { SignInMethodsSection, TeamSignInSettings } from "@/components/SignInMethods";
 import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { LeaveTeam, YourTeams } from "@/components/TeamSwitcher";
@@ -133,7 +134,7 @@ function DevicesSection() {
             </button>
           )}
           <p className="text-sm leading-normal text-muted-foreground">
-            To add a device, sign in with Google on it.
+            To add a device, sign in on it.
           </p>
           {(devices.isError || signOutDevice.isError || signOutOthers.isError) && (
             <ErrorNote
@@ -550,6 +551,8 @@ export function Team() {
   const seesGoals = useCan("see_goals");
   const seesDecisions = useCan("see_decisions");
   const seesShipped = useCan("see_shipped");
+  // Step 5.03: the team's ways in.
+  const changesSettings = useCan("team_settings");
   const skillMap = useQuery({ ...skillMapQuery, enabled: seesSkills });
 
   return (
@@ -675,14 +678,15 @@ export function Team() {
                   + Add member
                 </Link>
                 <div className="text-sm leading-normal text-muted-foreground">
-                  Add their name, Google email and projects. They sign in with Google using that
-                  address. No codes to share.
+                  Add their name, email and projects. They sign in with that address. No codes to
+                  share.
                 </div>
               </div>
             </section>
           )}
           {/* Where Team.dc.html shows the team code: codes are gone, so this is how you see your devices. */}
           <DevicesSection />
+          <SignInMethodsSection />
           <YourTeams />
           {isAdmin && <AdminLinks />}
           {!isAdmin && leadsBranch && <BranchLinks />}
@@ -690,6 +694,9 @@ export function Team() {
         <div data-testid="team-settings" className="flex min-w-0 flex-col gap-[22px]">
           {isAdmin && data && <MemberSettings settings={data.settings} />}
           {isAdmin && data && <CheckinSettings rhythm={data.rhythm} />}
+          {changesSettings && data && (
+            <TeamSignInSettings key={data.signInMethods.join()} current={data.signInMethods} />
+          )}
           {usesConnector && <ConnectedApps />}
 
           <section className="flex max-w-md flex-col gap-2.5">

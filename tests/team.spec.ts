@@ -93,7 +93,7 @@ test("a member sees the team but no admin controls", async ({ browser, request }
   await expect(intern.page.getByRole("button", { name: "Revoke" })).toHaveCount(0);
   await expect(intern.page.getByText("Members can")).toHaveCount(0);
   await expect(intern.page.getByRole("link", { name: /Add member/ })).toHaveCount(0);
-  await expect(intern.page.getByText("To add a device, sign in with Google on it.")).toBeVisible();
+  await expect(intern.page.getByText("To add a device, sign in on it.")).toBeVisible();
   await expect(intern.page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
 
   await intern.page.setViewportSize({ width: 1280, height: 800 });

@@ -267,6 +267,13 @@
       "when": 1797301941521,
       "tag": "0037_flashy_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797303146380,
+      "tag": "0038_slow_sentinels",
+      "breakpoints": true
     }
   ]
 }

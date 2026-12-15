@@ -72,6 +72,13 @@ const MESSAGES: Record<string, string> = {
   email_failed:
     "The email service didn't take it. Try again in a few minutes, or copy the invite instead.",
   bad_signature: "That request wasn't signed by the email service.",
+  // Step 5.03: more ways to sign in.
+  email_sign_in_off: "Signing in with an email code isn't set up here yet. Use another way in.",
+  wrong_code: "That code didn't work. Check the newest email from TishU, or ask for a new code.",
+  last_method: "That's your only way to sign in. Add another before you remove it.",
+  current_method: "You're signed in that way right now. Sign in another way first, then remove it.",
+  sign_in_method_not_allowed:
+    "That team doesn't allow the way you signed in. Sign out and sign in another way to open it.",
   method: "That action isn't allowed here.",
   not_found: "We couldn't find that.",
   not_revoked: "That person still has access, so there's nothing to restore.",

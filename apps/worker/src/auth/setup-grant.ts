@@ -15,11 +15,17 @@ export const SETUP_COOKIE = "tishu_setup";
 export const SETUP_COOKIE_PATH = "/api/setup";
 export const SETUP_GRANT_MS = 30 * 60 * 1000;
 
-export async function issueSetupGrant(db: Db, userId: string, now: number) {
+export async function issueSetupGrant(
+  db: Db,
+  userId: string,
+  now: number,
+  signInMethodId: string | null = null,
+) {
   const token = randomToken();
   await db.insert(setupGrants).values({
     id: ulid(now),
     userId,
+    signInMethodId,
     tokenHash: await sha256Hex(token),
     expiresAt: now + SETUP_GRANT_MS,
     createdAt: now,
@@ -46,7 +52,13 @@ export async function readSetupGrant(c: Context, db: Db, now: number) {
   const token = getCookie(c, SETUP_COOKIE);
   if (!token || token.length > 128) return null;
   const [row] = await db
-    .select({ grantId: setupGrants.id, id: users.id, name: users.name, email: users.email })
+    .select({
+      grantId: setupGrants.id,
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      signInMethodId: setupGrants.signInMethodId,
+    })
     .from(setupGrants)
     .innerJoin(users, eq(setupGrants.userId, users.id))
     .where(and(eq(setupGrants.tokenHash, await sha256Hex(token)), gt(setupGrants.expiresAt, now)));

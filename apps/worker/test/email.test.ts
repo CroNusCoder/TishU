@@ -99,7 +99,7 @@ describe("the invite email", () => {
       to: ["asha.new@example.com"],
       subject: "You're invited to Kovaan on TishU",
     });
-    expect(email?.body.text).toContain("Sign in with Google as asha.new@example.com");
+    expect(email?.body.text).toContain("Sign in as asha.new@example.com");
     expect(email?.body.text).toContain("https://app.tishu.test/signin");
     expect(email?.body.html).toContain('<a href="https://app.tishu.test/signin">');
     // Invites are how someone joins, so they carry no unsubscribe.

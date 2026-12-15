@@ -43,7 +43,7 @@ test.describe("signed out", () => {
   test("an unverified Google address gets no session", async ({ page }) => {
     await page.goto("/signin");
     await chooseGoogleAccount(page, "owner@example.com", { unverified: true });
-    await expect(page.getByRole("alert")).toHaveText("Google sign-in didn't work. Try again.");
+    await expect(page.getByRole("alert")).toHaveText("That sign-in didn't work. Try again.");
     await page.goto("/tasks");
     await expect(page).toHaveURL(/\/signin(\?.*)?$/);
   });

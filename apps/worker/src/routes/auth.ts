@@ -4,15 +4,24 @@ import {
   readTeamLanguages,
   updatePreferencesRequestSchema,
   type MeResponse,
+  type SignInMethodsResponse,
 } from "@tishu/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { sha256Hex } from "../lib/crypto";
 import { settingsOf } from "../auth/permissions";
 import { clearSessionCookie, readToken } from "../auth/sessions";
 import { type Db, getDb } from "../db/client";
-import { auditLog, members, projects, pushSubscriptions, sessions } from "../db/schema";
+import {
+  auditLog,
+  members,
+  projects,
+  pushSubscriptions,
+  sessions,
+  signInMethods,
+} from "../db/schema";
+import { log } from "../lib/log";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 import { afterResponse, liveRooms } from "../live/announce";
@@ -78,6 +87,74 @@ me.patch("/preferences", async (c) => {
       ...(body.emailReview !== undefined && { emailReview: body.emailReview }),
     })
     .where(and(eq(members.id, member.id), eq(members.teamId, team.id)));
+  return c.json({ ok: true });
+});
+
+/**
+ * Step 5.03: the ways into this account. Only for the person themselves in the browser: the connector can't see or
+ * change how anyone signs in.
+ */
+me.get("/sign-in-methods", async (c) => {
+  const auth = c.var.auth;
+  if (auth.via) throw apiError(404, "not_found");
+  const rows = await getDb(c.env)
+    .select()
+    .from(signInMethods)
+    .where(eq(signInMethods.userId, auth.userId))
+    .orderBy(asc(signInMethods.createdAt), asc(signInMethods.id));
+  const current = currentMethodId(rows, auth.signInMethodId);
+  return c.json<SignInMethodsResponse>({
+    methods: rows.map((row) => ({
+      id: row.id,
+      provider: row.provider,
+      email: row.email,
+      createdAt: row.createdAt,
+      lastUsedAt: row.lastUsedAt,
+      current: row.id === current,
+    })),
+  });
+});
+
+/** The way this session signed in. Sessions from before 5.03 record none: they came in with the account's Google. */
+function currentMethodId(
+  rows: { id: string; provider: string }[],
+  signInMethodId: string | null,
+): string | null {
+  if (signInMethodId) return signInMethodId;
+  return rows.find((row) => row.provider === "google")?.id ?? null;
+}
+
+me.delete("/sign-in-methods/:id", async (c) => {
+  const auth = c.var.auth;
+  if (auth.via) throw apiError(404, "not_found");
+  const id = c.req.param("id");
+  const db = getDb(c.env);
+  const rows = await db
+    .select({ id: signInMethods.id, provider: signInMethods.provider })
+    .from(signInMethods)
+    .where(eq(signInMethods.userId, auth.userId));
+  // Someone else's way in is as unknown as one that doesn't exist.
+  if (!rows.some((row) => row.id === id)) throw apiError(404, "not_found");
+  if (rows.length <= 1) throw apiError(409, "last_method");
+  if (currentMethodId(rows, auth.signInMethodId) === id) throw apiError(409, "current_method");
+
+  // Every device that signed in this way is signed out, in every team; a setup grant from it goes with it (cascade).
+  const [gone] = await db.batch([
+    db
+      .delete(sessions)
+      .where(and(eq(sessions.userId, auth.userId), eq(sessions.signInMethodId, id)))
+      .returning({ teamId: sessions.teamId }),
+    db
+      .delete(signInMethods)
+      .where(and(eq(signInMethods.id, id), eq(signInMethods.userId, auth.userId))),
+  ]);
+  log.info("Sign-in method removed", { signedOut: gone.length });
+  const rooms = liveRooms(c.env);
+  if (rooms) {
+    for (const teamId of new Set(gone.map((row) => row.teamId))) {
+      await afterResponse(c, rooms.recheck(teamId));
+    }
+  }
   return c.json({ ok: true });
 });
 

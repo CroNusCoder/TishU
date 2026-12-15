@@ -16,6 +16,7 @@ import { and, asc, eq, gte, inArray, isNull, like, lt, lte, notInArray, sql } fr
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
+import { clearOldEmailCodes } from "./auth/email-code";
 import { clearOldSetupGrants } from "./auth/setup-grant";
 import { type Db, getDb } from "./db/client";
 import {
@@ -543,6 +544,8 @@ async function runDaily(db: Db, now: number) {
   await clearOldAiAnswers(db, now);
   // Step 5.02: the email log after a year. Its unsubscribe links stop working then too; the setting still turns it off.
   await clearOldEmailLog(db, now);
+  // Step 5.03: sign-in codes a day after they ran out.
+  await clearOldEmailCodes(db, now);
   await saveRun(db, LAST_DAILY, now);
 }
 

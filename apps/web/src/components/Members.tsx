@@ -343,7 +343,7 @@ function AddMemberForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className={fieldLabel}>Google email</span>
+        <span className={fieldLabel}>Email</span>
         <input
           required
           type="email"
@@ -355,7 +355,7 @@ function AddMemberForm({
           className={textInput}
         />
         <span className="text-xs text-muted-foreground">
-          They sign in with Google using this address. Nobody else can.
+          They sign in with this address, by Google, Microsoft or an email code. Nobody else can.
         </span>
       </label>
       <RolePicker value={role} allowed={allowedRoles} onChange={setRole} />
@@ -464,7 +464,7 @@ function EditMemberForm({
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className={fieldLabel}>Google email</span>
+        <span className={fieldLabel}>Email</span>
         <input
           required
           type="email"
@@ -577,9 +577,9 @@ function InviteView({
 }
 
 const HOW_IT_WORKS = [
-  ["1. Add their details", "Name, Google email, role and which projects they can see."],
+  ["1. Add their details", "Name, email, role and which projects they can see."],
   ["2. Send the message", "It says where to go and which Google account to use."],
-  ["3. They sign in with Google", "Only the address you added gets in. No codes to share."],
+  ["3. They sign in", "Only the address you added gets in, by a way your team allows."],
 ] as const;
 
 type Panel =
@@ -713,7 +713,7 @@ export function Members() {
                   onReset={() => {
                     if (
                       window.confirm(
-                        `Reset ${member.name}'s sign-in? They're signed out everywhere and sign in with Google again.`,
+                        `Reset ${member.name}'s sign-in? They're signed out everywhere and sign in again.`,
                       )
                     ) {
                       action.mutate({ id: member.id, kind: "reset-sign-in" });
