@@ -67,6 +67,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("manage_ai"); budget capped at the deployment default',
   },
+  "POST /api/ai/task-draft": {
+    access: "session",
+    rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',
+  },
   "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
   "PATCH /api/team/rhythm": {
     access: "session",

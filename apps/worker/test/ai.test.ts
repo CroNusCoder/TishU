@@ -8,7 +8,8 @@ import { type AiCaller, askAi, buildUserMessage, DATA_RULE } from "../src/ai/cli
 import { aiConfig, costMicros, teamBudgetMicros } from "../src/ai/config";
 import { jsonSchemaFor } from "../src/ai/json-schema";
 import { aiUsage, auditLog, teams } from "../src/db/schema";
-import { as, db, errorBody, makeTeam } from "./helpers";
+import { aiTeam, answer, callerFor, mockApi } from "./ai-helpers";
+import { as, db, errorBody } from "./helpers";
 
 // Step 4.01: the one AI client, the team's switch and budget, and the usage page. The API is a stand-in: every
 // request to it is answered by a mocked fetch, so no test reaches Anthropic or spends anything.
@@ -21,64 +22,6 @@ const draftSchema = z.object({
 });
 const PROMPT = { id: "test", version: 1, text: "Turn the sentence into a task." };
 const SECRET_TEXT = "the launch date is Diwali, keep it quiet";
-
-type Reply = { status?: number; body?: unknown; delayMs?: number };
-
-function answer(json: unknown, { stop = "end_turn", input = 1000, output = 200 } = {}): Reply {
-  return {
-    body: {
-      id: "msg_test",
-      type: "message",
-      role: "assistant",
-      model: "claude-haiku-5-5",
-      stop_reason: stop,
-      content: [
-        { type: "thinking", thinking: "" },
-        { type: "text", text: typeof json === "string" ? json : JSON.stringify(json) },
-      ],
-      usage: { input_tokens: input, output_tokens: output },
-    },
-  };
-}
-
-/** Answers calls to the stand-in API in order and records what was sent. */
-function mockApi(...replies: Reply[]) {
-  const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
-  const real = globalThis.fetch;
-  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (!url.startsWith("https://anthropic.test/")) return real(input, init);
-    sent.push({
-      url,
-      headers: new Headers(init?.headers),
-      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
-    });
-    const reply = replies.shift() ?? { status: 500, body: { type: "error" } };
-    if (reply.delayMs) {
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, reply.delayMs);
-        init?.signal?.addEventListener("abort", () => {
-          clearTimeout(timer);
-          reject(init.signal?.reason);
-        });
-      });
-    }
-    return Response.json(reply.body ?? {}, { status: reply.status ?? 200 });
-  });
-  return { sent, spy };
-}
-
-async function callerFor(teamId: string, memberId: string): Promise<AiCaller> {
-  const [team] = await db().select().from(teams).where(eq(teams.id, teamId));
-  if (!team) throw new Error("no team");
-  return { memberId, team };
-}
-
-async function aiTeam(name: string, enabled = true) {
-  const t = await makeTeam(name);
-  await db().update(teams).set({ aiEnabled: enabled }).where(eq(teams.id, t.teamId));
-  return t;
-}
 
 const ask = (caller: AiCaller, data = [{ name: "sentence", text: SECRET_TEXT }]) =>
   askAi(env, db(), caller, {

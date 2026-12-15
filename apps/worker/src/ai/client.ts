@@ -1,5 +1,13 @@
-import { type AiFeature, type AiUnavailableReason, thisMonthIn, todayIn } from "@tishu/shared";
+import {
+  AI_UNAVAILABLE_MESSAGES,
+  type AiErrorBody,
+  type AiFeature,
+  type AiUnavailableReason,
+  thisMonthIn,
+  todayIn,
+} from "@tishu/shared";
 import { and, count, eq, gte, sql, sum } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import { ulid } from "ulid";
 import { z } from "zod";
 import type { Db } from "../db/client";
@@ -59,6 +67,25 @@ export interface AiCaller {
 }
 
 export type AiResult<T> = { ok: true; value: T } | { ok: false; reason: AiUnavailableReason };
+
+/**
+ * The reply when a feature's AI call didn't give a draft. The reason picks the message the app shows; the person can
+ * always carry on by hand. The daily limit is a 429, so it reads like any other "too many" reply.
+ */
+export function aiUnavailableError(reason: AiUnavailableReason) {
+  const status = reason === "daily_limit" ? 429 : 503;
+  const body: AiErrorBody = {
+    error: "ai_unavailable",
+    reason,
+    message: AI_UNAVAILABLE_MESSAGES[reason],
+  };
+  return new HTTPException(status, {
+    res: new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+}
 
 /** The rule every system prompt starts with. */
 export const DATA_RULE = [

@@ -205,7 +205,13 @@ test("a creator can edit and archive a task, and it leaves every list", async ({
   expect(
     (await page.getByLabel("Status", { exact: true }).boundingBox())?.height,
   ).toBeGreaterThanOrEqual(44);
+  // Wait for the change to be saved before reloading, or a slow run reloads the old status.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" && response.url().includes(`/api/tasks/${id}`),
+  );
   await page.getByLabel("Status", { exact: true }).selectOption({ label: "In progress" });
+  expect((await saved).ok()).toBe(true);
   await expect(page.getByLabel("Status", { exact: true })).toHaveValue("doing");
   await page.reload();
   await expect(page.getByLabel("Status", { exact: true })).toHaveValue("doing");

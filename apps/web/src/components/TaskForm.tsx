@@ -15,6 +15,8 @@ import {
   queryKeys,
   TASK_PRIORITIES,
   type TaskDetail,
+  type TaskDraft,
+  type TaskDraftField,
   type TaskPriority,
   type UpdateTaskRequest,
   zonedDateTime,
@@ -25,7 +27,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { CalendarIcon, ClockIcon, GuideIcon, PromptFileIcon } from "@/components/icons";
+import { SentenceDraft } from "@/components/SentenceDraft";
+import { draftChanges, useAiAvailable } from "@/lib/ai";
+import { CalendarIcon, ClockIcon, CloseIcon, GuideIcon, PromptFileIcon } from "@/components/icons";
 import { promptsQuery } from "@/components/Prompts";
 import { AssigneeSuggestions, SkillPicker } from "@/components/Skills";
 import { Avatar } from "@/components/TaskBits";
@@ -51,6 +55,9 @@ const notifyBox = "size-[22px] flex-none accent-primary";
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
 const dateBox =
   "focus-box flex h-12 min-w-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground";
+const unsureNote = "text-sm text-warn";
+const UNSURE_TEXT = "The AI wasn't sure. Check this.";
+const MAX_CHECKLIST = 100;
 const dateInput =
   "w-full min-w-0 bg-transparent text-md font-medium text-foreground outline-none [color-scheme:inherit]";
 
@@ -76,12 +83,15 @@ export function TaskForm({
   promptId,
   initialProjectId,
   capture,
+  sentence,
 }: {
   task?: TaskDetail;
   promptId?: string | undefined;
   initialProjectId?: string | undefined;
   /** Step 3.09: a draft from Captured. Its title and notes start the form; its pictures move to the task. */
   capture?: Capture | undefined;
+  /** Step 4.02: a sentence to fill the form from straight away, as from "Make it a task" in the capture box. */
+  sentence?: string | undefined;
 }) {
   const me = useMe();
   const navigate = useNavigate();
@@ -119,6 +129,17 @@ export function TaskForm({
   const [pickingGuides, setPickingGuides] = useState(false);
   // Step 2.10: skills picked from the team's list or typed in.
   const [skills, setSkills] = useState<PickedSkill[]>(task?.skills ?? []);
+  // Step 4.02: a sentence can fill this form in. Fields the AI wasn't sure of are marked until someone changes them.
+  const aiAvailable = useAiAvailable(!task);
+  const [unsure, setUnsure] = useState<ReadonlySet<TaskDraftField>>(new Set());
+  const [checklist, setChecklist] = useState<string[]>([]);
+  const settle = (field: TaskDraftField) =>
+    setUnsure((fields) => {
+      if (!fields.has(field)) return fields;
+      const left = new Set(fields);
+      left.delete(field);
+      return left;
+    });
   const guideTitle = (id: string) =>
     guides.data?.guides.find((g) => g.id === id)?.title ??
     task?.guides.find((g) => g.id === id)?.title ??
@@ -159,6 +180,19 @@ export function TaskForm({
   const canAssign =
     actor !== null && can(actor, "create_task", { projectId: chosenProject, assigneeId: null });
   const canTagSkills = actor !== null && can(actor, "tag_skills");
+  const applyDraft = (draft: TaskDraft) => {
+    const changes = draftChanges(draft);
+    setTitle(changes.title);
+    if (changes.assigneeId !== undefined) setAssigneeId(changes.assigneeId);
+    if (changes.projectId !== undefined) setProjectId(changes.projectId);
+    setDay(changes.day);
+    if (changes.time !== undefined) setTime(changes.time);
+    if (changes.priority !== undefined) setPriority(changes.priority);
+    if (changes.skills !== undefined && canTagSkills) setSkills(changes.skills);
+    setChecklist(changes.checklist);
+    setUnsure(changes.unsure);
+  };
+  const checklistLabels = checklist.map((item) => item.trim()).filter(Boolean);
   const others = (people.data?.people ?? []).filter((p) => p.id !== myId);
   // Someone who can't see the newly chosen project can't keep the task.
   const assigneeVisible =
@@ -209,6 +243,7 @@ export function TaskForm({
           promptVersionId,
           guideIds,
           ...(skills.length > 0 ? { skills: skillRefsOf(skills) } : {}),
+          ...(checklistLabels.length > 0 ? { checklist: checklistLabels } : {}),
           notifyAssignee,
           remindBefore,
           remindAtDeadline,
@@ -307,6 +342,13 @@ export function TaskForm({
             The draft goes from Captured.
           </p>
         )}
+        {!task && aiAvailable && (
+          <SentenceDraft
+            initialSentence={sentence ?? capture?.title ?? ""}
+            autorun={sentence !== undefined}
+            onDraft={applyDraft}
+          />
+        )}
         <label className="flex flex-col gap-1.5">
           <span className={fieldLabel}>Task</span>
           <input
@@ -347,7 +389,10 @@ export function TaskForm({
           <select
             required
             value={chosenProject}
-            onChange={(e) => setProjectId(e.target.value)}
+            onChange={(e) => {
+              setProjectId(e.target.value);
+              settle("project");
+            }}
             className="h-12 cursor-pointer rounded-md border border-border bg-card px-3 text-md font-medium text-foreground"
           >
             {projects.map((project) => (
@@ -356,6 +401,7 @@ export function TaskForm({
               </option>
             ))}
           </select>
+          {unsure.has("project") && <span className={unsureNote}>{UNSURE_TEXT}</span>}
           {projects.length === 0 && !managesTeam(me) && (
             <span className="text-sm text-muted-foreground">
               You aren&apos;t on any projects yet. Ask an admin to add you.
@@ -374,7 +420,14 @@ export function TaskForm({
         {canTagSkills && (
           <div className="flex flex-col gap-2">
             <span className={fieldLabel}>Skills</span>
-            <SkillPicker value={skills} onChange={setSkills} />
+            <SkillPicker
+              value={skills}
+              onChange={(picked) => {
+                setSkills(picked);
+                settle("skills");
+              }}
+            />
+            {unsure.has("skills") && <p className={unsureNote}>{UNSURE_TEXT}</p>}
           </div>
         )}
 
@@ -390,7 +443,10 @@ export function TaskForm({
                     type="button"
                     aria-pressed={on}
                     // An intern with no assignee is treated as themselves, so "nobody" isn't offered to them.
-                    onClick={() => setAssigneeId(on && canAssign ? null : person.id)}
+                    onClick={() => {
+                      setAssigneeId(on && canAssign ? null : person.id);
+                      settle("assignee");
+                    }}
                     className={cn(
                       "flex h-11 cursor-pointer items-center gap-2 rounded-sm pr-3.5 pl-1.5 text-base font-semibold text-foreground",
                       on ? "border-2 border-primary bg-accent" : "border border-border bg-card",
@@ -420,9 +476,13 @@ export function TaskForm({
               skills={skills}
               dueAt={dueAt}
               chosen={assignee}
-              onPick={setAssigneeId}
+              onPick={(id) => {
+                setAssigneeId(id);
+                settle("assignee");
+              }}
             />
           )}
+          {unsure.has("assignee") && <p className={unsureNote}>{UNSURE_TEXT}</p>}
         </fieldset>
 
         <label className="flex flex-col gap-1.5">
@@ -451,7 +511,10 @@ export function TaskForm({
               <input
                 type="date"
                 value={day}
-                onChange={(e) => setDay(e.target.value)}
+                onChange={(e) => {
+                  setDay(e.target.value);
+                  settle("due");
+                }}
                 className={dateInput}
               />
             </label>
@@ -461,11 +524,15 @@ export function TaskForm({
               <input
                 type="time"
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  settle("due");
+                }}
                 className={dateInput}
               />
             </label>
           </div>
+          {unsure.has("due") && <p className={unsureNote}>{UNSURE_TEXT}</p>}
           {dueAway && (
             <p
               role="status"
@@ -488,6 +555,7 @@ export function TaskForm({
                   onClick={() => {
                     setDay(pick.day);
                     setTime(DEFAULT_TIME);
+                    settle("due");
                   }}
                   className={cn(
                     "min-h-11 cursor-pointer rounded-sm px-3 text-sm",
@@ -668,7 +736,10 @@ export function TaskForm({
                   key={level}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => setPriority(level)}
+                  onClick={() => {
+                    setPriority(level);
+                    settle("priority");
+                  }}
                   className={cn(
                     "min-h-11 cursor-pointer rounded-sm text-base font-semibold",
                     on
@@ -684,6 +755,46 @@ export function TaskForm({
             })}
           </div>
         </div>
+
+        {unsure.has("priority") && <p className={cn(unsureNote, "-mt-3")}>{UNSURE_TEXT}</p>}
+
+        {!task && checklist.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className={cn(fieldLabel, "mb-2")}>Checklist</legend>
+            {checklist.map((item, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  aria-label={`Checklist item ${index + 1}`}
+                  maxLength={200}
+                  value={item}
+                  onChange={(e) =>
+                    setChecklist((items) =>
+                      items.map((other, at) => (at === index ? e.target.value : other)),
+                    )
+                  }
+                  className="h-11 min-w-0 flex-1 rounded-md border border-border bg-card px-3 text-md text-foreground"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove checklist item ${index + 1}`}
+                  onClick={() => setChecklist((items) => items.filter((_, at) => at !== index))}
+                  className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                >
+                  <CloseIcon size={18} />
+                </button>
+              </div>
+            ))}
+            {checklist.length < MAX_CHECKLIST && (
+              <button
+                type="button"
+                onClick={() => setChecklist((items) => [...items, ""])}
+                className="min-h-11 cursor-pointer self-start px-1 text-base font-semibold text-link"
+              >
+                Add an item
+              </button>
+            )}
+          </fieldset>
+        )}
 
         {assigneeName && (
           <div className="flex flex-col gap-2">

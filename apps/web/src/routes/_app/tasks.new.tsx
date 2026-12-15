@@ -14,6 +14,8 @@ export const Route = createFileRoute("/_app/tasks/new")({
     project: z.string().optional(),
     /** Step 3.09: a draft from Captured, made into this task. */
     capture: z.string().optional(),
+    /** Step 4.02: a sentence for the AI to fill the form from, as from "Make it a task". */
+    sentence: z.string().max(500).optional(),
   }),
   loaderDeps: ({ search }) => ({ capture: search.capture }),
   // The draft is read before the form shows, so its title and notes are there to start from.
@@ -23,7 +25,7 @@ export const Route = createFileRoute("/_app/tasks/new")({
     return { capture: captures.find((c) => c.id === deps.capture) ?? null };
   },
   component: function NewTaskRoute() {
-    const { prompt, project } = Route.useSearch();
+    const { prompt, project, sentence } = Route.useSearch();
     const { capture } = Route.useLoaderData();
     return (
       <TaskForm
@@ -31,6 +33,7 @@ export const Route = createFileRoute("/_app/tasks/new")({
         promptId={prompt}
         initialProjectId={project}
         capture={capture ?? undefined}
+        sentence={sentence}
       />
     );
   },

@@ -26,7 +26,8 @@ test.describe("on a laptop", () => {
 
     const main = page.getByRole("navigation", { name: "Main" });
     await main.getByRole("link", { name: "Map" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Project map");
+    // "Project map", or "<name> project map" while the team has a single top-level project: other specs can change that.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/(^|\s)project map$/i);
     await expect(main.getByRole("link", { name: "Map" })).toHaveAttribute("aria-current", "page");
 
     await admin.getByRole("link", { name: "Projects" }).click();
