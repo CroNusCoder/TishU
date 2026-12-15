@@ -67,6 +67,11 @@ me.get("/", async (c) => {
     billing: (await allowed(c.var.auth, "manage_billing"))
       ? billingWarningFor(team, Date.now())
       : null,
+    // Step 5.06: everyone sees that the team is being deleted; only the owner can undo it.
+    deletion:
+      team.deletionRequestedAt !== null && team.deletionDueAt !== null
+        ? { requestedAt: team.deletionRequestedAt, dueAt: team.deletionDueAt }
+        : null,
   });
 });
 

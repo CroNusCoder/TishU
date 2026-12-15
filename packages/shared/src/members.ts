@@ -80,6 +80,8 @@ export const memberSummarySchema = z.object({
   linked: z.boolean(),
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
   deviceCount: z.number(),
+  /** Step 5.06: their personal details were removed; the name reads "Former member". */
+  erased: z.boolean().default(false),
 });
 export type MemberSummary = z.infer<typeof memberSummarySchema>;
 

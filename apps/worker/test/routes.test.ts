@@ -164,6 +164,39 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
   "GET /api/team/usage": { access: "session", rule: 'can("see_usage")' },
+  "ALL /api/team/deletion/*": {
+    access: "session",
+    rule: 'can("delete_team"), owner only, before any deletion route',
+  },
+  "GET /api/team/deletion": { access: "session", rule: 'can("delete_team"); this team only' },
+  "POST /api/team/deletion": {
+    access: "session",
+    rule: 'can("delete_team"); typed team name; no running subscription',
+  },
+  "DELETE /api/team/deletion": {
+    access: "session",
+    rule: 'can("delete_team"); only before the 30 days are up',
+  },
+  "GET /api/exports": {
+    access: "session",
+    rule: 'can("export_team") or can("export_own_data"); personal ones only their own',
+  },
+  "POST /api/exports": {
+    access: "session",
+    rule: "as GET; one building at a time; 3 a day",
+  },
+  "POST /api/exports/:id/continue": {
+    access: "session",
+    rule: "this team's export, and the asker's own if personal; else 404",
+  },
+  "POST /api/exports/:id/link": {
+    access: "session",
+    rule: "as continue; ready and not expired; signed files-host link",
+  },
+  "POST /api/members/:id/erase": {
+    access: "session",
+    rule: 'can("erase_member"); this team; revoked or ended only; typed name',
+  },
   "GET /api/billing": { access: "session", rule: 'can("manage_billing"); this team only' },
   "POST /api/billing/checkout": {
     access: "session",
@@ -680,6 +713,8 @@ describe("the connector's signed-out routes", () => {
 // Gate C: the files hostname is reviewed too. It serves only signed file links; everything else is a 404.
 const FILES_HOST_ROUTES = {
   "GET /f/:id": "a signed link, checked and unexpired, from the files hostname only",
+  "GET /x/:id":
+    "step 5.06: a signed export link (its own signing scope), for a ready, unexpired export",
   "ALL /*": "rate limit by IP, then 404 for anything else",
 };
 

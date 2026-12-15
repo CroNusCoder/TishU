@@ -10,8 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SigninRouteImport } from './routes/signin'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as WhatWeStoreRouteImport } from './routes/what-we-store'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppCaptureRouteImport } from './routes/_app/capture'
@@ -70,14 +73,29 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SigninRoute = SigninRouteImport.update({
   id: '/signin',
   path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhatWeStoreRoute = WhatWeStoreRouteImport.update({
+  id: '/what-we-store',
+  path: '/what-we-store',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -348,8 +366,11 @@ const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/what-we-store': typeof WhatWeStoreRoute
   '/admin': typeof AppAdminRoute
   '/capture': typeof AppCaptureRoute
   '/checkin': typeof AppCheckinRoute
@@ -404,8 +425,11 @@ export interface FileRoutesByFullPath {
   '/templates/$id/edit': typeof AppTemplatesIdEditRoute
 }
 export interface FileRoutesByTo {
+  '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/what-we-store': typeof WhatWeStoreRoute
   '/admin': typeof AppAdminRoute
   '/capture': typeof AppCaptureRoute
   '/checkin': typeof AppCheckinRoute
@@ -463,8 +487,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/what-we-store': typeof WhatWeStoreRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/capture': typeof AppCaptureRoute
   '/_app/checkin': typeof AppCheckinRoute
@@ -523,8 +550,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/privacy'
     | '/signin'
+    | '/terms'
     | '/welcome'
+    | '/what-we-store'
     | '/admin'
     | '/capture'
     | '/checkin'
@@ -579,8 +609,11 @@ export interface FileRouteTypes {
     | '/templates/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/privacy'
     | '/signin'
+    | '/terms'
     | '/welcome'
+    | '/what-we-store'
     | '/admin'
     | '/capture'
     | '/checkin'
@@ -637,8 +670,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/privacy'
     | '/signin'
+    | '/terms'
     | '/welcome'
+    | '/what-we-store'
     | '/_app/admin'
     | '/_app/capture'
     | '/_app/checkin'
@@ -696,8 +732,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  PrivacyRoute: typeof PrivacyRoute
   SigninRoute: typeof SigninRoute
+  TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
+  WhatWeStoreRoute: typeof WhatWeStoreRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PHandleRoute: typeof PHandleRoute
   UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
@@ -713,6 +752,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signin': {
       id: '/signin'
       path: '/signin'
@@ -720,11 +766,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome': {
       id: '/welcome'
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/what-we-store': {
+      id: '/what-we-store'
+      path: '/what-we-store'
+      fullPath: '/what-we-store'
+      preLoaderRoute: typeof WhatWeStoreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -1209,8 +1269,11 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  PrivacyRoute: PrivacyRoute,
   SigninRoute: SigninRoute,
+  TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
+  WhatWeStoreRoute: WhatWeStoreRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
   UnsubscribeTokenRoute: UnsubscribeTokenRoute,

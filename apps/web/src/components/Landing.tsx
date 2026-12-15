@@ -329,6 +329,17 @@ export function Landing() {
           <WaitlistForm />
         </section>
       </main>
+      <footer className="mx-auto flex max-w-[1080px] flex-wrap gap-x-4 px-5 pb-10">
+        <Link to="/privacy" className="flex min-h-11 items-center text-sm text-link">
+          Privacy
+        </Link>
+        <Link to="/terms" className="flex min-h-11 items-center text-sm text-link">
+          Terms
+        </Link>
+        <Link to="/what-we-store" className="flex min-h-11 items-center text-sm text-link">
+          What we store
+        </Link>
+      </footer>
     </div>
   );
 }

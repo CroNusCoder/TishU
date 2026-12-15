@@ -19,7 +19,8 @@
     "restore-backup": "tsx scripts/restore-backup.ts",
     "load-test": "tsx scripts/load-test.ts",
     "waitlist:export": "tsx scripts/waitlist-export.ts",
-    "ai:cost": "tsx scripts/ai-cost.ts"
+    "ai:cost": "tsx scripts/ai-cost.ts",
+    "what-we-store": "tsx scripts/what-we-store.ts"
   },
   "dependencies": {
     "@tishu/shared": "workspace:*",

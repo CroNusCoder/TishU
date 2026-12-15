@@ -1,0 +1,928 @@
+{
+  "tables": [
+    {
+      "group": "Your account",
+      "table": "capture_files",
+      "what": "Files you attached to a capture: name, size and type. The file itself is in file storage.",
+      "kept": "Until you delete it, or the team is deleted.",
+      "fields": [
+        "capture_id",
+        "member_id",
+        "r2_key",
+        "filename",
+        "size",
+        "type",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "captures",
+      "what": "Things you jotted down to sort later. Only you see them.",
+      "kept": "Until you delete it, or the team is deleted.",
+      "fields": [
+        "member_id",
+        "title",
+        "details",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "certificates",
+      "what": "Internship and work certificates issued to you: dates, role and the summary on the certificate.",
+      "kept": "With the team, so the public link keeps working, until it is withdrawn or the team is deleted.",
+      "fields": [
+        "public_id",
+        "member_id",
+        "kind",
+        "role_title",
+        "from_day",
+        "to_day",
+        "summary_md",
+        "facts",
+        "issued_by",
+        "issued_at",
+        "revoked_at",
+        "hidden_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "members",
+      "what": "You in one team: your name and email there, role, end date, notification choices, portfolio switch and handover note.",
+      "kept": "With the team. When an owner removes a former member's data, the name becomes Former member and the rest is cleared.",
+      "fields": [
+        "user_id",
+        "name",
+        "email",
+        "role",
+        "ends_on",
+        "status",
+        "status_before_revoke",
+        "quiet_hours",
+        "notify_summary",
+        "notify_done",
+        "notify_overdue",
+        "email_summary",
+        "email_review",
+        "playbook_id",
+        "portfolio_handle",
+        "portfolio_on",
+        "portfolio_indexable",
+        "handover_md",
+        "handover_updated_at",
+        "preferred_language",
+        "erased_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "notifications",
+      "what": "Notifications in the app for you: what happened and a link to it.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "kind",
+        "title",
+        "body",
+        "link",
+        "read_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "prompt_answers",
+      "what": "What you last typed into a prompt's blanks, so it is there next time. Only you see it.",
+      "kept": "Until you delete it, or the team is deleted.",
+      "fields": [
+        "member_id",
+        "prompt_id",
+        "values",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "push_subscriptions",
+      "what": "The address your browser or phone gave us for push notifications, tied to one sign-in.",
+      "kept": "Until you turn push off or sign out on that device.",
+      "fields": [
+        "member_id",
+        "session_id",
+        "platform",
+        "endpoint",
+        "p256dh",
+        "auth",
+        "expo_token",
+        "app_version",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "reminders",
+      "what": "When to remind you about a task's deadline, and whether it was sent.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "member_id",
+        "fire_at",
+        "kind",
+        "sent_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "saved_views",
+      "what": "Filters you saved on the task list, and whether you shared them with the team.",
+      "kept": "Until you delete it, or the team is deleted.",
+      "fields": [
+        "member_id",
+        "name",
+        "filters",
+        "layout",
+        "shared",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "unavailable_days",
+      "what": "Days you are away, and the reason if you gave one.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "from_day",
+        "to_day",
+        "reason",
+        "created_by",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your account",
+      "table": "users",
+      "what": "Your account: your email, your name and photo from Google, and which team you last opened.",
+      "kept": "Until you are in no team any more; then it is deleted.",
+      "fields": [
+        "google_sub",
+        "email",
+        "name",
+        "avatar_url",
+        "current_team_id",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "ai_cache",
+      "what": "AI answers kept so the same question is not paid for twice.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "feature",
+        "language",
+        "content_hash",
+        "answer",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "ai_pre_reviews",
+      "what": "The AI's first look at submitted work, before a person reviews it.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "submission_id",
+        "answer",
+        "prompt_version",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "attachments",
+      "what": "Files attached to tasks and submissions: name, size, type and who uploaded them. The file itself is in file storage.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "submission_id",
+        "r2_key",
+        "filename",
+        "size",
+        "type",
+        "uploaded_by",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "checkins",
+      "what": "Daily check-ins: what was done, what is next, and whether someone is blocked.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "project_id",
+        "day",
+        "done",
+        "blocked",
+        "next",
+        "is_blocked",
+        "resolved_by",
+        "resolved_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "checklist_items",
+      "what": "Checklist lines inside tasks.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "label",
+        "done",
+        "sort"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "comments",
+      "what": "Comments on tasks and who wrote them.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "author_id",
+        "body",
+        "via",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "data_export_entries",
+      "what": "The list of files inside an export's zip, while it is being built.",
+      "kept": "With its export.",
+      "fields": [
+        "export_id",
+        "seq",
+        "path",
+        "offset",
+        "crc",
+        "size"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "data_export_parts",
+      "what": "The pieces of an export's zip, while it is being uploaded.",
+      "kept": "With its export.",
+      "fields": [
+        "export_id",
+        "part_number",
+        "etag"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "data_exports",
+      "what": "Exports someone asked for: who, which kind, how far along, and when the download link stops working.",
+      "kept": "The zip is deleted 7 days after it is ready; this record stays with the team.",
+      "fields": [
+        "kind",
+        "member_id",
+        "status",
+        "state",
+        "progress",
+        "bytes",
+        "upload_id",
+        "lease_until",
+        "error",
+        "created_at",
+        "ready_at",
+        "expires_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "decisions",
+      "what": "The decision log: what was decided, why, by whom and when.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "project_id",
+        "task_id",
+        "title",
+        "decision_md",
+        "why_md",
+        "decided_by",
+        "decided_on",
+        "supersedes_id",
+        "created_by",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "goal_projects",
+      "what": "Which projects count towards which goal.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "goal_id",
+        "project_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "goals",
+      "what": "Goals, why they matter and how far along they are.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "title",
+        "why_md",
+        "quarter",
+        "owner_member_id",
+        "progress_mode",
+        "manual_percent",
+        "status",
+        "archived_at",
+        "created_by",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "guide_versions",
+      "what": "Earlier versions of each guide, and who changed it.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "guide_id",
+        "version",
+        "body_md",
+        "updated_by",
+        "via",
+        "at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "guides",
+      "what": "The team's how-to guides.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "project_id",
+        "title",
+        "body_md",
+        "version",
+        "updated_by",
+        "updated_at",
+        "archived_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "map_snapshots",
+      "what": "Each project's daily counts of open, late and done tasks, for the map's history.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "day",
+        "project_id",
+        "open",
+        "overdue",
+        "done",
+        "health",
+        "reason"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "mentions",
+      "what": "Who was mentioned in which comment.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "comment_id",
+        "member_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "project_access",
+      "what": "Who can see which project.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "project_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "projects",
+      "what": "Projects and branches: name, status, who runs each one.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "parent_id",
+        "name",
+        "status",
+        "owner_member_id",
+        "sort",
+        "archived_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "prompt_versions",
+      "what": "Earlier versions of each prompt, and who wrote them.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "prompt_id",
+        "version",
+        "body",
+        "note",
+        "author_id",
+        "via",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "prompts",
+      "what": "The team's saved AI prompts.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "title",
+        "tag",
+        "current_version",
+        "archived_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "reviews",
+      "what": "Review decisions and notes on submitted work.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "submission_id",
+        "reviewer_id",
+        "decision",
+        "note_md",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "search_index",
+      "what": "A copy of task, guide, comment and decision text, so search is fast.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "kind",
+        "ref_id",
+        "project_id",
+        "text"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "shipped_reactions",
+      "what": "Who cheered which piece of shipped work.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "review_id",
+        "member_id",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "skills",
+      "what": "Skill names the team uses.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "name",
+        "name_key",
+        "created_by",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "submissions",
+      "what": "Work handed in for review: the note and links.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "member_id",
+        "note_md",
+        "links",
+        "round",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "task_guides",
+      "what": "Which guide goes with which task.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "guide_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "task_question_guides",
+      "what": "Which guides were used to answer each question.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "question_id",
+        "guide_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "task_questions",
+      "what": "Questions asked about a task and the AI's answer, with the guide it quoted.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "member_id",
+        "question",
+        "answer",
+        "answered_from",
+        "quote",
+        "guide_id",
+        "at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "task_skills",
+      "what": "Which skills each task used.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "task_id",
+        "skill_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "tasks",
+      "what": "Tasks: title, details, who it is for, who reviews it, status, due date and when it was done.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "number",
+        "project_id",
+        "title",
+        "details",
+        "done_example_md",
+        "assignee_id",
+        "reviewer_id",
+        "created_by",
+        "status",
+        "priority",
+        "due_at",
+        "prompt_version_id",
+        "remind_before",
+        "remind_at_deadline",
+        "done_at",
+        "accepted_first_time",
+        "archived_at",
+        "via",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "team_updates",
+      "what": "Monthly updates written for the team or for outside readers.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "month",
+        "audience",
+        "body_md",
+        "facts",
+        "created_by",
+        "created_at",
+        "updated_by",
+        "updated_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "teams",
+      "what": "The team: its name, timezone, settings, plan and billing status, and whether it is being deleted.",
+      "kept": "Until the team is deleted, plus up to 30 days in which an owner can undo that.",
+      "fields": [
+        "name",
+        "slug",
+        "task_prefix",
+        "timezone",
+        "settings",
+        "task_seq",
+        "changed_at",
+        "storage_bytes",
+        "members_can_edit_prompts",
+        "members_can_assign",
+        "members_can_write_guides",
+        "working_days",
+        "sign_in_methods",
+        "streaks_on",
+        "ai_enabled",
+        "ai_monthly_budget_micros",
+        "ai_languages",
+        "ai_pre_review_own",
+        "created_by",
+        "setup",
+        "plan",
+        "plan_until",
+        "billing_status",
+        "billing_customer_id",
+        "billing_subscription_id",
+        "billing_renews_at",
+        "billing_cancels_at",
+        "billing_grace_until",
+        "billing_event_at",
+        "deletion_requested_at",
+        "deletion_due_at",
+        "deletion_requested_by",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "templates",
+      "what": "Task templates and when repeating ones next run.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "title",
+        "steps",
+        "repeat_rule",
+        "project_id",
+        "playbook_role",
+        "next_run_at",
+        "created_by",
+        "archived_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "weekly_reviews",
+      "what": "Weekly reviews: the week's numbers and the notes added to them.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "week_start",
+        "facts",
+        "notes_md",
+        "compiled_at",
+        "published_at",
+        "published_by"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "audit_log",
+      "what": "Who did what to whom: role changes, access, exports, deletions. Ids and kinds of action, not the text of tasks.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "actor_id",
+        "source",
+        "action",
+        "target",
+        "target_kind",
+        "target_id",
+        "detail",
+        "at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "connector_grants",
+      "what": "Apps you connected to your team, what they may do and when they were last used.",
+      "kept": "Until you disconnect the app.",
+      "fields": [
+        "member_id",
+        "client_id",
+        "client_name",
+        "scopes",
+        "last_used_at",
+        "revoked_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "connector_tokens",
+      "what": "Fingerprints of a connected app's keys (never the keys).",
+      "kept": "Until they expire or the app is disconnected.",
+      "fields": [
+        "grant_id",
+        "kind",
+        "token_hash",
+        "expires_at",
+        "used_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "email_codes",
+      "what": "Sign-in codes sent by email, stored only as fingerprints, with how many tries were made.",
+      "kept": "Until it is used or expires.",
+      "fields": [
+        "email_hash",
+        "code_hash",
+        "attempts",
+        "expires_at",
+        "used_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "join_attempts",
+      "what": "Counts of attempts, used to slow down guessing.",
+      "kept": "Only for the current time window; each new window replaces it.",
+      "fields": [
+        "ip_or_team_key",
+        "window_start",
+        "count"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "oauth_clients",
+      "what": "Apps, such as Claude, that can be connected to a team.",
+      "kept": "While the app is in use.",
+      "fields": [
+        "kind",
+        "name",
+        "redirect_uris",
+        "fetched_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "oauth_codes",
+      "what": "One-time codes used while you connect an app, stored as fingerprints.",
+      "kept": "Until it is used or expires.",
+      "fields": [
+        "member_id",
+        "client_id",
+        "code_hash",
+        "redirect_uri",
+        "code_challenge",
+        "scopes",
+        "expires_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "sessions",
+      "what": "Each device you are signed in on: a fingerprint of its key (never the key), its name and when it was last used.",
+      "kept": "Until you sign out or it expires.",
+      "fields": [
+        "user_id",
+        "member_id",
+        "token_hash",
+        "device_name",
+        "sign_in_method_id",
+        "last_seen_at",
+        "expires_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "setup_grants",
+      "what": "A short-lived pass to set up a new team after signing in.",
+      "kept": "Until it is used or expires.",
+      "fields": [
+        "user_id",
+        "token_hash",
+        "sign_in_method_id",
+        "expires_at",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "sign_in_methods",
+      "what": "The ways you sign in: Google, Microsoft or an email code, with that provider's id and your email there.",
+      "kept": "Until you remove it, or your account is deleted.",
+      "fields": [
+        "user_id",
+        "provider",
+        "subject",
+        "email",
+        "created_at",
+        "last_used_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "ai_usage",
+      "what": "How much AI each feature used and what it cost. Not the text of the prompt or answer.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "feature",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "estimated_cost",
+        "outcome",
+        "at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "billing_events",
+      "what": "Messages from the payment provider about the team's subscription.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "provider",
+        "event_id",
+        "type",
+        "occurred_at",
+        "received_at",
+        "outcome",
+        "payload"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "cron_runs",
+      "what": "When each background job last ran.",
+      "kept": "Replaced on each run.",
+      "fields": [
+        "name",
+        "last_run_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "deleted_teams",
+      "what": "That a team was deleted: when, and how many rows and files were removed. No names and no content.",
+      "kept": "For as long as TishU runs, as proof of deletion.",
+      "fields": [
+        "requested_at",
+        "started_at",
+        "finished_at",
+        "status",
+        "state",
+        "rows_removed",
+        "files_removed"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "email_log",
+      "what": "Emails we sent: which kind, to whom (as a fingerprint of the address) and whether it arrived.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "member_id",
+        "to_hash",
+        "kind",
+        "status",
+        "provider_id",
+        "unsub_hash",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "email_suppressions",
+      "what": "Fingerprints of addresses that bounced or asked to stop, so we never email them again.",
+      "kept": "For as long as TishU runs, so the address stays protected.",
+      "fields": [
+        "to_hash",
+        "reason",
+        "created_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "waitlist",
+      "what": "Emails left on the waitlist, the team size and the note.",
+      "kept": "Until TishU opens to you, or you ask to be taken off.",
+      "fields": [
+        "email",
+        "team_size",
+        "note",
+        "approved_at",
+        "created_at"
+      ]
+    }
+  ]
+}

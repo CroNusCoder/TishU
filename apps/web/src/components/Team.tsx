@@ -26,6 +26,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ConnectedApps } from "@/components/ConnectedApps";
+import { TeamDataSection, YourDataSection } from "@/components/DataControls";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -694,6 +695,7 @@ export function Team() {
           <DevicesSection />
           <SignInMethodsSection />
           <YourTeams />
+          <YourDataSection />
           {isAdmin && <AdminLinks />}
           {!isAdmin && leadsBranch && <BranchLinks />}
         </div>
@@ -713,6 +715,7 @@ export function Team() {
           </section>
           <InstallCard />
           <ThemeSwitch />
+          <TeamDataSection />
           {data && <LeaveTeam members={data.members} youId={data.youId} />}
         </div>
       </div>

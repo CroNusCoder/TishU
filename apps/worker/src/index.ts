@@ -56,6 +56,8 @@ import { email, isEmailPublic } from "./routes/email";
 import { billing, isBillingPublic } from "./routes/billing";
 import { setup } from "./routes/setup";
 import { teamRoutes } from "./routes/teams";
+import { exportRoutes, memberErase, teamDeletion } from "./routes/data";
+import { deletionGuard } from "./data/guard";
 import { handleMcp } from "./connector/mcp";
 import {
   authorizationServerMetadata,
@@ -159,6 +161,10 @@ app.use("/api/*", (c, next) =>
   isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
 );
 app.use("/api/*", (c, next) => (isPublic(c.req.path) ? next() : limitBySession(c, next)));
+// Step 5.06: a team waiting to be deleted is closed to everyone but its owner.
+app.use("/api/*", (c, next) =>
+  isOAuth(c.req.path) || isPublic(c.req.path) ? next() : deletionGuard(c, next),
+);
 // Step 3.08: after a successful signed-in write, the team's live room tells every open tab to look again.
 app.use("/api/*", announceChanges);
 
@@ -177,10 +183,13 @@ app.route("/api/home", home);
 app.route("/api/risk", risk);
 app.route("/api/updates", updateRoutes);
 app.route("/api/notifications", notifications);
+app.route("/api/team/deletion", teamDeletion);
 app.route("/api/team", team);
+app.route("/api/exports", exportRoutes);
 app.route("/api/teams", teamRoutes);
 app.route("/api/setup", setup);
 app.route("/api/ai", ai);
+app.route("/api/members", memberErase);
 app.route("/api/members", members);
 app.route("/api/projects", projects);
 app.route("/api/tasks", taskFiles);

@@ -61,6 +61,10 @@ export const ACTIONS = [
   "see_setup_checklist",
   "see_usage",
   "manage_billing",
+  "export_team",
+  "delete_team",
+  "erase_member",
+  "export_own_data",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -281,6 +285,12 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // Step 5.04: the Usage page, which leads to paying.
   see_usage: { owner: yes, admin: no, lead: no, member: no, guest: no },
   manage_billing: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  // Step 5.06: the whole team's data, its deletion and a former member's erasure are the owner's to decide.
+  export_team: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  delete_team: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  erase_member: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  // Everyone may download what they wrote and what is recorded about them.
+  export_own_data: { owner: yes, admin: yes, lead: yes, member: yes, guest: yes },
   // Step 5.01: the new team's setup checklist is for the people who set the team up.
   see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };

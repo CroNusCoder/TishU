@@ -78,6 +78,7 @@ async function listSummaries(db: Db, teamId: string, now: number, onlyId?: strin
     status: m.status,
     endsOn: m.endsOn,
     linked: m.userId !== null,
+    erased: m.erasedAt !== null,
     projects: access.filter((a) => a.memberId === m.id).map((a) => ({ id: a.id, name: a.name })),
     deviceCount: devices.find((d) => d.memberId === m.id)?.n ?? 0,
   }));
@@ -472,6 +473,8 @@ members.post("/:id/restore", async (c) => {
   const target = await findTeamMember(db, team.id, c.req.param("id"));
   checkCanManage(actor, target);
   if (target.status !== "revoked") throw apiError(409, "not_revoked");
+  // Step 5.06: their details are gone, so there is nobody to bring back. They can be added again as new.
+  if (target.erasedAt !== null) throw apiError(409, "member_erased");
 
   // Back to where they were (step 1.05). Revoking deleted their sessions, so they sign in again either way; an
   // active member keeps their linked Google account. Past their end date they come back as ended.

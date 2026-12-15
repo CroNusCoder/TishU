@@ -17,10 +17,11 @@ import {
   teamHealthResponseSchema,
   zonedDay,
 } from "@tishu/shared";
-import { useTeamTimeZone } from "@/lib/me";
+import { useCan, useTeamTimeZone } from "@/lib/me";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { EraseMemberForm } from "@/components/DataControls";
 import { ListSkeleton } from "@/components/Skeleton";
 import { templatesQuery } from "@/components/Templates";
 import { api } from "@/lib/api";
@@ -89,6 +90,7 @@ function MemberRow({
   onReset,
   onRestore,
   onResend,
+  onErase,
   timeZone,
 }: {
   member: MemberSummary;
@@ -99,6 +101,8 @@ function MemberRow({
   onRestore: () => void;
   /** Step 5.02: there only when email is set up. */
   onResend?: () => void;
+  /** Step 5.06: owners only, for someone who has left. */
+  onErase?: () => void;
   timeZone: string;
 }) {
   const status = statusOf(member);
@@ -162,7 +166,18 @@ function MemberRow({
                 Reset sign-in
               </button>
             )}
-            {member.status === "revoked" ? (
+            {onErase &&
+              !member.erased &&
+              (member.status === "revoked" || member.status === "ended") && (
+                <button
+                  type="button"
+                  onClick={onErase}
+                  className={cn(smallButton, "ml-1.5 text-danger")}
+                >
+                  Remove data
+                </button>
+              )}
+            {member.erased ? null : member.status === "revoked" ? (
               <button
                 type="button"
                 onClick={onRestore}
@@ -588,7 +603,8 @@ type Panel =
   | {
       kind: "edit";
       member: MemberSummary;
-    };
+    }
+  | { kind: "erase"; member: MemberSummary };
 
 export function Members() {
   const timeZone = useTeamTimeZone();
@@ -611,6 +627,7 @@ export function Members() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.members });
   const newForm = () => setPanel((p) => ({ kind: "add", key: p.kind === "add" ? p.key + 1 : 0 }));
 
+  const erases = useCan("erase_member");
   const yourRole = list.data?.yourRole ?? "admin";
   const allowedRoles = ROLES.filter((role) => canManageRole(yourRole, role));
 
@@ -722,6 +739,7 @@ export function Members() {
                   onRestore={() => action.mutate({ id: member.id, kind: "restore" })}
                   timeZone={timeZone}
                   onResend={list.data.emailOn ? () => resend.mutate(member) : undefined}
+                  onErase={erases ? () => setPanel({ kind: "erase", member }) : undefined}
                 />
               ))}
             </tbody>
@@ -741,9 +759,18 @@ export function Members() {
       </section>
 
       <section
-        aria-label={panel.kind === "edit" ? "Edit member" : "Add member"}
+        aria-label={
+          panel.kind === "edit"
+            ? "Edit member"
+            : panel.kind === "erase"
+              ? "Remove personal data"
+              : "Add member"
+        }
         className="flex max-w-full flex-[1_1_340px] flex-col gap-4 self-start rounded-xl border border-border bg-card p-[22px]"
       >
+        {panel.kind === "erase" && (
+          <EraseMemberForm key={panel.member.id} member={panel.member} onDone={newForm} />
+        )}
         {panel.kind === "invite" && (
           <InviteView
             member={panel.member}

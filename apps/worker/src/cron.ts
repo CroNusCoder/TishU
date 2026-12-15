@@ -46,6 +46,21 @@ import { emailReview } from "./email/review";
 import { clearOldEmailLog, mailerFor, sendEmail } from "./email/send";
 import { snapshotMap } from "./lib/map-history";
 import { liveRooms } from "./live/announce";
+import { runPurgeJobs } from "./data/deletion";
+import { runExportJobs } from "./data/export";
+
+/** A piece of export the cron builds: small, as the run shares its 10 ms with everything else. */
+const CRON_EXPORT_BYTES = 256 * 1024;
+
+export async function runDataJobs(storage: { DB: D1Database; FILES: R2Bucket }, now: number) {
+  try {
+    await runExportJobs(storage, now, CRON_EXPORT_BYTES);
+    await runPurgeJobs(storage, now);
+  } catch (error) {
+    // A failed piece is run again next time; the other jobs still run.
+    log.error("Data job failed", { cause: describeError(error as Error) });
+  }
+}
 
 // A cron run gets 10 ms of CPU, like a request. Anything over the budget stays due, and the next run, 5 minutes later, picks
 // it up. A push costs about 0.35 ms of CPU, so this leaves room for the queries around them.
@@ -597,6 +612,8 @@ export async function runCron(runtime: Runtime, now: number) {
     }
   }
   budget.left -= await runRepeatingTemplates(runtime, now, budget.left);
+  // Step 5.06: one small piece of an export nobody is watching, and of removing a deleted team.
+  if (runtime.storage) await runDataJobs(runtime.storage, now);
   await runDaily(db, now);
   await saveRun(db, LAST_RUN, now);
   return { peopleLeft: budget.left };
@@ -632,6 +649,7 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     sendLater: pushBatchSender(env),
     live: liveRooms(env),
     mailer: mailerFor(env) ?? undefined,
+    storage: env,
   };
   // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(
