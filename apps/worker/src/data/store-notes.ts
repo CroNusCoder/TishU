@@ -324,6 +324,21 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     what: "What TishU's operators did and why: a plan granted, a team suspended or restored, a waitlist place approved. It names the team, never its content.",
     kept: "For as long as TishU runs, as a record of what operators did.",
   },
+  monitor_counts: {
+    group: "Running the service",
+    what: "How many server errors happened in each five minutes, so TishU's operators hear when something breaks. Numbers only.",
+    kept: "One day.",
+  },
+  monitor_alerts: {
+    group: "Running the service",
+    what: "Whether each of TishU's own alerts is on, since when, and what it measured, in numbers. Nothing about your team.",
+    kept: "For as long as TishU runs, one row for each kind of alert.",
+  },
+  status_note: {
+    group: "Running the service",
+    what: 'The note TishU\'s operators show everyone when something is wrong, such as "Email is slow today".',
+    kept: "Until an operator clears it.",
+  },
 };
 
 /** Not in the Drizzle schema: the search index, a virtual table its migration makes. */

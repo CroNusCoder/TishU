@@ -91,6 +91,8 @@ describe("who gets in", () => {
       "GET /api/operator/teams/:id",
       "GET /api/operator/waitlist",
       "POST /api/operator/signout",
+      "POST /api/operator/status",
+      "POST /api/operator/status/clear",
       "POST /api/operator/teams/:id/plan",
       "POST /api/operator/teams/:id/suspend",
       "POST /api/operator/teams/:id/unsuspend",
@@ -640,6 +642,17 @@ describe("the operator audit log", () => {
             }),
           );
           return op(cookie, `/waitlist/${id}/approve`, { body: {} });
+        },
+      },
+      "POST /api/operator/status": {
+        action: "status.note_set",
+        run: (cookie) => op(cookie, "/status", { body: { message: "Audit", level: "info" } }),
+      },
+      "POST /api/operator/status/clear": {
+        action: "status.note_cleared",
+        run: async (cookie) => {
+          await op(cookie, "/status", { body: { message: "Audit", level: "info" } });
+          return op(cookie, "/status/clear", { body: {} });
         },
       },
     };

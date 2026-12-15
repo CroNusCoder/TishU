@@ -10,6 +10,8 @@ export const EMAIL_KINDS = [
   "sign_in_code",
   // Step 5.07: the operator approved a waitlist signup.
   "waitlist_approved",
+  // Step 5.08: an alert to whoever runs TishU.
+  "alert",
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 

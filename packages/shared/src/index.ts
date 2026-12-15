@@ -46,10 +46,7 @@ export * from "./updates";
 export * from "./teams";
 export * from "./email";
 
-import { z } from "zod";
-
-export const healthResponseSchema = z.object({ ok: z.literal(true) });
-export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export * from "./monitor";
 export * from "./via";
 export * from "./sign-in";
 export * from "./plans";

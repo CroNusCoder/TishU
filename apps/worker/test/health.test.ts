@@ -6,7 +6,11 @@ describe("/api", () => {
   it("GET /api/health returns ok", async () => {
     const res = await fetchWorker("https://tishu.test/api/health");
     expect(res.status).toBe(200);
-    expect(healthResponseSchema.parse(await res.json())).toEqual({ ok: true });
+    expect(healthResponseSchema.parse(await res.json())).toMatchObject({
+      ok: true,
+      database: "ok",
+      storage: "ok",
+    });
   });
 
   it("an unknown /api path is a JSON error, not the web app", async () => {

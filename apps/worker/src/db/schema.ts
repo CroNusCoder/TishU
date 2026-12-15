@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { EMAIL_KINDS, HEALTH_LEVELS, type TeamSetup } from "@tishu/shared";
+import {
+  ALERT_NAMES,
+  EMAIL_KINDS,
+  HEALTH_LEVELS,
+  STATUS_LEVELS,
+  type TeamSetup,
+} from "@tishu/shared";
 import {
   type AnySQLiteColumn,
   index,
@@ -1504,3 +1510,38 @@ export const operatorAudit = sqliteTable(
     index("operator_audit_team_idx").on(t.subjectTeamId, t.at),
   ],
 );
+
+/**
+ * Step 5.08: counts the monitor keeps, one row per name and five-minute bucket (`bucket` is its start, UTC ms). Only
+ * server errors so far: one upsert for each 5xx answer, which is rare, so it costs almost nothing. Rows older than a
+ * day are deleted by the cron.
+ */
+export const monitorCounts = sqliteTable(
+  "monitor_counts",
+  {
+    name: text("name").notNull(),
+    bucket: integer("bucket").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.name, t.bucket] })],
+);
+
+/** Step 5.08: each alert's state, so an alert is sent when it starts, repeated while it lasts, and closed once. */
+export const monitorAlerts = sqliteTable("monitor_alerts", {
+  name: text("name", { enum: ALERT_NAMES }).primaryKey(),
+  firing: integer("firing", { mode: "boolean" }).notNull().default(false),
+  /** When it started firing, or last stopped. */
+  since: integer("since").notNull(),
+  /** When it was last sent. Null until it is. */
+  lastSentAt: integer("last_sent_at"),
+  /** What the check measured, in numbers only: "41 errors in 15 minutes". Never a team's content. */
+  detail: text("detail").notNull().default(""),
+});
+
+/** Step 5.08: the one status note the operator sets for everyone ("we know about X"). One row with id "current". */
+export const statusNote = sqliteTable("status_note", {
+  id: text("id").primaryKey(),
+  message: text("message").notNull(),
+  level: text("level", { enum: STATUS_LEVELS }).notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

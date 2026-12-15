@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the API answers", async ({ request }) => {
   const res = await request.get("/api/health");
   expect(res.status()).toBe(200);
-  expect(await res.json()).toEqual({ ok: true });
+  expect(await res.json()).toMatchObject({ ok: true, database: "ok", storage: "ok" });
 });
 
 test("Quick Send works once and only once", async ({ page, context }) => {

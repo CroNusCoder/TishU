@@ -110,7 +110,12 @@ Set each one per environment with `pnpm exec wrangler secret put <NAME> --env st
 | `MICROSOFT_CLIENT_SECRET` | 5.03     | Optional. A client secret from the same registration                           |
 | `OPERATOR_EMAILS`      | 5.07        | The Google addresses that may use `/operator`, separated by commas              |
 | `ANALYTICS_ACCOUNT_ID` | 5.07        | Optional, for request counts in the operator console (section 5c)               |
-| `ANALYTICS_API_TOKEN`  | 5.07        | Optional, the same (section 5c)                                                 |
+| `ANALYTICS_API_TOKEN`  | 5.07        | Optional, the same (section 5c); also used by the usage alerts (5d)             |
+| `ALERT_EMAIL`          | 5.08        | Where alerts are emailed, separated by commas (section 5d)                      |
+| `ALERT_WEBHOOK_URL`    | 5.08        | Optional, an https Slack, Discord or Google Chat webhook for alerts (5d)        |
+| `CLOUDFLARE_PLAN`      | 5.08        | Optional, `free` (the default) or `paid`: which limits the usage alerts use     |
+| `ALERT_ERRORS_15M`     | 5.08        | Optional, server errors in 15 minutes that raise an alert (default 25)          |
+| `AI_GLOBAL_MONTHLY_BUDGET_USD` | 5.08 | Optional, all teams' AI spend a month; an alert at 80% of it              |
 
 There are no pairing codes any more (step 1.07), so `CODE_PEPPER` is no longer used. If you set it earlier you can
 delete it with `pnpm exec wrangler secret delete CODE_PEPPER --env <staging|production>`. Later steps add their own secrets; each step's "You do first"
@@ -221,6 +226,33 @@ npx wrangler secret put ANALYTICS_API_TOKEN --env production
 
 Without them the console shows a dash for requests, and everything else works.
 
+## 5d. Monitoring and alerts (step 5.08)
+
+The Worker checks itself at the end of every cron run and sends an alert when something needs you. What each alert
+means and what to do is in `docs/runbook.md`, under "Monitoring and alerts".
+
+1. Choose where alerts go. Either or both:
+   - Email: set `ALERT_EMAIL` to one or more addresses. Email itself must be set up (step 5.02).
+   - Chat: create an incoming webhook in Slack, Discord or Google Chat for a channel only the people running TishU
+     read, and set `ALERT_WEBHOOK_URL` to it. It must start with `https://`.
+
+   ```powershell
+   npx wrangler secret put ALERT_EMAIL --env production
+   npx wrangler secret put ALERT_WEBHOOK_URL --env production
+   ```
+
+   With neither set, alerts are only in Workers Logs, as `Alert` lines. Staging can have its own, or none.
+2. For the requests and database-rows alerts, set the two analytics secrets from section 5c. The token also needs
+   to read D1 and R2 analytics, which **Account Analytics: Read** covers.
+3. Optionally set `AI_GLOBAL_MONTHLY_BUDGET_USD` (for the AI spend alert), `CLOUDFLARE_PLAN` (once you move to the
+   paid plan) and `ALERT_ERRORS_15M`.
+4. Production's Worker reads the backups bucket to check the daily backup ran (`BACKUPS` in `wrangler.jsonc`), so
+   `tishu-backups` must exist before the first production deploy with this step.
+5. Set up a free outside uptime check (UptimeRobot, Better Stack or similar) on `https://<your domain>/api/health`,
+   every 5 minutes, alerting the same people. It answers 503 when the database, file storage or cron is down, and it
+   is the only thing that notices when the whole Worker is down.
+6. To tell people something is wrong, use the Status tab in `/operator` (runbook: "Set the status note").
+
 ## 6. Logs
 
 Workers Logs are on for every environment (`observability` in `wrangler.jsonc`). To read them: **Workers & Pages**
@@ -254,3 +286,4 @@ anything a person wrote: emails are masked, long token-like strings are removed,
 - [ ] Check the first deploy accepts the rate-limiting binding (step 1)
 - [ ] Set up Paddle, the pay hosts and the billing settings (step 5b)
 - [ ] Set `OPERATOR_EMAILS`, and optionally the request-count secrets (step 5c)
+- [ ] Set `ALERT_EMAIL` and/or `ALERT_WEBHOOK_URL`, and add the outside uptime check on `/api/health` (step 5d)

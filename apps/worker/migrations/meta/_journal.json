@@ -302,6 +302,13 @@
       "when": 1797309112757,
       "tag": "0042_chemical_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797310769650,
+      "tag": "0043_fixed_sunspot",
+      "breakpoints": true
     }
   ]
 }

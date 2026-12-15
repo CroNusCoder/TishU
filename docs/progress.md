@@ -86,7 +86,7 @@ File: `docs/phases/phase-5-product.md`
 - [x] 5.05 · Billing
 - [x] 5.06 · Data controls and legal pages
 - [x] 5.07 · Operator console
-- [ ] 5.08 · Monitoring and alerts
+- [x] 5.08 · Monitoring and alerts
 - [ ] 5.09 · Scale check
 - [ ] 5.10 · Share links and guests
 - [ ] 5.11 · Public template gallery

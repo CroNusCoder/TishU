@@ -19,6 +19,8 @@ Examples use `--env production`. Use `--env staging` to practise.
 | No owner can get in | [Every owner is locked out](#every-owner-is-locked-out) |
 | You need to stop all changes for a while | [Take the app read-only](#take-the-app-read-only) |
 | The app shows error 1027 | [Error 1027](#error-1027-daily-limit-reached) |
+| An alert arrived | [Monitoring and alerts](#monitoring-and-alerts), then the alert's own section |
+| People need to know something is wrong | [Set the status note](#set-the-status-note) |
 
 ## What the backups cover
 
@@ -175,3 +177,117 @@ The Worker has used up the free plan's 100,000 requests for the day, and every r
 4. If it happens again, find out why before the next reset. A normal day for 15 people should be far below the limit: `docs/load-report.md` has the measurements.
 
 D1 has limits of its own, at 5 million rows read and 100,000 written a day. They reset at the same time. Hitting one shows as failed requests rather than error 1027, and Workers Logs names D1 as the cause.
+
+## Monitoring and alerts
+
+Every cron run (every 5 minutes) ends with a check. Server errors and the cron's own gap are checked every time; the
+rest once an hour. An alert is sent when its condition starts, again every 12 hours while it lasts, and once more with
+"Resolved:" when it ends. Each one names the section below to go to.
+
+Alerts go to every address in `ALERT_EMAIL` and to the chat webhook in `ALERT_WEBHOOK_URL` (Slack, Discord or Google
+Chat), whichever are set. Every alert is also in Workers Logs as an `Alert` line, so none is lost when neither is set.
+
+From outside, an uptime checker calls `https://<your domain>/api/health` every few minutes. It answers 200 when the
+database, file storage and cron are fine, and 503 with the part that isn't when one is down. That is the only thing
+that notices when the whole Worker, or the cron itself, has stopped. `deploy-setup.md` section 5d sets it up.
+
+The usage alerts need `ANALYTICS_ACCOUNT_ID` and `ANALYTICS_API_TOKEN`. Without them the requests and database-rows
+alerts don't run, and the file storage alert counts attachments only. The limits come from `CLOUDFLARE_PLAN`
+(`free` unless it's set to `paid`). If Cloudflare changes its prices, update `PLAN_LIMITS` in
+`apps/worker/src/monitor/config.ts`.
+
+## Set the status note
+
+A short line every signed-in person sees at the top of every screen, such as "Email is slow today. We're on it."
+
+1. Open `/operator` and sign in.
+2. Open the Status tab, write the message (up to 280 characters, plain text), pick Information or Warning, and save.
+3. Clear it from the same tab when it's over. Both are in the operator log.
+
+People see a change within 5 minutes, or straight away on their next page load.
+
+## Alert: server errors
+
+More requests than the threshold (25 in 15 minutes unless `ALERT_ERRORS_15M` says otherwise) answered with a 5xx, or
+cron runs failed.
+
+1. Workers Logs → filter on level `error` for the last 30 minutes. Each line has a `requestId`; follow one to see the
+   route and the cause.
+2. If a deploy went out just before, roll it back: Workers & Pages → tishu → Deployments → the previous one → Rollback.
+3. If the cause is D1 (`D1_ERROR` in the cause), see [Alert: near a daily limit](#alert-near-a-daily-limit): a limit
+   reached shows up as errors first.
+4. If it will take a while, [set the status note](#set-the-status-note).
+
+## Alert: scheduled jobs stopped
+
+The cron didn't run for more than 15 minutes. This alert arrives when it runs again, so by then it's working; the
+outside uptime check is what tells you while it's stopped.
+
+1. Check whether the app was read-only for that time ([Take the app read-only](#take-the-app-read-only)). The cron
+   waits then, on purpose.
+2. Otherwise check Workers & Pages → tishu → Settings → Triggers: the `*/5 * * * *` cron must be there.
+3. Workers Logs → `Cron run failed` lines say why a run failed.
+4. Summaries and nudges whose time passed meanwhile are skipped for the day; reminders and the rest catch up on the
+   next runs. Nothing else needs doing.
+
+## Alert: near a daily limit
+
+Requests, database rows read or database rows written reached 70% of the day's limit (UTC day). On the free plan the
+app stops when one reaches 100%, until 00:00 UTC (05:30 IST).
+
+1. The alert says which one and how much. Workers & Pages → tishu → Metrics, and Storage & Databases → D1 →
+   tishu → Metrics, show what's using it.
+2. Stop anything you control that's adding to it, such as a load test.
+3. If it is real use and the day isn't nearly over, decide whether to upgrade to Workers Paid before it runs out
+   (check the price in the dashboard), or to [take the app read-only](#take-the-app-read-only) for writes.
+4. Then set `CLOUDFLARE_PLAN` to `paid` so the alerts compare against the paid plan.
+
+## Alert: database size
+
+The database reached 70% of its size limit (500 MB free, 10 GB paid).
+
+1. Storage & Databases → D1 → tishu shows the size.
+2. The biggest tables are usually activity and the email log. Both are trimmed by the daily jobs; check Workers Logs
+   for `Daily job failed` lines if they've grown.
+3. If it is real growth, plan the move to the paid plan before it fills: a full database refuses every write.
+
+## Alert: file storage
+
+Files reached 70% of the storage included in the plan (10 GB). The alert says "attachments only" when the analytics
+secrets aren't set, which leaves out exports and backups, so the real figure is higher.
+
+1. Storage & Databases → R2 shows each bucket's size.
+2. Team exports are deleted by the app after a week, with a lifecycle rule on the files bucket as a backstop
+   (`docs/plans/5.06.md`), and backups after 30 days by the rule on `tishu-backups`
+   ([What the backups cover](#what-the-backups-cover)). Check both rules exist.
+3. Past 10 GB R2 bills per GB-month rather than stopping. Check the price in the dashboard before it's reached.
+
+## Alert: backup didn't run
+
+The newest export in `tishu-backups/production/` is more than 26 hours old, or there is none. Only production checks
+this.
+
+1. GitHub → Actions → Backup: open the last run and read why it failed. A secret that expired or a token without R2
+   access are the usual causes.
+2. Run the workflow again from the same page (Run workflow), and check a new file appears under `production/`.
+3. Until it works, Time Travel still covers the last 7 days.
+
+## Alert: AI spend
+
+AI spend this calendar month (UTC), across every team, reached 80% of `AI_GLOBAL_MONTHLY_BUDGET_USD`.
+
+1. The operator console's Teams tab shows each team's AI use this month; see who is using the most.
+2. Check the Anthropic console's usage page for the real bill: TishU's figure is an estimate.
+3. Either raise this budget (`pnpm exec wrangler secret put AI_GLOBAL_MONTHLY_BUDGET_USD --env production`) or
+   lower the most any one team may spend (`AI_TEAM_MONTHLY_BUDGET_USD`), which stops a team's AI for the rest of the
+   month once it's used. This alert only warns; it stops nothing itself.
+
+## Alert: email bounces
+
+At least 5, and at least 5%, of the emails sent in the last day bounced or were marked as spam. Email services
+suspend senders that stay above a few percent.
+
+1. Your email service's dashboard lists the bounces and their reasons. TishU keeps only a hash of each address.
+2. A burst of invites to mistyped addresses is the usual cause; it passes on its own.
+3. Spam complaints matter more. If they're climbing, check the sending domain's SPF, DKIM and DMARC records in the
+   email service, and that summaries and nudges still carry the unsubscribe link.

@@ -9,6 +9,7 @@ import {
   formatIstDay,
   formatTeamCode,
   healthResponseSchema,
+  statusResponseSchema,
   inviteMessage,
   isIsoDay,
   istDay,
@@ -100,12 +101,13 @@ describe("API client", () => {
   });
 
   it("validates a good response with the schema", async () => {
-    const api = createApiClient(respond(200, { ok: true }));
-    await expect(api.get(healthResponseSchema, "/api/health")).resolves.toEqual({ ok: true });
+    const health = { ok: true, database: "ok", storage: "ok", cron: "ok", lastCronAt: 1 };
+    const api = createApiClient(respond(200, health));
+    await expect(api.get(healthResponseSchema, "/api/health")).resolves.toEqual(health);
   });
 
   it("rejects a response that doesn't match", async () => {
-    const api = createApiClient(respond(200, { ok: false }));
+    const api = createApiClient(respond(200, { ok: "yes" }));
     await expect(api.get(healthResponseSchema, "/api/health")).rejects.toThrow();
   });
 
@@ -149,9 +151,9 @@ describe("API client", () => {
     const calls: unknown[] = [];
     const api = createApiClient(async (url, init) => {
       calls.push({ url, init });
-      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      return { ok: true, status: 200, json: async () => ({ note: null }) };
     });
-    await api.post(healthResponseSchema, "/x", { a: 1 });
+    await api.post(statusResponseSchema, "/x", { a: 1 });
     expect(calls[0]).toEqual({
       url: "/x",
       init: {
