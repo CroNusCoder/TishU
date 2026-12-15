@@ -1,6 +1,6 @@
 import { type Capture, MAX_CAPTURE_FILES, queryKeys } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   createContext,
   type FormEvent,
@@ -23,8 +23,9 @@ import {
   pastedImages,
   uploadCaptureFile,
 } from "@/lib/captures";
+import { useAiAvailable } from "@/lib/ai";
 import { UploadError } from "@/lib/files";
-import { useCan } from "@/lib/me";
+import { canCreateAnyTask, useCan, useMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
 const fieldLabel = "text-sm font-semibold text-muted-foreground";
@@ -49,11 +50,14 @@ export function CaptureForm({
   prefill,
   onDone,
   onCancel,
+  onMakeTask,
   note,
 }: {
   prefill?: CapturePrefill;
   onDone: (capture: Capture) => void;
   onCancel: () => void;
+  /** Step 4.02: offered when AI is on. The words go to the New task form, which the AI fills in; nothing is saved here. */
+  onMakeTask?: ((sentence: string) => void) | undefined;
   /** A line above the form, such as what a share left out. */
   note?: string;
 }) {
@@ -210,7 +214,25 @@ export function CaptureForm({
         />
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        {onMakeTask && !saved && files.length === 0 && (
+          <button
+            type="button"
+            disabled={save.isPending || !title.trim()}
+            onClick={() =>
+              onMakeTask(
+                [title, details]
+                  .map((part) => part.trim())
+                  .filter(Boolean)
+                  .join(". ")
+                  .slice(0, 500),
+              )
+            }
+            className={cn(secondary, "mr-auto")}
+          >
+            Make it a task
+          </button>
+        )}
         <button
           type="button"
           onClick={() => (saved ? onDone(saved) : onCancel())}
@@ -242,7 +264,11 @@ export const useCapture = () => useContext(CaptureContext);
  */
 export function CaptureProvider({ children }: { children: ReactNode }) {
   const allowed = useCan("capture");
+  const navigate = useNavigate();
   const [prefill, setPrefill] = useState<CapturePrefill | null>(null);
+  // Step 4.02: "Make it a task" when the AI is on and this person can make a task somewhere.
+  const canMakeTask = canCreateAnyTask(useMe());
+  const aiAvailable = useAiAvailable(prefill !== null && canMakeTask);
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -296,6 +322,14 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
           <CaptureForm
             prefill={prefill}
             onCancel={close}
+            onMakeTask={
+              aiAvailable && canMakeTask
+                ? (sentence) => {
+                    close();
+                    void navigate({ to: "/tasks/new", search: { sentence } });
+                  }
+                : undefined
+            }
             onDone={(capture) => {
               close();
               setSavedTitle(capture.title);

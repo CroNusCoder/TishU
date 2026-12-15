@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskPrioritySchema } from "./tasks";
 
 /**
  * Step 4.01: the AI layer's shared words. Every AI feature in phase 4 calls one function on the Worker
@@ -135,3 +136,40 @@ export const updateAiRequestSchema = z
   .strict()
   .refine((body) => Object.keys(body).length > 0, "Nothing to change");
 export type UpdateAiRequest = z.infer<typeof updateAiRequestSchema>;
+
+// Step 4.02: tasks from a sentence. The Worker turns one sentence into a draft that opens in the New task form; nothing
+// is saved until the person saves the form, under the same permission checks as a task made by hand.
+
+/** Longest sentence accepted. A few lines of speech fit; meeting notes go to step 4.04. */
+export const MAX_TASK_SENTENCE = 500;
+/** Checklist items a draft may bring. */
+export const MAX_DRAFT_CHECKLIST = 8;
+
+export const taskDraftRequestSchema = z
+  .object({ sentence: z.string().trim().min(1).max(MAX_TASK_SENTENCE) })
+  .strict();
+export type TaskDraftRequest = z.infer<typeof taskDraftRequestSchema>;
+
+/** Fields the AI left empty or wasn't sure of. The form marks them so the person looks before saving. */
+export const TASK_DRAFT_FIELDS = ["assignee", "project", "due", "priority", "skills"] as const;
+export const taskDraftFieldSchema = z.enum(TASK_DRAFT_FIELDS);
+export type TaskDraftField = z.infer<typeof taskDraftFieldSchema>;
+
+export const taskDraftSchema = z.object({
+  title: z.string(),
+  /** Only ever someone from the team's list; null when the sentence named nobody on it. */
+  assigneeId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  /** Wall-clock day and time in the team's timezone, as the form takes them. */
+  day: z.string().nullable(),
+  time: z.string().nullable(),
+  priority: taskPrioritySchema.nullable(),
+  /** From the team's list, with their names so the form can show them. */
+  skills: z.array(z.object({ id: z.string(), name: z.string() })),
+  checklist: z.array(z.string()),
+  unsure: z.array(taskDraftFieldSchema),
+});
+export type TaskDraft = z.infer<typeof taskDraftSchema>;
+
+export const taskDraftResponseSchema = z.object({ draft: taskDraftSchema });
+export type TaskDraftResponse = z.infer<typeof taskDraftResponseSchema>;

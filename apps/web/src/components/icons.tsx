@@ -220,3 +220,10 @@ export const GuideIcon = ({ size }: IconProps) => (
     <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 11h6" />
   </Icon>
 );
+
+export const MicIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </Icon>
+);

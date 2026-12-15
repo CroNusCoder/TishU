@@ -2,17 +2,27 @@ import {
   type AiOverviewResponse,
   type AiStatusResponse,
   MICROS_PER_USD,
+  type TaskDraftResponse,
+  taskDraftRequestSchema,
   thisMonthIn,
   updateAiRequestSchema,
 } from "@tishu/shared";
-import { and, desc, eq, gte, lte, sql, sum, count } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, sum, count } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { aiBlockedReason } from "../ai/client";
+import { aiBlockedReason, aiUnavailableError, askAi } from "../ai/client";
+import {
+  type DraftChoices,
+  draftInput,
+  modelDraftSchema,
+  resolveDraft,
+  TASK_DRAFT_PROMPT,
+  TASK_DRAFT_TASK,
+} from "../ai/task-draft";
 import { aiConfig, defaultBudgetMicros, teamBudgetMicros } from "../ai/config";
 import { allowed, requireCan } from "../auth/permissions";
 import { getDb } from "../db/client";
-import { aiUsage, auditLog, members, teams } from "../db/schema";
+import { aiUsage, auditLog, members, projects, skills, teams } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv } from "../types";
 
@@ -135,4 +145,76 @@ ai.patch("/", requireCan("manage_ai"), async (c) => {
     }),
   ]);
   return c.json({ ok: true });
+});
+
+/**
+ * Step 4.02: a draft task from one sentence. The lists the model may choose from are what this person could pick in the
+ * New task form: the team's people (or only themselves, for a guest), the projects they may make a task in, and the
+ * team's skills. Nothing is saved: the draft opens in the form, and saving it runs the usual checks.
+ */
+ai.post("/task-draft", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { member, team } = auth;
+  const { sentence } = await parseJson(c, taskDraftRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+
+  const visibleIds = await auth.allowedProjectIds();
+  const projectRows =
+    visibleIds.length === 0
+      ? []
+      : await db
+          .select({ id: projects.id, name: projects.name })
+          .from(projects)
+          .where(
+            and(
+              eq(projects.teamId, team.id),
+              isNull(projects.archivedAt),
+              inArray(projects.id, visibleIds),
+            ),
+          )
+          .orderBy(asc(projects.sort), asc(projects.name));
+  const makeable: { id: string; name: string }[] = [];
+  for (const project of projectRows) {
+    if (await allowed(auth, "create_task", { projectId: project.id, assigneeId: member.id })) {
+      makeable.push(project);
+    }
+  }
+  // Guests don't see the team's list of people (fixed decision 7), so theirs holds only themselves.
+  const people = (await allowed(auth, "see_availability"))
+    ? await db
+        .select({ id: members.id, name: members.name })
+        .from(members)
+        .where(and(eq(members.teamId, team.id), inArray(members.status, ["active", "invited"])))
+        .orderBy(asc(members.name))
+    : [{ id: member.id, name: member.name }];
+  const skillRows = await db
+    .select({ id: skills.id, name: skills.name })
+    .from(skills)
+    .where(eq(skills.teamId, team.id))
+    .orderBy(asc(skills.name));
+
+  const choices: DraftChoices = {
+    writerId: member.id,
+    people,
+    projects: makeable,
+    skills: skillRows,
+  };
+  const { data, refs } = draftInput(sentence, choices, team.timezone, now);
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: member.id, team },
+    {
+      feature: "task_from_sentence",
+      prompt: TASK_DRAFT_PROMPT,
+      data,
+      task: TASK_DRAFT_TASK,
+      schema: modelDraftSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return c.json<TaskDraftResponse>({
+    draft: resolveDraft(result.value, sentence, refs, choices, team.timezone, now),
+  });
 });
