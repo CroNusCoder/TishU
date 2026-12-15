@@ -116,6 +116,15 @@ export function thisWeekIn(timeZone: string, now: number): Span {
   };
 }
 
+/** This calendar month in `timeZone`, from the first instant of the 1st to the last of the month's last day. */
+export function thisMonthIn(timeZone: string, now: number): Span {
+  const today = dayParts(zonedDay(now, timeZone));
+  const date = new Date(today);
+  const first = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+  const next = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+  return { start: startOfWallDay(first, timeZone), end: startOfWallDay(next, timeZone) - 1 };
+}
+
 /** The calendar day `count` days after `day` (or before, when negative). */
 export function addDays(day: string, count: number) {
   return new Date(dayParts(day) + count * DAY_MS).toISOString().slice(0, 10);

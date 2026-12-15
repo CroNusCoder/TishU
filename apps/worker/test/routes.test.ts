@@ -58,6 +58,15 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "POST /api/notifications/:id/read": { access: "session", rule: "own notifications" },
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
+  "GET /api/ai/status": {
+    access: "session",
+    rule: 'can("use_ai"); says only whether AI is available and why not',
+  },
+  "GET /api/ai": { access: "session", rule: 'can("see_ai_usage"); this team\'s usage only' },
+  "PATCH /api/ai": {
+    access: "session",
+    rule: 'can("manage_ai"); budget capped at the deployment default',
+  },
   "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
   "PATCH /api/team/rhythm": {
     access: "session",

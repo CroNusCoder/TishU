@@ -67,7 +67,7 @@ File: `docs/phases/phase-3-connector-rhythm-map.md`
 ## Phase 4 — AI layer
 File: `docs/phases/phase-4-ai.md`
 
-- [ ] 4.01 · AI foundation: client, budgets and kill switch
+- [x] 4.01 · AI foundation: client, budgets and kill switch
 - [ ] 4.02 · Tasks from a sentence
 - [ ] 4.03 · Explain simply, and translate
 - [ ] 4.04 · Notes to tasks

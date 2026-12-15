@@ -527,6 +527,17 @@ const CASES: Case[] = [
     "change someone else's shared view",
     { memberId: "someone-else" },
   ),
+  ...all("use_ai", { owner: T, admin: T, lead: T, member: T, guest: F }, "use AI features"),
+  ...all(
+    "see_ai_usage",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "see AI usage and budget",
+  ),
+  ...all(
+    "manage_ai",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "turn AI on and set its budget",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

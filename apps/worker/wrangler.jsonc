@@ -21,6 +21,16 @@
     "FILES_ORIGIN": "http://files.localhost:8787",
     "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
     "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+    // Step 4.01: AI. Off locally (tests turn it on with a stand-in API). Staging and production turn it on here, but it
+    // stays off there too until the ANTHROPIC_API_KEY secret is set (docs/plans/4.01.md). Models and prices per
+    // million tokens ("input/output", US dollars) live here so a new model is a config change.
+    "AI_ENABLED": "false",
+    "AI_MODEL_FAST": "claude-haiku-5-5",
+    "AI_MODEL_SMART": "claude-opus-5-5",
+    "AI_PRICE_FAST": "0.10/0.50",
+    "AI_PRICE_SMART": "4/20",
+    "AI_TEAM_MONTHLY_BUDGET_USD": "5",
+    "AI_SMART_FALLBACKS": "default",
   },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
@@ -66,6 +76,13 @@
         "FILES_ORIGIN": "",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
         "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+        "AI_ENABLED": "true",
+        "AI_MODEL_FAST": "claude-haiku-5-5",
+        "AI_MODEL_SMART": "claude-opus-5-5",
+        "AI_PRICE_FAST": "0.10/0.50",
+        "AI_PRICE_SMART": "4/20",
+        "AI_TEAM_MONTHLY_BUDGET_USD": "5",
+        "AI_SMART_FALLBACKS": "default",
       },
       "d1_databases": [
         {
@@ -116,6 +133,13 @@
         "FILES_ORIGIN": "",
         "VAPID_PUBLIC_KEY": "BISyIP98oLu4F3Yrd1ioGOOj_FaqUldGTfx5O_TeolCF8pv45OXzmHzhhWMF16dwavdWj2nn2fLtoLMBEbefohM",
         "VAPID_SUBJECT": "https://github.com/CroNusCoder/TishU",
+        "AI_ENABLED": "true",
+        "AI_MODEL_FAST": "claude-haiku-5-5",
+        "AI_MODEL_SMART": "claude-opus-5-5",
+        "AI_PRICE_FAST": "0.10/0.50",
+        "AI_PRICE_SMART": "4/20",
+        "AI_TEAM_MONTHLY_BUDGET_USD": "5",
+        "AI_SMART_FALLBACKS": "default",
       },
       "d1_databases": [
         {
