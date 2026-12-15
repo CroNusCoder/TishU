@@ -162,9 +162,14 @@ test("a revoked person is sent to /signin as soon as the app next asks the serve
 
   await request.post(`/api/members/${member.id}/revoke`, { headers: ORIGIN, data: {} });
 
-  // No reload: the tab just moves to a screen that needs data.
-  await page.getByRole("navigation").getByRole("link", { name: "Team" }).click();
-  await expect(page).toHaveURL(/\/signin(\?.*)?$/);
+  // No reload: the tab just moves to a screen that needs data. A refetch on the screen may find the session gone first
+  // and send them on already, so the click is only a nudge; the URL is the check.
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Team" })
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
+  await expect(page).toHaveURL(/\/signin(\?.*)?$/, { timeout: 15_000 });
   await context.close();
 });
 

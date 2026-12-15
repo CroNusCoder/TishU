@@ -11,7 +11,7 @@ import {
   SNIFF_BYTES,
 } from "@tishu/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { ulid } from "ulid";
 import { actorFor } from "../auth/permissions";
 import { takeAttempt, type ThrottleRule } from "../auth/throttle";
@@ -128,13 +128,17 @@ async function peek(body: ReadableStream<Uint8Array>, length: number) {
 /** Mounted at `/api/tasks`. The request body is the file itself, so it streams into R2 without being held in memory. */
 export const taskFiles = new Hono<AppEnv>();
 
-taskFiles.post("/:id/files", async (c) => {
+/**
+ * Takes one uploaded file into R2 under `team/<team>/<prefix>/<id>`: the type, size and per-person limits, then the
+ * content check. The caller records it, and deletes the object again if that fails.
+ */
+export async function receiveUpload(
+  c: Context<AppEnv>,
+  db: Db,
+  prefix: string,
+  now: number,
+): Promise<{ id: string; r2Key: string; filename: string; size: number; type: string }> {
   const auth = c.var.auth;
-  const db = getDb(c.env);
-  const now = Date.now();
-
-  const task = await findVisibleTask(db, auth, c.req.param("id"));
-
   const type = baseFileType(c.req.header("content-type"));
   if (!isAllowedFileType(type)) throw apiError(415, "file_type");
 
@@ -159,10 +163,20 @@ taskFiles.post("/:id/files", async (c) => {
   }
 
   const id = ulid(now);
-  const r2Key = `team/${auth.team.id}/task/${task.id}/${id}`;
+  const r2Key = `team/${auth.team.id}/${prefix}/${id}`;
   const stored = await c.env.FILES.put(r2Key, stream, {
     httpMetadata: { contentType: type },
   });
+  return { id, r2Key, filename, size: stored.size, type };
+}
+
+taskFiles.post("/:id/files", async (c) => {
+  const auth = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+
+  const task = await findVisibleTask(db, auth, c.req.param("id"));
+  const { id, r2Key, filename, size, type } = await receiveUpload(c, db, `task/${task.id}`, now);
 
   try {
     await db.batch([
@@ -172,7 +186,7 @@ taskFiles.post("/:id/files", async (c) => {
         taskId: task.id,
         r2Key,
         filename,
-        size: stored.size,
+        size,
         type,
         uploadedBy: auth.member.id,
         createdAt: now,
@@ -186,7 +200,7 @@ taskFiles.post("/:id/files", async (c) => {
       }),
       db
         .update(teams)
-        .set({ changedAt: now, storageBytes: sql`${teams.storageBytes} + ${stored.size}` })
+        .set({ changedAt: now, storageBytes: sql`${teams.storageBytes} + ${size}` })
         .where(eq(teams.id, auth.team.id)),
     ]);
   } catch (error) {
@@ -199,7 +213,7 @@ taskFiles.post("/:id/files", async (c) => {
   const body: Attachment = {
     id,
     filename,
-    size: stored.size,
+    size,
     type,
     uploadedBy: auth.member.id,
     uploadedByName: auth.member.name,

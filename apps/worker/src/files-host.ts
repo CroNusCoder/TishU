@@ -2,7 +2,7 @@ import { IMAGE_TYPES, idSchema } from "@tishu/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "./db/client";
-import { attachments } from "./db/schema";
+import { attachments, captureFiles } from "./db/schema";
 import { disposition } from "./lib/disposition";
 import { verifyFileLink } from "./files-link";
 import { describeError } from "./lib/http";
@@ -52,10 +52,22 @@ filesHost.get("/f/:id", async (c) => {
       headers: { ...LOCKED_DOWN, "content-type": "text/plain; charset=utf-8" },
     });
   }
-  const [attachment] = await getDb(c.env)
+  const db = getDb(c.env);
+  // A task's file, or one still on a private draft (step 3.09). Ids are ULIDs, unique across both.
+  const [attachment] = await db
     .select({ r2Key: attachments.r2Key, type: attachments.type, filename: attachments.filename })
     .from(attachments)
-    .where(eq(attachments.id, id.data));
+    .where(eq(attachments.id, id.data))
+    .union(
+      db
+        .select({
+          r2Key: captureFiles.r2Key,
+          type: captureFiles.type,
+          filename: captureFiles.filename,
+        })
+        .from(captureFiles)
+        .where(eq(captureFiles.id, id.data)),
+    );
   if (!attachment) return notFound();
   const object = await c.env.FILES.get(attachment.r2Key);
   if (!object) return notFound();

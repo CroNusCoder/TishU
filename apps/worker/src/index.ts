@@ -29,6 +29,7 @@ import { availability } from "./routes/availability";
 import { checkins } from "./routes/checkins";
 import { devices } from "./routes/devices";
 import { files, taskFiles } from "./routes/files";
+import { captureRoutes } from "./routes/captures";
 import { home } from "./routes/home";
 import { members } from "./routes/members";
 import { notifications } from "./routes/notifications";
@@ -173,6 +174,7 @@ app.route("/api/goals", goalRoutes);
 app.route("/api/decisions", decisionRoutes);
 app.route("/api/shipped", shippedRoutes);
 app.route("/api/reviews", weeklyReviewRoutes);
+app.route("/api/captures", captureRoutes);
 
 // Step 3.01: discovery documents and the MCP endpoint. Outside /api, so the session middleware never sees them.
 const discovery = (body: object) => (c: Context) => {
@@ -231,6 +233,14 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
   if (/^\/+api(\/|$)/i.test(url.pathname)) return app.fetch(request, env, ctx);
   if (url.pathname === "/mcp" || url.pathname.startsWith("/.well-known/oauth-")) {
     return app.fetch(request, env, ctx);
+  }
+  // Step 3.09: the share target. The service worker answers it in an installed app; if a share ever gets past it
+  // (an update half done), the page asks for the share again. The body isn't read, so this costs nothing.
+  if (request.method === "POST" && url.pathname === "/capture") {
+    return withPageHeaders(
+      new Response(null, { status: 303, headers: { location: "/capture?retry=1" } }),
+      env.ENVIRONMENT === "local",
+    );
   }
   if (url.pathname === "/f" || url.pathname.startsWith("/f/")) {
     return withPageHeaders(new Response("Not found", { status: 404 }), env.ENVIRONMENT === "local");

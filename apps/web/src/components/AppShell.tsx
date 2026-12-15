@@ -2,6 +2,7 @@ import { isManager } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
+import { CaptureProvider, useCapture } from "@/components/Capture";
 import { homeQuery } from "@/components/Home";
 import {
   CalendarIcon,
@@ -11,6 +12,7 @@ import {
   CheckinIcon,
   HomeIcon,
   type IconProps,
+  PlusIcon,
   LibraryIcon,
   MapIcon,
   ProjectsIcon,
@@ -176,6 +178,24 @@ function TabLink({ item }: { item: NavItem }) {
   );
 }
 
+/** Step 3.09: quick capture in the middle of the phone tab bar, on every screen that has it. */
+function CaptureTab() {
+  const { open, allowed } = useCapture();
+  if (!allowed) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Quick capture"
+      onClick={() => open()}
+      className="flex min-h-12 flex-1 cursor-pointer items-center justify-center"
+    >
+      <span className="flex size-11 items-center justify-center rounded-full bg-button text-button-foreground">
+        <PlusIcon size={22} />
+      </span>
+    </button>
+  );
+}
+
 function BottomTabs() {
   // Task and prompt screens have their own bottom bar or none, as in the designs.
   const hidden = useLocation({
@@ -188,7 +208,11 @@ function BottomTabs() {
       aria-label="Main"
       className="flex flex-none border-t border-border bg-card px-1.5 pt-1.5 pb-[calc(14px+env(safe-area-inset-bottom))] md:hidden print:hidden"
     >
-      {TAB_ITEMS.map((item) => (
+      {TAB_ITEMS.slice(0, 2).map((item) => (
+        <TabLink key={item.to} item={item} />
+      ))}
+      <CaptureTab />
+      {TAB_ITEMS.slice(2).map((item) => (
         <TabLink key={item.to} item={item} />
       ))}
     </nav>
@@ -199,26 +223,28 @@ export function AppShell() {
   // Quick Send has this shell too and works signed out, so there may be nobody to poll for.
   useChangePolling(useMe() !== null);
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row print:block print:h-auto">
-      <a
-        href="#main"
-        onClick={(event) => {
-          event.preventDefault();
-          document.getElementById("main")?.focus();
-        }}
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-button focus:px-4 focus:font-semibold focus:text-button-foreground"
-      >
-        Skip to content
-      </a>
-      <Sidebar />
-      <main
-        id="main"
-        tabIndex={-1}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
-      >
-        <Outlet />
-      </main>
-      <BottomTabs />
-    </div>
+    <CaptureProvider>
+      <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row print:block print:h-auto">
+        <a
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("main")?.focus();
+          }}
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-button focus:px-4 focus:font-semibold focus:text-button-foreground"
+        >
+          Skip to content
+        </a>
+        <Sidebar />
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
+        >
+          <Outlet />
+        </main>
+        <BottomTabs />
+      </div>
+    </CaptureProvider>
   );
 }

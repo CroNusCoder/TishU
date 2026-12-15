@@ -112,7 +112,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "POST /api/projects/:id/archive": { access: "session", rule: 'can("manage_projects")' },
   "POST /api/tasks/:id/files": { access: "session", rule: "a task they can work on" },
   "GET /api/tasks": { access: "session", rule: "allowed projects" },
-  "POST /api/tasks": { access: "session", rule: 'can("create_task")' },
+  "POST /api/tasks": {
+    access: "session",
+    rule: 'can("create_task"); a captureId must be their own draft',
+  },
   "GET /api/tasks/:id": { access: "session", rule: "allowed projects" },
   "PATCH /api/tasks/:id": {
     access: "session",
@@ -145,6 +148,22 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/files/:id": { access: "session", rule: "a task in their allowed projects" },
   "DELETE /api/files/:id": { access: "session", rule: "uploader or a task editor" },
   "GET /api/search": { access: "session", rule: "allowed projects" },
+  "ALL /api/captures/*": {
+    access: "session",
+    rule: 'can("capture") or 404, before any capture route',
+  },
+  "GET /api/captures": { access: "session", rule: 'can("capture"); own drafts only' },
+  "POST /api/captures": { access: "session", rule: 'can("capture"); 200 drafts each' },
+  "PATCH /api/captures/:id": { access: "session", rule: 'can("capture"); own draft or 404' },
+  "DELETE /api/captures/:id": { access: "session", rule: 'can("capture"); own draft or 404' },
+  "POST /api/captures/:id/files": {
+    access: "session",
+    rule: 'can("capture"); own draft; 5 files; upload checks and limit',
+  },
+  "GET /api/captures/:id/files/:fileId": {
+    access: "session",
+    rule: 'can("capture"); own draft or 404; signed link',
+  },
   "GET /api/prompts": { access: "session", rule: "the team's prompts" },
   "POST /api/prompts": { access: "session", rule: 'can("edit_prompts")' },
   "GET /api/prompts/:id": { access: "session", rule: "the team's prompts" },

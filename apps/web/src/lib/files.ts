@@ -36,13 +36,16 @@ const MESSAGES: Record<number, string> = {
   429: "You've uploaded a lot this hour. Wait a while and try again.",
 };
 
-/** Sends the file as the request body. The shared API client is JSON only, and has no DOM types for a file. */
-export async function uploadFile(taskId: string, file: File) {
+/**
+ * Sends the file as the request body, to a task or a captured draft. The shared API client is JSON only, and has no DOM
+ * types for a file.
+ */
+export async function sendFile(path: string, file: File): Promise<unknown> {
   if (file.size > MAX_FILE_BYTES) throw new UploadError(MESSAGES[413]);
   const type = fileTypeOf(file);
   if (!type) throw new UploadError(MESSAGES[415]);
 
-  const res = await fetch(`/api/tasks/${taskId}/files`, {
+  const res = await fetch(path, {
     method: "POST",
     headers: { "content-type": type, "x-filename": encodeURIComponent(file.name) },
     body: file,
@@ -52,7 +55,11 @@ export async function uploadFile(taskId: string, file: File) {
   if (!res.ok) {
     throw new UploadError(MESSAGES[res.status] ?? "That didn't upload. Try again.");
   }
-  return attachmentSchema.parse(await res.json());
+  return res.json();
+}
+
+export async function uploadFile(taskId: string, file: File) {
+  return attachmentSchema.parse(await sendFile(`/api/tasks/${taskId}/files`, file));
 }
 
 interface Opener {

@@ -8,9 +8,9 @@ import { SESSION_COOKIE } from "./sessions";
 // The Vite dev server proxies to the Worker from a different origin. Only ever trusted when ENVIRONMENT is local.
 const LOCAL_DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
 
-/** Uploads: the request body is the file. They have their own type and size checks in routes/files.ts. */
+/** Uploads, to a task or a draft: the request body is the file, with its own type and size checks (routes/files.ts). */
 export const isFileUpload = (method: string, path: string) =>
-  method === "POST" && /^\/api\/tasks\/[^/]+\/files$/.test(path);
+  method === "POST" && /^\/api\/(tasks|captures)\/[^/]+\/files$/.test(path);
 
 /**
  * True when the request comes from the app itself. Browsers always send `Origin` on writes and on WebSocket

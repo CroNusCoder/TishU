@@ -14,6 +14,7 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
+import { Route as AppCaptureRouteImport } from './routes/_app/capture'
 import { Route as AppCheckinRouteImport } from './routes/_app/checkin'
 import { Route as AppLibraryRouteImport } from './routes/_app/library'
 import { Route as AppMapRouteImport } from './routes/_app/map'
@@ -80,6 +81,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAdminRoute = AppAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCaptureRoute = AppCaptureRouteImport.update({
+  id: '/capture',
+  path: '/capture',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCheckinRoute = AppCheckinRouteImport.update({
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
+  '/capture': typeof AppCaptureRoute
   '/checkin': typeof AppCheckinRoute
   '/library': typeof AppLibraryRoute
   '/map': typeof AppMapRoute
@@ -351,6 +358,7 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/admin': typeof AppAdminRoute
+  '/capture': typeof AppCaptureRoute
   '/checkin': typeof AppCheckinRoute
   '/library': typeof AppLibraryRoute
   '/map': typeof AppMapRoute
@@ -402,6 +410,7 @@ export interface FileRoutesById {
   '/signin': typeof SigninRoute
   '/welcome': typeof WelcomeRoute
   '/_app/admin': typeof AppAdminRoute
+  '/_app/capture': typeof AppCaptureRoute
   '/_app/checkin': typeof AppCheckinRoute
   '/_app/library': typeof AppLibraryRoute
   '/_app/map': typeof AppMapRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/admin'
+    | '/capture'
     | '/checkin'
     | '/library'
     | '/map'
@@ -502,6 +512,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/admin'
+    | '/capture'
     | '/checkin'
     | '/library'
     | '/map'
@@ -552,6 +563,7 @@ export interface FileRouteTypes {
     | '/signin'
     | '/welcome'
     | '/_app/admin'
+    | '/_app/capture'
     | '/_app/checkin'
     | '/_app/library'
     | '/_app/map'
@@ -642,6 +654,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/capture': {
+      id: '/_app/capture'
+      path: '/capture'
+      fullPath: '/capture'
+      preLoaderRoute: typeof AppCaptureRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/checkin': {
@@ -950,6 +969,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
+  AppCaptureRoute: typeof AppCaptureRoute
   AppCheckinRoute: typeof AppCheckinRoute
   AppLibraryRoute: typeof AppLibraryRoute
   AppMapRoute: typeof AppMapRoute
@@ -995,6 +1015,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
+  AppCaptureRoute: AppCaptureRoute,
   AppCheckinRoute: AppCheckinRoute,
   AppLibraryRoute: AppLibraryRoute,
   AppMapRoute: AppMapRoute,

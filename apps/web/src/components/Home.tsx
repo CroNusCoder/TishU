@@ -29,6 +29,7 @@ import {
   stretchedLink,
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { CapturedList } from "@/components/Capture";
 import { WrapUpCards } from "@/components/Handover";
 import { ShippedCardLink } from "@/components/Shipped";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -327,6 +328,7 @@ export function Home() {
               </section>
             ),
         )}
+        <CapturedList />
       </div>
       <NewTaskFab />
     </div>

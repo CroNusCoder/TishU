@@ -38,6 +38,7 @@ import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Avatar } from "@/components/TaskBits";
 import { api } from "@/lib/api";
+import { pastedImages } from "@/lib/captures";
 import { uploadFile, UploadError } from "@/lib/files";
 import { guideProse } from "@/lib/guides";
 import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
@@ -373,6 +374,13 @@ function CommentBox({ task, upload }: { task: Task; upload: ReturnType<typeof us
               setCaret(e.target.selectionStart ?? e.target.value.length);
             }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
+            onPaste={(e) => {
+              // Step 3.09: a pasted screenshot attaches to the task, like the paperclip.
+              const images = pastedImages(Array.from(e.clipboardData.items));
+              if (images.length === 0) return;
+              e.preventDefault();
+              for (const image of images) upload.mutate(image);
+            }}
             className="h-11 w-full bg-transparent text-md text-foreground outline-none"
           />
         </label>
