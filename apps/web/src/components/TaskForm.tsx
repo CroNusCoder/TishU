@@ -157,8 +157,10 @@ export function TaskForm({
       ? chosenVersion
       : (prompts.data?.prompts.find((p) => p.id === promptId)?.currentVersionId ?? null);
   const chosenPrompt = prompts.data?.prompts.find((p) => p.currentVersionId === promptVersionId);
-  // "Assign as task" right after an edit or restore: wait for the fresh list, or the task gets the old version.
-  const promptLoading = promptId !== undefined && chosenVersion === undefined && prompts.isFetching;
+  // "Assign as task" right after an edit or restore: wait for the fresh list, or the task gets the old version. Only
+  // the first fetch on this screen counts: a later background refetch mustn't swallow a press of "Assign task".
+  const promptLoading =
+    promptId !== undefined && chosenVersion === undefined && !prompts.isFetchedAfterMount;
 
   const actor = actorOf(me);
   // A new task goes where the table lets you make one: a lead's own branches, anywhere you can see for others.
