@@ -32,6 +32,26 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/auth/google/fake": { access: "public", rule: "local only; 404 anywhere else" },
   "GET /api/auth/google/fake/approve": { access: "public", rule: "local only; 404 anywhere else" },
   "POST /api/auth/signout": { access: "public", rule: "deletes only the session it was sent with" },
+  // Step 5.03.
+  "GET /api/auth/microsoft/start": { access: "public", rule: "starts sign-in: state, PKCE, nonce" },
+  "GET /api/auth/microsoft/callback": {
+    access: "public",
+    rule: "finishes sign-in: state, PKCE, nonce, issuer = tenant, audience; email only if Microsoft verified it",
+  },
+  "GET /api/auth/microsoft/fake": { access: "public", rule: "local only; 404 anywhere else" },
+  "GET /api/auth/microsoft/fake/approve": {
+    access: "public",
+    rule: "local only; 404 anywhere else",
+  },
+  "GET /api/auth/options": { access: "public", rule: "which ways in are set up; no account data" },
+  "POST /api/auth/email/start": {
+    access: "public",
+    rule: "Zod body; per-address and per-IP limits in D1; same answer for every address; code stored hashed",
+  },
+  "POST /api/auth/email/verify": {
+    access: "public",
+    rule: "Zod body; per-address and per-IP limits; 5 tries a code, counted atomically; single use; 10 minutes",
+  },
   "GET /api/setup": {
     access: "public",
     rule: "the setup grant from a Google sign-in with no team (hashed, 30 minutes); only that account's own state",
@@ -84,6 +104,14 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     rule: 'can("see_setup_checklist"), else 404',
   },
   "PATCH /api/me/preferences": { access: "session", rule: "own member" },
+  "GET /api/me/sign-in-methods": {
+    access: "session",
+    rule: "own account only; 404 for the connector",
+  },
+  "DELETE /api/me/sign-in-methods/:id": {
+    access: "session",
+    rule: "own account only, else 404; not the last; not the one this session used; signs out its sessions",
+  },
   "POST /api/logout/all": { access: "session", rule: "own sessions" },
   "GET /api/devices": { access: "session", rule: "own sessions" },
   "POST /api/devices/sign-out-others": { access: "session", rule: "own sessions" },
@@ -189,6 +217,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',
   },
   "PATCH /api/team/settings": { access: "session", rule: 'can("team_settings")' },
+  "PATCH /api/team/sign-in": {
+    access: "session",
+    rule: 'can("team_settings"); Zod body: at least one way; never the way the admin is signed in with',
+  },
   "PATCH /api/team/rhythm": {
     access: "session",
     rule: 'can("team_settings"); Zod body: working days and the streak switch',

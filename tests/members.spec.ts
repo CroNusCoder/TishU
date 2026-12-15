@@ -14,7 +14,7 @@ test("an owner adds someone by Google email, copies the invite, edits, revokes a
   const name = `Meghana ${Date.now()}`;
   const email = e2eEmail();
   await page.getByLabel("Full name").fill(name);
-  await page.getByLabel("Google email").fill(email.toUpperCase());
+  await page.getByLabel("Email", { exact: true }).fill(email.toUpperCase());
   await page.getByLabel("Role").selectOption("member");
   await page.getByRole("button", { name: "AI & Data Science Lab" }).click();
   await page.getByLabel("Access ends (optional)").fill("2099-01-31");
@@ -22,7 +22,7 @@ test("an owner adds someone by Google email, copies the invite, edits, revokes a
 
   const message = page.getByTestId("invite-message");
   await expect(message).toContainText("Kovaan team");
-  await expect(message).toContainText(`sign in with Google as ${email}`);
+  await expect(message).toContainText(`sign in as ${email}`);
   await expect(message).not.toContainText(/code/i);
 
   const row = page.getByRole("row", { name: new RegExp(name) });
@@ -51,7 +51,7 @@ test("an owner adds someone by Google email, copies the invite, edits, revokes a
 test("the same email twice is refused in plain words", async ({ page }) => {
   await page.goto("/admin");
   await page.getByLabel("Full name").fill("Asha again");
-  await page.getByLabel("Google email").fill("asha.rao@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("asha.rao@example.com");
   await page.getByRole("button", { name: "Add member", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Someone in this team already uses that email.",

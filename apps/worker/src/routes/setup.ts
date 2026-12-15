@@ -47,7 +47,10 @@ setup.post("/team", async (c) => {
       user,
       team: body,
       ip: clientIp(c),
-      newSessionFor: { deviceName: deviceLabel(c.req.header("user-agent")) },
+      newSessionFor: {
+        deviceName: deviceLabel(c.req.header("user-agent")),
+        signInMethodId: user.signInMethodId,
+      },
     },
     now,
   );

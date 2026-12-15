@@ -130,7 +130,7 @@ test("a playbook gives someone their first week when they first sign in", async 
   await page.goto("/admin");
   const email = e2eEmail();
   await page.getByLabel("Full name").fill(`Newbie ${Date.now()}`);
-  await page.getByLabel("Google email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Role").selectOption("member");
   await page.getByLabel("Start with playbook (optional)").selectOption({ label: name });
   await expect(

@@ -1,4 +1,10 @@
-import { type EmailKind, type EmailStatus, normalizeEmail } from "@tishu/shared";
+import {
+  DIGEST_KINDS,
+  type DigestKind,
+  type EmailKind,
+  type EmailStatus,
+  normalizeEmail,
+} from "@tishu/shared";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 import { ulid } from "ulid";
 import { randomToken } from "../auth/sessions";
@@ -90,16 +96,17 @@ export async function sendEmail(
   let blocks = request.message.blocks;
   const headers: Record<string, string> = {};
   let unsubHash: string | undefined;
-  if (request.kind !== "invite") {
+  // Only digests carry an unsubscribe link: an invite or a sign-in code is mail the person asked for, once.
+  const digest = (DIGEST_KINDS as readonly string[]).includes(request.kind)
+    ? (request.kind as DigestKind)
+    : null;
+  if (digest) {
     const token = randomToken();
     unsubHash = await sha256Hex(token);
     // RFC 8058: mail apps show their own Unsubscribe button and POST to this address in one click.
     headers["List-Unsubscribe"] = `<${config.appOrigin}/api/email/unsubscribe/${token}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
-    blocks = [
-      ...blocks,
-      ...unsubscribeBlocks(request.kind, `${config.appOrigin}/unsubscribe/${token}`),
-    ];
+    blocks = [...blocks, ...unsubscribeBlocks(digest, `${config.appOrigin}/unsubscribe/${token}`)];
   }
 
   try {

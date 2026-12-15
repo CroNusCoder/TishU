@@ -107,7 +107,7 @@ export type MemberResponse = z.infer<typeof memberResponseSchema>;
 
 /** The message an admin copies to someone they add: the app's address and which Google account to use. */
 export function inviteMessage(teamName: string, appUrl: string, email: string) {
-  return `You're invited to the ${teamName} team on TishU.\nOpen ${appUrl} and sign in with Google as ${email}.`;
+  return `You're invited to the ${teamName} team on TishU.\nOpen ${appUrl} and sign in as ${email}.`;
 }
 
 export const okResponseSchema = z.object({ ok: z.literal(true) });

@@ -41,7 +41,7 @@ export function renderHtml(blocks: Block[]) {
   return `<!doctype html><html><body style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;max-width:560px">${body}</body></html>`;
 }
 
-/** The invite: which team, where to go and which Google address to sign in with. */
+/** The invite: which team, where to go and which address to sign in with. */
 export function inviteEmail(input: {
   teamName: string;
   appOrigin: string;
@@ -52,7 +52,7 @@ export function inviteEmail(input: {
     subject: `You're invited to ${team} on TishU`,
     blocks: [
       `You've been added to the ${team} team on TishU.`,
-      `Sign in with Google as ${input.email}. Another Google account won't find the team.`,
+      `Sign in as ${input.email}. Another address won't find the team.`,
       { link: `${input.appOrigin}/signin`, label: "Open TishU" },
       "If you weren't expecting this, you can ignore this email.",
     ],
@@ -102,4 +102,19 @@ export function unsubscribeBlocks(kind: DigestKind, link: string): Block[] {
     `You get ${DIGEST_LABELS[kind]} by email because you turned it on in TishU.`,
     { link, label: "Stop these emails" },
   ];
+}
+
+/**
+ * Step 5.03: the six-digit sign-in code. The code is the whole point, so it goes in the subject's place on the first
+ * line too: phones show that in the notification. It says where it came from and what to do if it wasn't them.
+ */
+export function signInCodeMessage(code: string, minutes: number): Message {
+  return {
+    subject: "Your TishU sign-in code",
+    blocks: [
+      `Your TishU sign-in code is ${code}`,
+      `Type it on the sign-in screen within ${minutes} minutes. It works once.`,
+      "If you didn't ask to sign in, you can ignore this email. Nobody can sign in without the code, and TishU will never ask you to read it out or send it to anyone.",
+    ],
+  };
 }

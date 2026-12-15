@@ -21,9 +21,8 @@ import {
   safeReturnTo,
   verifyClaims,
 } from "../auth/google";
-import { signInWithGoogle } from "../auth/signin";
-import { setSessionCookie } from "../auth/sessions";
-import { issueSetupGrant, setSetupCookie } from "../auth/setup-grant";
+import { finishSignIn, signInPage } from "../auth/finish";
+import { signInWithIdentity } from "../auth/signin";
 import { giveBackAttempts, takeAttempt, type ThrottleRule } from "../auth/throttle";
 import { getDb } from "../db/client";
 import { log } from "../lib/log";
@@ -47,10 +46,6 @@ const callbackQuerySchema = z.object({
 });
 
 export const google = new Hono<AppEnv>();
-
-/** Where the sign-in screen shows what happened. Only fixed words go in the address, apart from the account used. */
-const signInPage = (params: Record<string, string>) =>
-  `/signin?${new URLSearchParams(params).toString()}`;
 
 google.get("/start", async (c) => {
   const config = googleConfig(c.env);
@@ -115,26 +110,15 @@ google.get("/callback", async (c) => {
       fake: config.fake,
     });
 
-    const result = await signInWithGoogle(
+    const result = await signInWithIdentity(
       runtimeFor(c),
-      identity,
+      { provider: "google", subject: identity.sub, ...identity },
       now,
       deviceLabel(c.req.header("user-agent")),
     );
-    if (result.kind === "not_invited") {
-      log.info("Google sign-in: not invited");
-      // Step 5.01: no team yet, but a verified account. The grant lets the sign-in screen offer to create a team.
-      // A real sign-in, so the attempt is given back like any success.
-      await giveBackAttempts(db, [rule], now);
-      setSetupCookie(c, await issueSetupGrant(db, result.userId, now));
-      return c.redirect(signInPage({ error: "not_invited", account: result.email }), 302);
-    }
-
+    // A verified account, whatever the outcome: the attempt is given back like any success.
     await giveBackAttempts(db, [rule], now);
-    setSessionCookie(c, result.session.token, result.session.expiresAt, now);
-    log.info("Google sign-in", { joined: result.joined });
-    // With nowhere asked for, the app opens on each person's start page (owners, admins and leads: the map).
-    return c.redirect(result.joined ? "/welcome" : (flow.returnTo ?? "/?from=start"), 302);
+    return c.redirect(await finishSignIn(c, db, result, now, flow.returnTo), 302);
   } catch (error) {
     if (!(error instanceof GoogleSignInError)) throw error;
     log.warn("Google sign-in failed", { reason: error.reason });

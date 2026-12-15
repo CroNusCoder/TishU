@@ -2,12 +2,15 @@ import { z } from "zod";
 import { roleSchema } from "./members";
 import { teamSettingsSchema } from "./permissions";
 import { streakSchema, teamRhythmSchema } from "./rhythm";
+import { signInProviderSchema } from "./sign-in";
 
 export const teamResponseSchema = z.object({
   name: z.string(),
   settings: teamSettingsSchema,
   /** Step 3.05: the working week and whether streaks show. */
   rhythm: teamRhythmSchema,
+  /** Step 5.03: the ways members may sign in to this team. */
+  signInMethods: z.array(signInProviderSchema),
   youId: z.string(),
   members: z.array(
     z.object({

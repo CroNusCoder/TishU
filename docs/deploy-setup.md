@@ -106,6 +106,8 @@ Set each one per environment with `pnpm exec wrangler secret put <NAME> --env st
 | `GOOGLE_CLIENT_ID`     | 1.06        | The OAuth client's ID, from Google Cloud (below)                               |
 | `GOOGLE_CLIENT_SECRET` | 1.06        | The same client's secret                                                       |
 | `FILES_SIGNING_KEY`    | 2.06        | Signs file links. Any random text of 32+ characters: `openssl rand -base64 32` |
+| `MICROSOFT_CLIENT_ID`  | 5.03        | Optional. The Entra app registration's Application (client) ID (below)         |
+| `MICROSOFT_CLIENT_SECRET` | 5.03     | Optional. A client secret from the same registration                           |
 
 There are no pairing codes any more (step 1.07), so `CODE_PEPPER` is no longer used. If you set it earlier you can
 delete it with `pnpm exec wrangler secret delete CODE_PEPPER --env <staging|production>`. Later steps add their own secrets; each step's "You do first"
@@ -129,6 +131,15 @@ Without both Google secrets the Join screen says sign-in is unavailable, and nob
 5. Locally you need none of this: `.dev.vars` sets both to `fake`, which shows a stand-in Google page where you
    type any invited email. `fake` is refused everywhere except `ENVIRONMENT=local`. To try real Google locally,
    put the real values in `apps/worker/.dev.vars` instead.
+
+### Microsoft sign-in (step 5.03, optional)
+
+Without both Microsoft secrets the Microsoft button simply doesn't show. The steps, including the `email` and
+`xms_edov` optional claims that let TishU trust a work account's address, are in `docs/plans/5.03.md` under
+"You do". Redirect URIs: `https://<staging domain>/api/auth/microsoft/callback` and the production one. Locally
+`.dev.vars` sets both to `fake`, which shows a stand-in page.
+
+The email-code sign-in needs no setup of its own: it shows once email works (step 5.02).
 
 ### The first owner
 

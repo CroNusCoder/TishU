@@ -97,6 +97,7 @@ export function authForCaller(db: Db, caller: ConnectorCaller): AuthContext {
     // Not a row in `sessions`: it keys the per-session rate limit, so each grant gets its own.
     sessionId: `connector:${caller.grantId}`,
     userId: member.userId ?? "",
+    signInMethodId: null,
     member,
     team,
     allowedProjectIds: () => (allowed ??= loadAllowedProjectIds(db, member, team.id)),

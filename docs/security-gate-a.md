@@ -101,3 +101,8 @@ parameters, and the site now sends `Strict-Transport-Security`.
 - **Throttle windows are fixed**, so up to twice the limit is possible across a window boundary.
 - **Not tested against real Cloudflare:** everything here ran on the local Workers runtime. Confirm on staging that `_headers` is
   served and that `CF-Connecting-IP` is what the throttle sees.
+
+## Re-run for step 5.03
+
+Microsoft and the email code were checked against the same nine items. The table and the tests are in
+`docs/plans/5.03.md` under "Gate A, re-run for the new flows".

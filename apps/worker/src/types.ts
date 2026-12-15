@@ -1,10 +1,12 @@
-import type { Role } from "@tishu/shared";
+import type { Role, SignInProvider } from "@tishu/shared";
 import type { ConnectorCaller } from "./connector/caller";
 
 export type AuthContext = {
   sessionId: string;
-  /** The Google account signed in. */
+  /** The account signed in. */
   userId: string;
+  /** Step 5.03: the way in this session was opened with. Null for a connector call, or a session from before 5.03. */
+  signInMethodId: string | null;
   member: {
     id: string;
     name: string;
@@ -39,6 +41,8 @@ export type AuthContext = {
     aiLanguages: unknown;
     /** Step 4.05: whoever hands in work may see a pre-review of it before sending. */
     aiPreReviewOwn: boolean;
+    /** Step 5.03: the ways members may sign in to this team. */
+    signInMethods: SignInProvider[];
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

@@ -1,10 +1,18 @@
 import { expect } from "vitest";
 import { env, exports } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { monotonicFactory } from "ulid";
 import { newSession } from "../src/auth/sessions";
 import { getDb } from "../src/db/client";
-import { members, projectAccess, projects, sessions, teams, users } from "../src/db/schema";
+import {
+  members,
+  projectAccess,
+  projects,
+  sessions,
+  signInMethods,
+  teams,
+  users,
+} from "../src/db/schema";
 
 export const db = () => getDb(env);
 
@@ -107,9 +115,18 @@ export async function userFor(memberId: string) {
     .insert(users)
     .values({
       id: userId,
-      googleSub: `sub-${userId}`,
       email: member.email ?? `${userId.toLowerCase()}@example.com`,
       name: member.name,
+      createdAt: Date.now(),
+    });
+  await db()
+    .insert(signInMethods)
+    .values({
+      id: ulid(),
+      userId,
+      provider: "google",
+      subject: `sub-${userId}`,
+      email: member.email ?? `${userId.toLowerCase()}@example.com`,
       createdAt: Date.now(),
     });
   await db().update(members).set({ userId }).where(eq(members.id, memberId));
@@ -148,4 +165,14 @@ export async function as(memberId: string, path: string, options: Options = {}) 
 /** An error reply as step 1.04 shapes it: the code, a plain-words message and the request id. */
 export function errorBody(error: string) {
   return { error, message: expect.any(String), requestId: expect.stringMatching(/^[a-z0-9]{8}$/) };
+}
+
+/** Step 5.03: the account a Google sign-in with this `sub` belongs to, as a one-row list like a select. */
+export async function userBySub(sub: string) {
+  return db()
+    .select({ user: users })
+    .from(signInMethods)
+    .innerJoin(users, eq(users.id, signInMethods.userId))
+    .where(and(eq(signInMethods.provider, "google"), eq(signInMethods.subject, sub)))
+    .then((rows) => rows.map((row) => row.user));
 }

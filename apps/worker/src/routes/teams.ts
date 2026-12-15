@@ -27,6 +27,7 @@ import {
   switchSession,
 } from "../lib/teams";
 import type { AppEnv, AuthContext } from "../types";
+import { sessionProvider, teamAllows } from "../auth/sign-in-policy";
 
 /**
  * Step 5.01: `/api/teams`, the signed-in person's teams. Everything here acts on the person's own account and their
@@ -37,7 +38,7 @@ export const teamRoutes = new Hono<AppEnv>();
 /** Their account, never the connector's: Claude can't create, switch or leave teams for anyone. */
 function account(auth: AuthContext) {
   if (auth.via) throw apiError(404, "not_found");
-  return { userId: auth.userId, sessionId: auth.sessionId };
+  return { userId: auth.userId, sessionId: auth.sessionId, signInMethodId: auth.signInMethodId };
 }
 
 async function accountUser(db: Db, userId: string) {
@@ -90,8 +91,13 @@ teamRoutes.post("/", async (c) => {
     now,
   );
   // This device moves to the new team, as a switch would.
-  const { sessionId } = account(c.var.auth);
-  const switched = await switchSession(db, { id: sessionId, userId }, created.teamId, now);
+  const { sessionId, signInMethodId } = account(c.var.auth);
+  const switched = await switchSession(
+    db,
+    { id: sessionId, userId, signInMethodId },
+    created.teamId,
+    now,
+  );
   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.sessionId, sessionId));
   const token = cookieToken(c);
   if (token !== null) setSessionCookie(c, token, switched.expiresAt, now);
@@ -100,12 +106,12 @@ teamRoutes.post("/", async (c) => {
 });
 
 teamRoutes.post("/switch", async (c) => {
-  const { userId, sessionId } = account(c.var.auth);
+  const { userId, sessionId, signInMethodId } = account(c.var.auth);
   const { teamId } = await parseJson(c, switchTeamRequestSchema);
   const db = getDb(c.env);
   const now = Date.now();
   if (teamId === c.var.auth.team.id) return c.json({ ok: true });
-  const switched = await switchSession(db, { id: sessionId, userId }, teamId, now);
+  const switched = await switchSession(db, { id: sessionId, userId, signInMethodId }, teamId, now);
   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.sessionId, sessionId));
   const token = cookieToken(c);
   if (token !== null) setSessionCookie(c, token, switched.expiresAt, now);
@@ -114,7 +120,7 @@ teamRoutes.post("/switch", async (c) => {
 
 teamRoutes.post("/leave", async (c) => {
   const auth = c.var.auth;
-  const { userId, sessionId } = account(auth);
+  const { userId, sessionId, signInMethodId } = account(auth);
   const db = getDb(c.env);
   const now = Date.now();
   const { member, team } = auth;
@@ -140,9 +146,16 @@ teamRoutes.post("/leave", async (c) => {
     }),
   ]);
 
-  const [next] = await liveTeamsOf(db, userId, now);
+  // Step 5.03: this device moves on only to a team that allows the way it signed in.
+  const provider = await sessionProvider(db, signInMethodId);
+  const next = (await liveTeamsOf(db, userId, now)).find((row) => teamAllows(row.team, provider));
   if (next) {
-    const switched = await switchSession(db, { id: sessionId, userId }, next.team.id, now);
+    const switched = await switchSession(
+      db,
+      { id: sessionId, userId, signInMethodId },
+      next.team.id,
+      now,
+    );
     const token = cookieToken(c);
     if (token !== null) setSessionCookie(c, token, switched.expiresAt, now);
     return c.json<LeaveTeamResponse>({ ok: true, next: "team" });

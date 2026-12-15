@@ -52,6 +52,11 @@ export const teams = sqliteTable(
       .notNull()
       .$type<number[]>()
       .default([1, 2, 3, 4, 5]),
+    /** Step 5.03: the ways members may sign in to this team. At least one. */
+    signInMethods: text("sign_in_methods", { mode: "json" })
+      .notNull()
+      .$type<("google" | "microsoft" | "email")[]>()
+      .default(["google", "microsoft", "email"]),
     /** Step 3.05: whether check-in streaks show. */
     streaksOn: integer("streaks_on", { mode: "boolean" }).notNull().default(true),
     /** Step 4.01: the team's AI switch. Off until the owner turns it on. */
@@ -84,7 +89,10 @@ export const users = sqliteTable(
   "users",
   {
     id: id(),
-    /** Google's id for the account. Null until their first Google sign-in. */
+    /**
+     * Google's id for the account, from before step 5.03. No longer read or written: every way in, Google included, is
+     * a row in `sign_in_methods`. Migration 0038 copied these there.
+     */
     googleSub: text("google_sub"),
     email: text("email").notNull(),
     name: text("name").notNull(),
@@ -163,6 +171,10 @@ export const sessions = sqliteTable(
       .references(() => members.id, { onDelete: "cascade" }),
     tokenHash: text("token_hash").notNull(),
     deviceName: text("device_name"),
+    /** Step 5.03: the way this device signed in. Null for sessions from before then, which were all Google. */
+    signInMethodId: text("sign_in_method_id").references(() => signInMethods.id, {
+      onDelete: "set null",
+    }),
     lastSeenAt: integer("last_seen_at").notNull(),
     expiresAt: integer("expires_at").notNull(),
     createdAt: createdAt(),
@@ -801,6 +813,10 @@ export const setupGrants = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     tokenHash: text("token_hash").notNull(),
+    /** Step 5.03: the way they signed in, carried to the session the new team opens. */
+    signInMethodId: text("sign_in_method_id").references(() => signInMethods.id, {
+      onDelete: "cascade",
+    }),
     expiresAt: integer("expires_at").notNull(),
     createdAt: createdAt(),
   },
@@ -1226,7 +1242,7 @@ export const emailLog = sqliteTable(
     teamId: text("team_id").references(() => teams.id, { onDelete: "set null" }),
     memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
     toHash: text("to_hash").notNull(),
-    kind: text("kind", { enum: ["invite", "summary", "weekly_review"] }).notNull(),
+    kind: text("kind", { enum: ["invite", "summary", "weekly_review", "sign_in_code"] }).notNull(),
     status: text("status", {
       enum: ["sent", "failed", "suppressed", "limited", "bounced", "complained"],
     }).notNull(),
@@ -1251,3 +1267,48 @@ export const emailSuppressions = sqliteTable("email_suppressions", {
   reason: text("reason", { enum: ["bounced", "complained"] }).notNull(),
   createdAt: createdAt(),
 });
+
+/**
+ * Step 5.03: the ways into an account. `subject` is the provider's own id for the person: Google's `sub`, Microsoft's
+ * tenant and object ids, or for an email code the address itself. `email` is the address this way last proved.
+ */
+export const signInMethods = sqliteTable(
+  "sign_in_methods",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider", { enum: ["google", "microsoft", "email"] }).notNull(),
+    subject: text("subject").notNull(),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [
+    uniqueIndex("sign_in_methods_subject_idx").on(t.provider, t.subject),
+    index("sign_in_methods_user_idx").on(t.userId),
+    index("sign_in_methods_email_idx").on(t.email),
+  ],
+);
+
+/**
+ * Step 5.03: six-digit sign-in codes. Only a salted hash of the code is kept; a code works once, for 10 minutes, and
+ * dies after 5 wrong tries.
+ */
+export const emailCodes = sqliteTable(
+  "email_codes",
+  {
+    id: id(),
+    emailHash: text("email_hash").notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: integer("expires_at").notNull(),
+    usedAt: integer("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("email_codes_email_idx").on(t.emailHash, t.createdAt),
+    index("email_codes_expires_idx").on(t.expiresAt),
+  ],
+);
