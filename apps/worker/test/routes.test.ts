@@ -47,6 +47,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "DELETE /api/devices": { access: "session", rule: "this session's push subscription" },
   "DELETE /api/devices/:id": { access: "session", rule: "own sessions; 404 for anyone else's" },
   "GET /api/changes": { access: "session", rule: "the team's change stamp" },
+  "GET /api/live": {
+    access: "session",
+    rule: "WebSocket to own team's room only; Origin checked; events carry kind and id, never content",
+  },
   "GET /api/home": { access: "session", rule: "allowed projects" },
   "GET /api/notifications": { access: "session", rule: "own notifications" },
   "GET /api/notifications/unread": { access: "session", rule: "own notifications" },

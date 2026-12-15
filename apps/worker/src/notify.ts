@@ -7,6 +7,7 @@ import { members, notifications, teams } from "./db/schema";
 import { describeError } from "./lib/http";
 import { type FetchFn, type PushKeys, type PushBatch, type SendLater, sendPushes } from "./push";
 import { log } from "./lib/log";
+import type { LiveRooms } from "./live/announce";
 
 export type Notice = {
   kind: NotificationKind;
@@ -28,6 +29,11 @@ export type Runtime = {
   fetchFn?: FetchFn;
   /** Hands push batches past the first to other invocations (step 2.02). Missing locally and in tests. */
   sendLater?: SendLater;
+  /**
+   * Step 3.08: set only for the cron, whose changes no request announces. A request's writes are announced by the
+   * API's own middleware (live/announce.ts), so its runtime leaves this out.
+   */
+  live?: LiveRooms;
 };
 
 export const runtimeFor = (c: {
@@ -109,6 +115,15 @@ export async function notify(
         }),
       ),
     ]);
+    if (runtime.live) {
+      runtime.waitUntil(
+        runtime.live
+          .announce(teamId, { kind: "notifications", id: null })
+          .catch((error: Error) =>
+            log.warn("Couldn't reach the live room", { cause: describeError(error) }),
+          ),
+      );
+    }
     runtime.waitUntil(
       sendPushes(
         db,

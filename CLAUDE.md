@@ -81,4 +81,5 @@ A phone app (Expo) comes after the web.
 - DB schema: apps/worker/src/db/schema.ts; migrations: apps/worker/migrations/
 - Cron and push: apps/worker/src/cron.ts, apps/worker/src/push.ts
 - AI calls: apps/worker/src/ai/ (phase 4); connector: apps/worker/src/connector/ (step 3.01)
+- Live updates (Durable Object per team): apps/worker/src/live/ (step 3.08)
 - Screens: apps/web/src/routes/; shared UI: apps/web/src/components/

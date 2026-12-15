@@ -1,4 +1,20 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+
+/**
+ * Step 3.08: makes the live socket fail to open, as on a network that blocks WebSockets, so the page falls back to the
+ * 30-second change poll. Every other socket (Vite's own, in development) still works.
+ */
+export async function blockLiveSocket(target: Page | BrowserContext) {
+  await target.addInitScript(() => {
+    const Real = window.WebSocket;
+    window.WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        if (String(url).includes("/api/live")) throw new Error("Blocked for this test");
+        super(url, protocols);
+      }
+    };
+  });
+}
 
 /** A fresh address for each person a test adds, so reruns against the same database never collide. */
 export function e2eEmail() {

@@ -1,9 +1,11 @@
 import { expect, type Response, test } from "@playwright/test";
-import { e2eEmail, signIn } from "./helpers";
+import { blockLiveSocket, e2eEmail, signIn } from "./helpers";
 
 const ORIGIN = { origin: "http://localhost:5173" };
 
-test("a change in one browser shows in another within 30 seconds, and nothing refetches until then", async ({
+// Step 3.08: these are the fallback when the live socket can't open (live.spec.ts has the socket itself).
+
+test("without the live socket, a change in one browser shows in another within 30 seconds, and nothing refetches until then", async ({
   browser,
   request,
 }) => {
@@ -30,6 +32,7 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
     baseURL: "http://localhost:5173",
     viewport: { width: 390, height: 844 },
   });
+  await blockLiveSocket(context);
   const page = await context.newPage();
   await signIn(page, email);
   await page.getByRole("heading", { name: "Due soon" }).waitFor();
@@ -73,10 +76,11 @@ test("a change in one browser shows in another within 30 seconds, and nothing re
   await context.close();
 });
 
-test("coming back to the tab asks at once, and refetches only when something changed", async ({
+test("without the live socket, coming back to the tab asks at once, and refetches only when something changed", async ({
   page,
   request,
 }) => {
+  await blockLiveSocket(page);
   // The first poll, which only sets the time to ask from. Listen before the page loads, or a quick poll is missed.
   const firstPoll = page.waitForResponse((r) => r.url().includes("/api/changes"));
   await page.goto("/");
