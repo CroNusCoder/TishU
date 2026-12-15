@@ -7,10 +7,18 @@ import { expect, type Page, test } from "@playwright/test";
 const ORIGIN = { origin: "http://localhost:5173" };
 const CODE = "pnpm --filter worker test";
 
+// The task and guide go in a project of their own, archived afterwards: a second guide in Coding Lab would change
+// what the guides spec expects to see on a task there.
+const madeProjects: string[] = [];
+
 async function makeTask(page: Page) {
-  const options = await page.request.get("/api/members/options");
-  const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
-  const projectId = projects.find((p) => p.name === "Coding Lab")?.id ?? projects[0]?.id ?? "";
+  const made = await page.request.post("/api/projects", {
+    headers: ORIGIN,
+    data: { name: `Reading test ${Date.now()}`, status: "live" },
+  });
+  expect(made.status()).toBe(201);
+  const projectId = ((await made.json()) as { id: string }).id;
+  madeProjects.push(projectId);
   const task = await page.request.post("/api/tasks", {
     headers: ORIGIN,
     data: {
@@ -54,7 +62,17 @@ async function withAi(page: Page) {
 
 test.describe("explain simply and translate", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
-  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    for (const id of madeProjects.splice(0)) {
+      // The API takes JSON bodies only, so even an empty one says so.
+      const archived = await page.request.post(`/api/projects/${id}/archive`, {
+        headers: ORIGIN,
+        data: {},
+      });
+      expect(archived.ok()).toBe(true);
+    }
+  });
 
   test("isn't offered while AI is off", async ({ page }) => {
     const { taskId } = await makeTask(page);
