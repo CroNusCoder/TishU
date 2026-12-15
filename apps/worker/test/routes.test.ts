@@ -503,6 +503,39 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'link in team or 404; can("manage_share_links") or 404',
   },
+  // Step 5.11: the public template gallery. test/gallery.test.ts checks the public copy.
+  "GET /api/public/gallery": {
+    access: "public",
+    rule: "approved only; no ids, people, projects or team",
+  },
+  "GET /api/public/gallery/:publicId": {
+    access: "public",
+    rule: "128-bit public id; approved only or 404; the scrubbed copy and nothing else",
+  },
+  "POST /api/public/gallery/:publicId/report": {
+    access: "public",
+    rule: "approved only or 404; adds one to a count",
+  },
+  "POST /api/gallery/preview": {
+    access: "session",
+    rule: 'can("submit_to_gallery") or 404; template in team or 404; returns the scrubbed copy',
+  },
+  "POST /api/gallery": {
+    access: "session",
+    rule: 'can("submit_to_gallery") or 404; template in team or 404; copy built on the server; 10 waiting per team',
+  },
+  "GET /api/gallery/mine": {
+    access: "session",
+    rule: 'can("submit_to_gallery") or 404; own team only',
+  },
+  "POST /api/gallery/:id/withdraw": {
+    access: "session",
+    rule: 'can("submit_to_gallery") or 404; submission in team or 404',
+  },
+  "POST /api/gallery/use/:publicId": {
+    access: "session",
+    rule: 'can("manage_templates") or 404; approved only; team guides only with can("write_guides")',
+  },
   // Step 3.01: the Claude connector. The OAuth endpoints are called by Claude's servers, not the browser: no cookie, no
   // Origin check, form bodies, their own per-address limit (OAUTH_LIMIT). test/connector.test.ts covers each rule.
   "ALL /api/oauth/*": {
@@ -657,6 +690,16 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "POST /api/operator/teams/:id/plan": {
     access: "operator",
     rule: "Zod body with a reason; 409 while billing is active; audited in both logs",
+  },
+  "GET /api/operator/gallery": {
+    access: "operator",
+    rule: "the public copy only; never a team's own work",
+  },
+  "POST /api/operator/gallery/:id/approve": { access: "operator", rule: "pending only; audited" },
+  "POST /api/operator/gallery/:id/reject": { access: "operator", rule: "pending only; audited" },
+  "POST /api/operator/gallery/:id/remove": {
+    access: "operator",
+    rule: "pending or approved; audited",
   },
   "POST /api/operator/teams/:id/suspend": {
     access: "operator",

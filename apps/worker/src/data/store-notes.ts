@@ -185,6 +185,11 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     what: "Read-only links to a branch for people outside the team: which branch, when each ends, whether it shows names, how often it was opened. The address and passcode are kept only as one-way hashes.",
     kept: "With the team. A revoked or expired link stops working at once and is deleted with the team.",
   },
+  gallery_templates: {
+    group: "Your team's work",
+    what: "Templates your team sent to the public gallery: the public copy made when it was sent, with people, projects, the team, links and contact details taken out, whether an operator approved it, and how often it was used or reported.",
+    kept: "With the team. Withdrawing one takes it off the gallery at once; it is deleted with the team.",
+  },
   map_snapshots: {
     group: "Your team's work",
     what: "Each project's daily counts of open, late and done tasks, for the map's history.",

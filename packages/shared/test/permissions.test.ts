@@ -516,6 +516,11 @@ const CASES: Case[] = [
     { projectId: ELSEWHERE },
   ),
   ...all(
+    "submit_to_gallery",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "sending a template to the public gallery",
+  ),
+  ...all(
     "see_map_overlays",
     { owner: T, admin: T, lead: T, member: T, guest: F },
     "the map overlays",

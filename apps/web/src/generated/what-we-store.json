@@ -330,6 +330,27 @@
     },
     {
       "group": "Your team's work",
+      "table": "gallery_templates",
+      "what": "Templates your team sent to the public gallery: the public copy made when it was sent, with people, projects, the team, links and contact details taken out, whether an operator approved it, and how often it was used or reported.",
+      "kept": "With the team. Withdrawing one takes it off the gallery at once; it is deleted with the team.",
+      "fields": [
+        "public_id",
+        "source_template_id",
+        "title",
+        "category",
+        "summary",
+        "kind",
+        "steps",
+        "status",
+        "submitted_by",
+        "created_at",
+        "reviewed_at",
+        "uses",
+        "reports"
+      ]
+    },
+    {
+      "group": "Your team's work",
       "table": "goal_projects",
       "what": "Which projects count towards which goal.",
       "kept": "Until the team is deleted, or until it is removed by hand.",

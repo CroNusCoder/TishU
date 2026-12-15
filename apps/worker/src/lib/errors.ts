@@ -142,6 +142,13 @@ const MESSAGES: Record<string, string> = {
   erase_name_mismatch: "That isn't their name. Type it exactly to confirm.",
   member_erased:
     "This person's details were erased, so they can't be brought back. Add them again as new.",
+  // Template gallery (step 5.11).
+  too_many_pending:
+    "Your team has 10 templates waiting for review. Wait for those, or withdraw one, before sending more.",
+  gallery_too_large:
+    "This template is too long for the gallery. Shorten its steps or guides and try again.",
+  operator_gallery_wrong_status:
+    "Someone already dealt with this one. Reload to see where it stands.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

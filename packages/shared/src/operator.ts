@@ -114,6 +114,10 @@ export const OPERATOR_ACTIONS = [
   // Step 5.08: the banner everyone sees.
   "status.note_set",
   "status.note_cleared",
+  // Step 5.11: the public template gallery.
+  "gallery.approved",
+  "gallery.rejected",
+  "gallery.removed",
 ] as const;
 export type OperatorAction = (typeof OPERATOR_ACTIONS)[number];
 
@@ -147,4 +151,7 @@ export const OPERATOR_ACTION_LABELS: Record<OperatorAction, string> = {
   "waitlist.approved": "Approved a waitlist signup",
   "status.note_set": "Set the status note",
   "status.note_cleared": "Cleared the status note",
+  "gallery.approved": "Approved a gallery template",
+  "gallery.rejected": "Turned down a gallery template",
+  "gallery.removed": "Removed a gallery template",
 };

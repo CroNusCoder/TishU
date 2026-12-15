@@ -77,6 +77,11 @@ export const queryKeys = {
   /** Step 5.10: share links, the team's or one branch's. */
   shareLinks: (projectId?: string) =>
     (projectId === undefined ? ["share-links"] : ["share-links", projectId]) as readonly string[],
+  /** Step 5.11: the public gallery, one category or all of it, and one listing. */
+  gallery: (category?: string) => ["public", "gallery", category ?? "all"] as const,
+  galleryTemplate: (publicId: string) => ["public", "gallery-template", publicId] as const,
+  /** Step 5.11: what this team has sent to the gallery. */
+  gallerySubmissions: ["gallery", "mine"] as const,
   tasksWithSkill: (scope: "mine" | "everyone", skillId: string) =>
     ["tasks", scope, "skill", skillId] as const,
 } as const;
