@@ -42,6 +42,7 @@ export * from "./palette";
 export * from "./views";
 export * from "./ai";
 export * from "./risk";
+export * from "./updates";
 
 import { z } from "zod";
 

@@ -37,6 +37,7 @@ const OVER_50: Record<string, number> = {
   "owner /api/handover/:id": 80,
   "owner /api/certificates/facts?memberId=:id": 110,
   "owner /api/risk": 155,
+  "owner /api/updates/facts?month=<month>": 190,
 };
 
 async function seededTeam() {
@@ -118,6 +119,8 @@ describe("D1 rows read per request, seeded team", () => {
       "/api/certificates",
       "/api/certificates/settings",
       `/api/certificates/facts?memberId=${ids.intern}`,
+      "/api/updates",
+      `/api/updates/facts?month=${today.slice(0, 7)}`,
     ];
     const rows: string[] = [];
     const over: string[] = [];
@@ -132,7 +135,8 @@ describe("D1 rows read per request, seeded team", () => {
           .replace(ids.projectId, ":id")
           .replace(ids.taskId, ":id")
           .replace(ids.intern, ":id")
-          .replace(/=\d{4}-\d\d-\d\d/g, "=<day>");
+          .replace(/=\d{4}-\d\d-\d\d/g, "=<day>")
+          .replace(/=\d{4}-\d\d(?!-)/g, "=<month>");
         rows.push(`| ${who} | \`${key}\` | ${result.rows} | ${result.statements} |`);
         const ceiling = OVER_50[`${who} ${key}`];
         if (result.rows > (ceiling ?? LIMIT)) over.push(`${who} ${key}: ${result.rows}`);

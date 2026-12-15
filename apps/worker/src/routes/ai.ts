@@ -31,6 +31,10 @@ import {
   riskAdviceRequestSchema,
   type RiskAdviceResponse,
   zonedDay,
+  reviewSummaryRequestSchema,
+  type ReviewSummaryResponse,
+  draftMonthlyUpdateRequestSchema,
+  type DraftMonthlyUpdateResponse,
 } from "@tishu/shared";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, sum, count } from "drizzle-orm";
 import { Hono } from "hono";
@@ -105,6 +109,19 @@ import {
   riskAdviceAnswerSchema,
   riskAdviceInput,
 } from "../ai/risk-advice";
+import {
+  factsInput,
+  monthlyUpdateAnswerSchema,
+  monthlyUpdatePrompt,
+  monthlyUpdateTask,
+  resolveMonthlyUpdate,
+  resolveReviewSummary,
+  REVIEW_SUMMARY_PROMPT,
+  REVIEW_SUMMARY_TASK,
+  reviewSummaryAnswerSchema,
+} from "../ai/updates";
+import { monthFacts, reviewDraftFacts } from "../lib/updates";
+import { detailFor, findReview } from "./weekly-reviews";
 
 /** Step 4.01: the team's AI switch, budget and this month's use. */
 export const ai = new Hono<AppEnv>();
@@ -784,4 +801,66 @@ ai.post("/risk-advice", requireCan("use_ai"), async (c) => {
   );
   if (!result.ok) throw aiUnavailableError(result.reason);
   return c.json<RiskAdviceResponse>({ advice: resolveRiskAdvice(result.value, shown) });
+});
+
+/**
+ * Step 4.08: three paragraphs for a weekly review's notes, from its facts. Only for a review still in draft, and
+ * only shown back to the owner or admin who asked: they edit, save and publish it as before.
+ */
+ai.post("/review-summary", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { reviewId } = await parseJson(c, reviewSummaryRequestSchema);
+  if (!(await allowed(auth, "manage_weekly_review"))) throw apiError(404, "not_found");
+  const db = getDb(c.env);
+  const actor = await actorFor(auth);
+  const row = await findReview(db, auth, actor, reviewId);
+  if (row.publishedAt !== null) throw apiError(409, "review_published");
+  const facts = reviewDraftFacts(await detailFor(db, auth, actor, row));
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature: "draft_update",
+      prompt: REVIEW_SUMMARY_PROMPT,
+      data: factsInput(facts),
+      task: REVIEW_SUMMARY_TASK,
+      schema: reviewSummaryAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return c.json<ReviewSummaryResponse>({
+    sections: resolveReviewSummary(result.value, facts),
+    facts,
+  });
+});
+
+/** Step 4.08: a monthly update drafted from the month's facts. Nothing is saved until the owner saves it. */
+ai.post("/monthly-update", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { month, audience } = await parseJson(c, draftMonthlyUpdateRequestSchema);
+  if (!(await allowed(auth, "manage_updates"))) throw apiError(404, "not_found");
+  const now = Date.now();
+  if (month > zonedDay(now, auth.team.timezone).slice(0, 7)) throw apiError(400, "month_in_future");
+  const db = getDb(c.env);
+  const facts = await monthFacts(db, auth.team, month, now);
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature: "draft_update",
+      prompt: monthlyUpdatePrompt(audience),
+      data: factsInput(facts),
+      task: monthlyUpdateTask(month),
+      schema: monthlyUpdateAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return c.json<DraftMonthlyUpdateResponse>({
+    month,
+    audience,
+    sections: resolveMonthlyUpdate(result.value, facts),
+    facts,
+  });
 });

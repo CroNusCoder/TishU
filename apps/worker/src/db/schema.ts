@@ -1161,3 +1161,27 @@ export const taskQuestionGuides = sqliteTable(
     index("task_question_guides_guide_idx").on(t.guideId),
   ],
 );
+
+/**
+ * Step 4.08: monthly updates for the team, a mentor or investors, written by owners and admins (often from an AI
+ * draft) and kept per team. `facts` is the `UpdateFact[]` the update was drafted from, as it stood when first saved,
+ * so its numbers can still be checked later.
+ */
+export const teamUpdates = sqliteTable(
+  "team_updates",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** `YYYY-MM` on the team's clock. */
+    month: text("month").notNull(),
+    audience: text("audience", { enum: ["team", "mentor", "investor"] }).notNull(),
+    bodyMd: text("body_md").notNull().default(""),
+    facts: text("facts", { mode: "json" }).notNull().$type<unknown>(),
+    // No foreign keys: an update outlives who wrote it, and a team's rows go together.
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedBy: text("updated_by"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [index("team_updates_team_month_idx").on(t.teamId, t.month)],
+);

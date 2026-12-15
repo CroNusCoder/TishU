@@ -52,6 +52,8 @@ import { Route as AppTasksNewRouteImport } from './routes/_app/tasks.new'
 import { Route as AppTasksNotesRouteImport } from './routes/_app/tasks.notes'
 import { Route as AppTemplatesIndexRouteImport } from './routes/_app/templates.index'
 import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
+import { Route as AppUpdatesIndexRouteImport } from './routes/_app/updates.index'
+import { Route as AppUpdatesIdRouteImport } from './routes/_app/updates.$id'
 import { Route as AppAdminHandoverIdRouteImport } from './routes/_app/admin_.handover.$id'
 import { Route as AppDecisionsIdEditRouteImport } from './routes/_app/decisions.$id_.edit'
 import { Route as AppGoalsIdEditRouteImport } from './routes/_app/goals.$id_.edit'
@@ -275,6 +277,16 @@ const AppTemplatesNewRoute = AppTemplatesNewRouteImport.update({
   path: '/templates/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppUpdatesIndexRoute = AppUpdatesIndexRouteImport.update({
+  id: '/updates/',
+  path: '/updates/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUpdatesIdRoute = AppUpdatesIdRouteImport.update({
+  id: '/updates/$id',
+  path: '/updates/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminHandoverIdRoute = AppAdminHandoverIdRouteImport.update({
   id: '/admin_/handover/$id',
   path: '/admin/handover/$id',
@@ -351,6 +363,7 @@ export interface FileRoutesByFullPath {
   '/tasks/new': typeof AppTasksNewRoute
   '/tasks/notes': typeof AppTasksNotesRoute
   '/templates/new': typeof AppTemplatesNewRoute
+  '/updates/$id': typeof AppUpdatesIdRoute
   '/certificates/': typeof AppCertificatesIndexRoute
   '/decisions/': typeof AppDecisionsIndexRoute
   '/goals/': typeof AppGoalsIndexRoute
@@ -359,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/review/': typeof AppReviewIndexRoute
   '/tasks/': typeof AppTasksIndexRoute
   '/templates/': typeof AppTemplatesIndexRoute
+  '/updates/': typeof AppUpdatesIndexRoute
   '/admin/handover/$id': typeof AppAdminHandoverIdRoute
   '/decisions/$id/edit': typeof AppDecisionsIdEditRoute
   '/goals/$id/edit': typeof AppGoalsIdEditRoute
@@ -403,6 +417,7 @@ export interface FileRoutesByTo {
   '/tasks/new': typeof AppTasksNewRoute
   '/tasks/notes': typeof AppTasksNotesRoute
   '/templates/new': typeof AppTemplatesNewRoute
+  '/updates/$id': typeof AppUpdatesIdRoute
   '/certificates': typeof AppCertificatesIndexRoute
   '/decisions': typeof AppDecisionsIndexRoute
   '/goals': typeof AppGoalsIndexRoute
@@ -411,6 +426,7 @@ export interface FileRoutesByTo {
   '/review': typeof AppReviewIndexRoute
   '/tasks': typeof AppTasksIndexRoute
   '/templates': typeof AppTemplatesIndexRoute
+  '/updates': typeof AppUpdatesIndexRoute
   '/admin/handover/$id': typeof AppAdminHandoverIdRoute
   '/decisions/$id/edit': typeof AppDecisionsIdEditRoute
   '/goals/$id/edit': typeof AppGoalsIdEditRoute
@@ -457,6 +473,7 @@ export interface FileRoutesById {
   '/_app/tasks/new': typeof AppTasksNewRoute
   '/_app/tasks/notes': typeof AppTasksNotesRoute
   '/_app/templates/new': typeof AppTemplatesNewRoute
+  '/_app/updates/$id': typeof AppUpdatesIdRoute
   '/_app/certificates/': typeof AppCertificatesIndexRoute
   '/_app/decisions/': typeof AppDecisionsIndexRoute
   '/_app/goals/': typeof AppGoalsIndexRoute
@@ -465,6 +482,7 @@ export interface FileRoutesById {
   '/_app/review/': typeof AppReviewIndexRoute
   '/_app/tasks/': typeof AppTasksIndexRoute
   '/_app/templates/': typeof AppTemplatesIndexRoute
+  '/_app/updates/': typeof AppUpdatesIndexRoute
   '/_app/admin_/handover/$id': typeof AppAdminHandoverIdRoute
   '/_app/decisions/$id_/edit': typeof AppDecisionsIdEditRoute
   '/_app/goals/$id_/edit': typeof AppGoalsIdEditRoute
@@ -511,6 +529,7 @@ export interface FileRouteTypes {
     | '/tasks/new'
     | '/tasks/notes'
     | '/templates/new'
+    | '/updates/$id'
     | '/certificates/'
     | '/decisions/'
     | '/goals/'
@@ -519,6 +538,7 @@ export interface FileRouteTypes {
     | '/review/'
     | '/tasks/'
     | '/templates/'
+    | '/updates/'
     | '/admin/handover/$id'
     | '/decisions/$id/edit'
     | '/goals/$id/edit'
@@ -563,6 +583,7 @@ export interface FileRouteTypes {
     | '/tasks/new'
     | '/tasks/notes'
     | '/templates/new'
+    | '/updates/$id'
     | '/certificates'
     | '/decisions'
     | '/goals'
@@ -571,6 +592,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/tasks'
     | '/templates'
+    | '/updates'
     | '/admin/handover/$id'
     | '/decisions/$id/edit'
     | '/goals/$id/edit'
@@ -616,6 +638,7 @@ export interface FileRouteTypes {
     | '/_app/tasks/new'
     | '/_app/tasks/notes'
     | '/_app/templates/new'
+    | '/_app/updates/$id'
     | '/_app/certificates/'
     | '/_app/decisions/'
     | '/_app/goals/'
@@ -624,6 +647,7 @@ export interface FileRouteTypes {
     | '/_app/review/'
     | '/_app/tasks/'
     | '/_app/templates/'
+    | '/_app/updates/'
     | '/_app/admin_/handover/$id'
     | '/_app/decisions/$id_/edit'
     | '/_app/goals/$id_/edit'
@@ -946,6 +970,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTemplatesNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/updates/': {
+      id: '/_app/updates/'
+      path: '/updates'
+      fullPath: '/updates/'
+      preLoaderRoute: typeof AppUpdatesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/updates/$id': {
+      id: '/_app/updates/$id'
+      path: '/updates/$id'
+      fullPath: '/updates/$id'
+      preLoaderRoute: typeof AppUpdatesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin_/handover/$id': {
       id: '/_app/admin_/handover/$id'
       path: '/admin/handover/$id'
@@ -1035,6 +1073,7 @@ interface AppRouteChildren {
   AppTasksNewRoute: typeof AppTasksNewRoute
   AppTasksNotesRoute: typeof AppTasksNotesRoute
   AppTemplatesNewRoute: typeof AppTemplatesNewRoute
+  AppUpdatesIdRoute: typeof AppUpdatesIdRoute
   AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute
   AppDecisionsIndexRoute: typeof AppDecisionsIndexRoute
   AppGoalsIndexRoute: typeof AppGoalsIndexRoute
@@ -1043,6 +1082,7 @@ interface AppRouteChildren {
   AppReviewIndexRoute: typeof AppReviewIndexRoute
   AppTasksIndexRoute: typeof AppTasksIndexRoute
   AppTemplatesIndexRoute: typeof AppTemplatesIndexRoute
+  AppUpdatesIndexRoute: typeof AppUpdatesIndexRoute
   AppAdminHandoverIdRoute: typeof AppAdminHandoverIdRoute
   AppDecisionsIdEditRoute: typeof AppDecisionsIdEditRoute
   AppGoalsIdEditRoute: typeof AppGoalsIdEditRoute
@@ -1083,6 +1123,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksNewRoute: AppTasksNewRoute,
   AppTasksNotesRoute: AppTasksNotesRoute,
   AppTemplatesNewRoute: AppTemplatesNewRoute,
+  AppUpdatesIdRoute: AppUpdatesIdRoute,
   AppCertificatesIndexRoute: AppCertificatesIndexRoute,
   AppDecisionsIndexRoute: AppDecisionsIndexRoute,
   AppGoalsIndexRoute: AppGoalsIndexRoute,
@@ -1091,6 +1132,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReviewIndexRoute: AppReviewIndexRoute,
   AppTasksIndexRoute: AppTasksIndexRoute,
   AppTemplatesIndexRoute: AppTemplatesIndexRoute,
+  AppUpdatesIndexRoute: AppUpdatesIndexRoute,
   AppAdminHandoverIdRoute: AppAdminHandoverIdRoute,
   AppDecisionsIdEditRoute: AppDecisionsIdEditRoute,
   AppGoalsIdEditRoute: AppGoalsIdEditRoute,

@@ -56,6 +56,7 @@ export const ACTIONS = [
   "manage_ai",
   "see_guide_gaps",
   "see_risk",
+  "manage_updates",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -268,6 +269,9 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   see_guide_gaps: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
   // Step 4.07: the risk radar. Owners and admins see the whole team; a lead sees the branches they lead.
   see_risk: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  // Step 4.08: monthly updates for the team, a mentor or investors. Drafts speak for the whole team, so only owners
+  // and admins see or write them.
+  manage_updates: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */
