@@ -9,6 +9,7 @@ export const queryKeys = {
   team: ["team"],
   teamHealth: ["team", "health"],
   teamUsage: ["team", "usage"],
+  teamBilling: ["team", "billing"],
   aiOverview: ["ai"],
   aiStatus: ["ai", "status"],
   projectTree: ["projects", "tree"],

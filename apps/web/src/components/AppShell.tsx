@@ -2,6 +2,7 @@ import { isManager } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
+import { PastDueBanner } from "@/components/Billing";
 import { CaptureProvider, useCapture } from "@/components/Capture";
 import { homeQuery } from "@/components/Home";
 import { Kbd, ShortcutsProvider, useShortcuts } from "@/components/Shortcuts";
@@ -265,6 +266,7 @@ export function AppShell() {
             tabIndex={-1}
             className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
           >
+            <PastDueBanner />
             <Outlet />
           </main>
           <BottomTabs />

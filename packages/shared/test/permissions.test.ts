@@ -570,6 +570,11 @@ const CASES: Case[] = [
     "see the plan, its limits and what is used",
   ),
   ...all(
+    "manage_billing",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "pay for a plan and manage billing",
+  ),
+  ...all(
     "see_setup_checklist",
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "see the new team's setup checklist",

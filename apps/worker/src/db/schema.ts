@@ -86,9 +86,30 @@ export const teams = sqliteTable(
     plan: text("plan").notNull().default("free"),
     /** Step 5.04: when a paid plan ends, UTC ms. Null means it doesn't end. */
     planUntil: integer("plan_until"),
+    /**
+     * Step 5.05: the team's subscription at the payment provider, as its webhooks last said. Only lib/billing writes
+     * these, and `plan` and `plan_until` with them. Null status means the team has never paid.
+     */
+    billingStatus: text("billing_status", {
+      enum: ["trialing", "active", "past_due", "paused", "canceled"],
+    }),
+    /** The provider's ids. One customer may pay for several teams, so only the subscription is unique. */
+    billingCustomerId: text("billing_customer_id"),
+    billingSubscriptionId: text("billing_subscription_id"),
+    /** When the current paid period ends, when a cancellation the owner asked for takes effect, and when a failed
+     * payment's grace runs out. UTC ms. */
+    billingRenewsAt: integer("billing_renews_at"),
+    billingCancelsAt: integer("billing_cancels_at"),
+    billingGraceUntil: integer("billing_grace_until"),
+    /** When the newest event applied to the team happened at the provider, so an older one arriving late is ignored. */
+    billingEventAt: integer("billing_event_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("teams_slug_idx").on(t.slug), index("teams_created_by_idx").on(t.createdBy)],
+  (t) => [
+    uniqueIndex("teams_slug_idx").on(t.slug),
+    index("teams_created_by_idx").on(t.createdBy),
+    uniqueIndex("teams_billing_subscription_idx").on(t.billingSubscriptionId),
+  ],
 );
 
 /** A person. Their place in each team is a `members` row. */
@@ -1317,5 +1338,32 @@ export const emailCodes = sqliteTable(
   (t) => [
     index("email_codes_email_idx").on(t.emailHash, t.createdAt),
     index("email_codes_expires_idx").on(t.expiresAt),
+  ],
+);
+
+/**
+ * Step 5.05: every payment webhook that passed the signature check, kept as received. `event_id` is the provider's,
+ * and unique, so an event delivered twice is recorded and applied once. `outcome` says what it did to the team.
+ * Kept when the team is deleted: it is the record of money taken.
+ */
+export const billingEvents = sqliteTable(
+  "billing_events",
+  {
+    id: id(),
+    provider: text("provider", { enum: ["paddle"] }).notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    teamId: text("team_id").references(() => teams.id, { onDelete: "set null" }),
+    /** When it happened at the provider, and when TishU received it. UTC ms. */
+    occurredAt: integer("occurred_at").notNull(),
+    receivedAt: integer("received_at").notNull(),
+    outcome: text("outcome", {
+      enum: ["applied", "recorded", "stale", "no_team", "unknown_price", "other_subscription"],
+    }).notNull(),
+    payload: text("payload").notNull(),
+  },
+  (t) => [
+    uniqueIndex("billing_events_provider_event_idx").on(t.provider, t.eventId),
+    index("billing_events_team_idx").on(t.teamId, t.occurredAt),
   ],
 );

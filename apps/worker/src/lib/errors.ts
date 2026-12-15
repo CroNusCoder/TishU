@@ -71,7 +71,7 @@ const MESSAGES: Record<string, string> = {
   invite_too_soon: "An invite went to them a few minutes ago. Give it a little while to arrive.",
   email_failed:
     "The email service didn't take it. Try again in a few minutes, or copy the invite instead.",
-  bad_signature: "That request wasn't signed by the email service.",
+  bad_signature: "That request's signature didn't check out, so it was ignored.",
   // Step 5.03: more ways to sign in.
   email_sign_in_off: "Signing in with an email code isn't set up here yet. Use another way in.",
   wrong_code: "That code didn't work. Check the newest email from TishU, or ask for a new code.",
@@ -110,6 +110,13 @@ const MESSAGES: Record<string, string> = {
   plan_limit_share_links:
     "Your team has all the outside share links its plan allows. Turning one off frees a place.",
   plan_limit_history: "Your team's plan doesn't go back that far on the map.",
+  // Step 5.05: paying for a plan.
+  billing_off: "Online payment isn't set up for TishU yet.",
+  billing_already_paid:
+    "Your team already has a paid plan. Manage it from Plan and usage instead of paying again.",
+  billing_no_customer: "Your team hasn't paid for a plan yet, so there's nothing to manage.",
+  billing_provider_error:
+    "The payment service didn't answer properly. Nothing was charged. Try again in a minute.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

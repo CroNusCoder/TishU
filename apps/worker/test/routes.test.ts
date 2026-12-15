@@ -72,6 +72,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "public",
     rule: "Svix HMAC-SHA256 signature, 5-minute window; acts only on bounce and complaint, by address hash",
   },
+  "POST /api/billing/webhook": {
+    access: "public",
+    rule: "Paddle's HMAC signature, 30 s window; each event applied once",
+  },
   "POST /api/waitlist": {
     access: "public",
     rule: "honeypot; 5 an hour per address and 200 an hour in all, in D1; same answer for new, repeat and bot",
@@ -160,6 +164,15 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
   "GET /api/team/usage": { access: "session", rule: 'can("see_usage")' },
+  "GET /api/billing": { access: "session", rule: 'can("manage_billing"); this team only' },
+  "POST /api/billing/checkout": {
+    access: "session",
+    rule: 'can("manage_billing"); free plan only; link checked',
+  },
+  "POST /api/billing/portal": {
+    access: "session",
+    rule: 'can("manage_billing"); this team\'s customer; link checked',
+  },
   "GET /api/ai/status": {
     access: "session",
     rule: 'can("use_ai"); says only whether AI is available and why not',
