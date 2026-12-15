@@ -44,6 +44,8 @@ export default defineConfig({
           AI_BASE_URL: "https://anthropic.test",
           // Step 5.01: the stricter setting staging and production start with. test/teams.test.ts covers "open" too.
           TEAM_CREATION: "waitlist",
+          // Step 5.04: limits on, as in staging and production. test/plans.test.ts covers the local switch.
+          PLAN_LIMITS: "on",
           // Step 5.02: email on, against a stand-in address that test/email.test.ts answers with a mocked fetch.
           EMAIL_PROVIDER: "resend",
           EMAIL_API_KEY: "re_test_not_real",

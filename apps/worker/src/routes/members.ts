@@ -19,6 +19,7 @@ import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, ne } fr
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
+import { checkSeatFree } from "../lib/plans";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
@@ -267,6 +268,8 @@ members.post("/", async (c) => {
   const now = Date.now();
 
   if (!canManageRole(actor.role, body.role)) throw apiError(403, "forbidden");
+  // Step 5.04: a full plan stops new people; it never touches the ones already there.
+  await checkSeatFree(c.env, db, team, body.role, now);
   const endsOn = endsOnFrom(body.endsOn, team.timezone, now) ?? null;
   const playbook = body.playbookId ? await findPlaybook(db, team.id, body.playbookId) : null;
   // A playbook for another role was written for other work, and would hand them the wrong first week.
@@ -391,6 +394,13 @@ members.patch("/:id", async (c) => {
       : undefined;
   // An ended person given a later end date, or none, can come back: they sign in again.
   const comesBack = target.status === "ended" && endsOn !== undefined;
+  // Step 5.04: coming back, or moving between a guest and a team seat, takes a seat of the new kind.
+  const holdsSeat = target.status === "active" || target.status === "invited";
+  const seatKindChanges =
+    newRole !== undefined && (newRole === "guest") !== (target.role === "guest");
+  if (comesBack || (holdsSeat && seatKindChanges)) {
+    await checkSeatFree(c.env, db, team, role, now, target.id);
+  }
 
   const ids = { teamId: team.id, actorId: actor.id, target: target.id };
   const changes = {
@@ -467,6 +477,8 @@ members.post("/:id/restore", async (c) => {
   // active member keeps their linked Google account. Past their end date they come back as ended.
   const pastEnd = target.endsOn !== null && target.endsOn <= now;
   const status = pastEnd ? "ended" : (target.statusBeforeRevoke ?? "invited");
+  // Step 5.04: back in means a seat again.
+  if (status !== "ended") await checkSeatFree(c.env, db, team, target.role, now, target.id);
   await db.batch([
     db
       .update(membersTable)

@@ -99,6 +99,17 @@ const MESSAGES: Record<string, string> = {
   // Step 4.03.
   language_not_offered:
     "Your team doesn't offer that language. An owner can add it on the AI page.",
+  // Step 5.04: plan limits. Nothing already there is touched; the Usage page says what the next plan gives.
+  plan_limit_members:
+    "Your team has all the people its plan allows. Someone leaving frees a place, or the owner can see a bigger plan on the Usage page.",
+  plan_limit_guests:
+    "Your team has all the guests its plan allows. Removing one frees a place, or the owner can see a bigger plan on the Usage page.",
+  plan_limit_storage:
+    "That file would take your team past its plan's storage. Deleting old files frees room, or the owner can see a bigger plan on the Usage page.",
+  plan_limit_ai: "That's more AI each month than your team's plan gives.",
+  plan_limit_share_links:
+    "Your team has all the outside share links its plan allows. Turning one off frees a place.",
+  plan_limit_history: "Your team's plan doesn't go back that far on the map.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

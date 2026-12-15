@@ -63,6 +63,7 @@ test.describe("on a phone", () => {
       "Project map",
       "Issue a certificate",
       "AI use",
+      "Plan and usage",
     ]);
     for (const link of await section.getByRole("link").all()) {
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);

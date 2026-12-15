@@ -1,4 +1,5 @@
 import {
+  addDays,
   can,
   createProjectRequestSchema,
   idSchema,
@@ -20,6 +21,7 @@ import { auditLog, members, projects as projectsTable, teams, unavailableDays } 
 import { apiError, parseJson, parseQuery } from "../lib/http";
 import { loadMapHistory } from "../lib/map-history";
 import { loadMapOverlays } from "../lib/map-overlays";
+import { limitsLifted, teamLimits } from "../lib/plans";
 import { buildTree, loadTreeData } from "../lib/tree";
 import type { AppEnv } from "../types";
 
@@ -112,8 +114,19 @@ projects.get("/history", requireCan("see_map_history"), async (c) => {
   const { team, allowedProjectIds } = c.var.auth;
   const { day } = parseQuery(c, mapHistoryQuerySchema);
   const [allowedIds, actor] = await Promise.all([allowedProjectIds(), actorFor(c.var.auth)]);
+  // Step 5.04: how far back the plan lets the map go. Older days are still stored; they come back with a bigger plan.
+  const earliest = addDays(
+    zonedDay(Date.now(), team.timezone),
+    -teamLimits(team, Date.now()).mapHistoryDays,
+  );
+  const lifted = limitsLifted(c.env);
+  if (day < earliest && !lifted) throw apiError(409, "plan_limit_history");
   const history = await loadMapHistory(getDb(c.env), team.id, day, new Set(allowedIds), actor);
-  return c.json<MapHistoryResponse>(history);
+  const oldestDay =
+    !lifted && history.oldestDay !== null && history.oldestDay < earliest
+      ? earliest
+      : history.oldestDay;
+  return c.json<MapHistoryResponse>({ ...history, oldestDay });
 });
 
 /** Who can be put in charge, for anyone who can manage at least one project. Everyone else gets a 404. */

@@ -159,6 +159,7 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "POST /api/notifications/:id/read": { access: "session", rule: "own notifications" },
   "GET /api/team": { access: "session", rule: "the team's names and roles; no emails" },
   "GET /api/team/health": { access: "session", rule: 'can("team_settings")' },
+  "GET /api/team/usage": { access: "session", rule: 'can("see_usage")' },
   "GET /api/ai/status": {
     access: "session",
     rule: 'can("use_ai"); says only whether AI is available and why not',

@@ -29,6 +29,7 @@ import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$toke
 import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin_.ai'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
+import { Route as AppAdminUsageRouteImport } from './routes/_app/admin_.usage'
 import { Route as AppCertificatesIndexRouteImport } from './routes/_app/certificates.index'
 import { Route as AppCertificatesIdRouteImport } from './routes/_app/certificates.$id'
 import { Route as AppCertificatesNewRouteImport } from './routes/_app/certificates.new'
@@ -162,6 +163,11 @@ const AppAdminAiRoute = AppAdminAiRouteImport.update({
 const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
   id: '/admin_/projects',
   path: '/admin/projects',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminUsageRoute = AppAdminUsageRouteImport.update({
+  id: '/admin_/usage',
+  path: '/admin/usage',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCertificatesIndexRoute = AppCertificatesIndexRouteImport.update({
@@ -360,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/admin/usage': typeof AppAdminUsageRoute
   '/certificates/$id': typeof AppCertificatesIdRoute
   '/certificates/new': typeof AppCertificatesNewRoute
   '/decisions/$id': typeof AppDecisionsIdRoute
@@ -416,6 +423,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/projects': typeof AppAdminProjectsRoute
+  '/admin/usage': typeof AppAdminUsageRoute
   '/certificates/$id': typeof AppCertificatesIdRoute
   '/certificates/new': typeof AppCertificatesNewRoute
   '/decisions/$id': typeof AppDecisionsIdRoute
@@ -474,6 +482,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/admin_/ai': typeof AppAdminAiRoute
   '/_app/admin_/projects': typeof AppAdminProjectsRoute
+  '/_app/admin_/usage': typeof AppAdminUsageRoute
   '/_app/certificates/$id': typeof AppCertificatesIdRoute
   '/_app/certificates/new': typeof AppCertificatesNewRoute
   '/_app/decisions/$id': typeof AppDecisionsIdRoute
@@ -532,6 +541,7 @@ export interface FileRouteTypes {
     | '/verify/$publicId'
     | '/admin/ai'
     | '/admin/projects'
+    | '/admin/usage'
     | '/certificates/$id'
     | '/certificates/new'
     | '/decisions/$id'
@@ -588,6 +598,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/ai'
     | '/admin/projects'
+    | '/admin/usage'
     | '/certificates/$id'
     | '/certificates/new'
     | '/decisions/$id'
@@ -645,6 +656,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/admin_/ai'
     | '/_app/admin_/projects'
+    | '/_app/admin_/usage'
     | '/_app/certificates/$id'
     | '/_app/certificates/new'
     | '/_app/decisions/$id'
@@ -832,6 +844,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/projects'
       fullPath: '/admin/projects'
       preLoaderRoute: typeof AppAdminProjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin_/usage': {
+      id: '/_app/admin_/usage'
+      path: '/admin/usage'
+      fullPath: '/admin/usage'
+      preLoaderRoute: typeof AppAdminUsageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/certificates/': {
@@ -1096,6 +1115,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminProjectsRoute: typeof AppAdminProjectsRoute
+  AppAdminUsageRoute: typeof AppAdminUsageRoute
   AppCertificatesIdRoute: typeof AppCertificatesIdRoute
   AppCertificatesNewRoute: typeof AppCertificatesNewRoute
   AppDecisionsIdRoute: typeof AppDecisionsIdRoute
@@ -1147,6 +1167,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAdminAiRoute: AppAdminAiRoute,
   AppAdminProjectsRoute: AppAdminProjectsRoute,
+  AppAdminUsageRoute: AppAdminUsageRoute,
   AppCertificatesIdRoute: AppCertificatesIdRoute,
   AppCertificatesNewRoute: AppCertificatesNewRoute,
   AppDecisionsIdRoute: AppDecisionsIdRoute,

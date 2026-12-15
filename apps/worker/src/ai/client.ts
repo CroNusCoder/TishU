@@ -3,6 +3,8 @@ import {
   type AiErrorBody,
   type AiFeature,
   type AiUnavailableReason,
+  limitsFor,
+  planInForce,
   thisMonthIn,
   todayIn,
 } from "@tishu/shared";
@@ -63,6 +65,9 @@ export interface AiCaller {
     timezone: string;
     aiEnabled: boolean;
     aiMonthlyBudgetMicros: number | null;
+    /** Step 5.04: the plan caps the budget. */
+    plan: string;
+    planUntil: number | null;
   };
 }
 
@@ -221,7 +226,10 @@ export async function aiBlockedReason(
 ): Promise<"off" | "team_off" | "budget" | "daily_limit" | null> {
   if (!config) return "off";
   if (!caller.team.aiEnabled) return "team_off";
-  const budget = teamBudgetMicros(config, caller.team.aiMonthlyBudgetMicros);
+  const planCap = limitsFor(
+    planInForce(caller.team.plan, caller.team.planUntil, now),
+  ).aiMonthlyMicros;
+  const budget = teamBudgetMicros(config, caller.team.aiMonthlyBudgetMicros, planCap);
   const spent = await spentThisMonth(db, caller.team, now);
   if (spent >= budget) return "budget";
   if (feature) {

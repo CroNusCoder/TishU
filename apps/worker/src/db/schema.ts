@@ -79,6 +79,13 @@ export const teams = sqliteTable(
     }),
     /** Step 5.01: the sample a self-serve team starts with, so its checklist can tell the sample from the team's own work. */
     setup: text("setup", { mode: "json" }).$type<TeamSetup>(),
+    /**
+     * Step 5.04: the plan the team is on, one of `PLAN_IDS`. Read it with `planInForce`, which treats a broken value or
+     * a plan past `planUntil` as the free plan. Granted by the operator's script (and, from step 5.05, by payment).
+     */
+    plan: text("plan").notNull().default("free"),
+    /** Step 5.04: when a paid plan ends, UTC ms. Null means it doesn't end. */
+    planUntil: integer("plan_until"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug), index("teams_created_by_idx").on(t.createdBy)],

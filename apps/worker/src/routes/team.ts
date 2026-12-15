@@ -6,6 +6,7 @@ import {
   updateRhythmRequestSchema,
   updateSettingsRequestSchema,
   updateTeamSignInRequestSchema,
+  type UsageResponse,
 } from "@tishu/shared";
 import { and, asc, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { Hono } from "hono";
@@ -16,6 +17,7 @@ import { getDb } from "../db/client";
 import { auditLog, members, pushSubscriptions, sessions, signInMethods, teams } from "../db/schema";
 import { readTeamSignInMethods, sessionProvider } from "../auth/sign-in-policy";
 import { apiError, parseJson } from "../lib/http";
+import { usageFor } from "../lib/plans";
 import { streaksFor } from "../lib/streaks";
 import { afterResponse, liveRooms } from "../live/announce";
 import type { AppEnv } from "../types";
@@ -72,6 +74,14 @@ team.get("/health", requireCan("team_settings"), async (c) => {
     lastCronAt,
     stale: lastCronAt === null || Date.now() - lastCronAt > CRON_STALE_MS,
   });
+});
+
+/** Step 5.04: the owner's Usage page: the plan, each limit, what's used, and what the next plan gives. */
+team.get("/usage", requireCan("see_usage"), async (c) => {
+  const db = getDb(c.env);
+  const [row] = await db.select().from(teams).where(eq(teams.id, c.var.auth.team.id));
+  if (!row) throw apiError(404, "not_found");
+  return c.json<UsageResponse>(await usageFor(db, row, Date.now()));
 });
 
 team.patch("/settings", requireCan("team_settings"), async (c) => {
