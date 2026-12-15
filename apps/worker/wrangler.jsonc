@@ -45,6 +45,15 @@
     "APP_ORIGIN": "",
     "EMAIL_TEAM_DAILY_LIMIT": "200",
     "EMAIL_DAILY_LIMIT": "100",
+    // Step 5.05: payment, through Paddle. Off here: BILLING_PROVIDER is empty (tests turn it on with a stand-in API).
+    // Staging uses Paddle's sandbox and production its live mode; any other pairing keeps billing off. The founder
+    // sets BILLING_PROVIDER, PADDLE_CLIENT_TOKEN, PADDLE_PRICE_TEAM and BILLING_PAY_ORIGIN here, and the
+    // PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET secrets (docs/plans/5.05.md).
+    "BILLING_PROVIDER": "",
+    "PADDLE_ENV": "sandbox",
+    "PADDLE_CLIENT_TOKEN": "",
+    "PADDLE_PRICE_TEAM": "",
+    "BILLING_PAY_ORIGIN": "",
   },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
@@ -103,6 +112,12 @@
         "APP_ORIGIN": "",
         "EMAIL_TEAM_DAILY_LIMIT": "200",
         "EMAIL_DAILY_LIMIT": "100",
+        "BILLING_PROVIDER": "",
+        "PADDLE_ENV": "sandbox",
+        "PADDLE_CLIENT_TOKEN": "",
+        "PADDLE_PRICE_TEAM": "",
+        // Set to "https://pay-staging.<domain>" once that hostname is connected (docs/plans/5.05.md).
+        "BILLING_PAY_ORIGIN": "",
       },
       "d1_databases": [
         {
@@ -166,6 +181,12 @@
         "APP_ORIGIN": "",
         "EMAIL_TEAM_DAILY_LIMIT": "200",
         "EMAIL_DAILY_LIMIT": "100",
+        "BILLING_PROVIDER": "",
+        "PADDLE_ENV": "live",
+        "PADDLE_CLIENT_TOKEN": "",
+        "PADDLE_PRICE_TEAM": "",
+        // Set to "https://pay.<domain>" once that hostname is connected (docs/plans/5.05.md).
+        "BILLING_PAY_ORIGIN": "",
       },
       "d1_databases": [
         {

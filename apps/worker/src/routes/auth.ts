@@ -10,7 +10,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { sha256Hex } from "../lib/crypto";
-import { settingsOf } from "../auth/permissions";
+import { allowed, settingsOf } from "../auth/permissions";
+import { billingWarningFor } from "../billing/apply";
 import { clearSessionCookie, readToken } from "../auth/sessions";
 import { type Db, getDb } from "../db/client";
 import {
@@ -63,6 +64,9 @@ me.get("/", async (c) => {
       emailSummary: member.emailSummary,
       emailReview: member.emailReview,
     },
+    billing: (await allowed(c.var.auth, "manage_billing"))
+      ? billingWarningFor(team, Date.now())
+      : null,
   });
 });
 

@@ -163,6 +163,33 @@ Leave out `--until` for no end; `--plan free` takes a team back to the free limi
 Each deployed environment runs a cron trigger every 5 minutes, which sends real reminders and summaries to whoever
 is on that environment.
 
+## 5b. Payments (Paddle, step 5.05)
+
+Billing stays off, and the Plan and usage page says "Online payment isn't set up yet", until all of this is done.
+Staging uses Paddle's sandbox; production uses the live account. Do each part in both.
+
+1. Create the Paddle account and finish its checks (live only; the sandbox is instant).
+2. **Catalog**: a product "TishU Team" with a monthly price. Copy the price id (`pri_…`).
+3. **Developer tools → Authentication**: an API key (`pdl_sdbx_…` or `pdl_live_…`) and a client-side token
+   (`test_…` or `live_…`).
+4. **Developer tools → Notifications**: a destination at `https://<app host>/api/billing/webhook` for
+   every `subscription.*` event and `transaction.completed`. Copy its secret key.
+5. **Checkout → Checkout settings**: set the default payment link to `https://pay.<domain>/pay`
+   (`https://pay-staging.<domain>/pay` in the sandbox), and for live, ask Paddle to approve that domain.
+6. Add `pay.<domain>` and `pay-staging.<domain>` as Worker routes, like the files hosts.
+7. In `wrangler.jsonc`, for each environment: `BILLING_PROVIDER: "paddle"`, `PADDLE_CLIENT_TOKEN`,
+   `PADDLE_PRICE_TEAM` and `BILLING_PAY_ORIGIN`. `PADDLE_ENV` is already `sandbox` on staging and `live` in production.
+8. The two secrets:
+
+```powershell
+npx wrangler secret put PADDLE_API_KEY --env staging
+npx wrangler secret put PADDLE_WEBHOOK_SECRET --env staging
+npx wrangler secret put PADDLE_API_KEY --env production
+npx wrangler secret put PADDLE_WEBHOOK_SECRET --env production
+```
+
+Then on staging: Upgrade, pay with Paddle's test card, and check the page shows the Team plan.
+
 ## 6. Logs
 
 Workers Logs are on for every environment (`observability` in `wrangler.jsonc`). To read them: **Workers & Pages**
@@ -194,3 +221,4 @@ anything a person wrote: emails are masked, long token-like strings are removed,
 - [ ] Connect `files.<domain>` and `files-staging.<domain>` and set `FILES_ORIGIN` (step 2)
 - [ ] Set the Worker secrets for staging and production (step 5)
 - [ ] Check the first deploy accepts the rate-limiting binding (step 1)
+- [ ] Set up Paddle, the pay hosts and the billing settings (step 5b)

@@ -281,6 +281,13 @@
       "when": 1797304746764,
       "tag": "0039_empty_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797306031278,
+      "tag": "0040_wakeful_silver_fox",
+      "breakpoints": true
     }
   ]
 }

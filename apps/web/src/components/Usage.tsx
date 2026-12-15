@@ -8,6 +8,7 @@ import {
   type UsageRow,
 } from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
+import { BillingSection } from "@/components/Billing";
 import { ErrorNote } from "@/components/ErrorNote";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -87,7 +88,7 @@ function LimitRow({ row, nextName }: { row: UsageRow; nextName: string | null })
   );
 }
 
-export function Usage() {
+export function Usage({ paid = false }: { paid?: boolean }) {
   const usage = useQuery({
     queryKey: queryKeys.teamUsage,
     queryFn: () => api.get(usageResponseSchema, "/api/team/usage"),
@@ -104,6 +105,7 @@ export function Usage() {
       ) : (
         <>
           <PlanSummary data={data} />
+          <BillingSection paid={paid} />
           <section className="flex flex-col gap-2.5">
             <h2 className={sectionTitle}>Limits</h2>
             <ul className={card}>

@@ -60,6 +60,7 @@ export const ACTIONS = [
   "transfer_ownership",
   "see_setup_checklist",
   "see_usage",
+  "manage_billing",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -279,6 +280,7 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   transfer_ownership: { owner: yes, admin: no, lead: no, member: no, guest: no },
   // Step 5.04: the Usage page, which leads to paying.
   see_usage: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  manage_billing: { owner: yes, admin: no, lead: no, member: no, guest: no },
   // Step 5.01: the new team's setup checklist is for the people who set the team up.
   see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };

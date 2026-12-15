@@ -46,6 +46,9 @@ export type AuthContext = {
     /** Step 5.04: read with `teamPlan`, which treats a broken value or an ended plan as free. */
     plan: string;
     planUntil: number | null;
+    /** Step 5.05: for the owner's failed-payment banner. */
+    billingStatus: string | null;
+    billingGraceUntil: number | null;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

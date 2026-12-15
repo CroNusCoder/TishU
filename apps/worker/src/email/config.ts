@@ -42,7 +42,7 @@ function readLimit(value: string | undefined, fallback: number) {
 }
 
 /** The https origin with nothing after it, or null. http is allowed only for a local machine. */
-function readOrigin(value: string | undefined) {
+export function readOrigin(value: string | undefined) {
   if (!value) return null;
   try {
     const url = new URL(value.trim());

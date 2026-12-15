@@ -8,6 +8,8 @@ import { requireAuth } from "./auth/sessions";
 import { errorMessage } from "./lib/errors";
 import { filesHost } from "./files-host";
 import { isFilesHost } from "./files-link";
+import { isPayHost } from "./billing/config";
+import { payPage } from "./billing/pay-page";
 import { describeError } from "./lib/http";
 import { withPageHeaders } from "./page-headers";
 import { log, newRequestId, withRequestId } from "./lib/log";
@@ -51,6 +53,7 @@ import { skillRoutes } from "./routes/skills";
 import { templates } from "./routes/templates";
 import { waitlist } from "./routes/waitlist";
 import { email, isEmailPublic } from "./routes/email";
+import { billing, isBillingPublic } from "./routes/billing";
 import { setup } from "./routes/setup";
 import { teamRoutes } from "./routes/teams";
 import { handleMcp } from "./connector/mcp";
@@ -135,7 +138,9 @@ app.use("/api/*", (c, next) =>
 // Step 5.02: mail apps and the email service post to these, with no Origin and not always JSON. A token or a signature
 // is their proof instead.
 app.use("/api/*", (c, next) =>
-  isOAuth(c.req.path) || isEmailPublic(c.req.path) ? next() : writeGuard(c, next),
+  isOAuth(c.req.path) || isEmailPublic(c.req.path) || isBillingPublic(c.req.path)
+    ? next()
+    : writeGuard(c, next),
 );
 // After the origin check, before the session check: nothing is written while the app is read-only.
 app.use("/api/*", readOnlyGuard);
@@ -148,6 +153,7 @@ const isPublic = (path: string) =>
   path.startsWith("/api/setup/") ||
   path.startsWith("/api/clip/") ||
   isEmailPublic(path) ||
+  isBillingPublic(path) ||
   path.startsWith("/api/public/");
 app.use("/api/*", (c, next) =>
   isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
@@ -193,6 +199,7 @@ app.route("/api/portfolio", portfolio);
 app.route("/api/public", publicPages);
 app.route("/api/waitlist", waitlist);
 app.route("/api/email", email);
+app.route("/api/billing", billing);
 app.route("/api/oauth", oauth);
 app.route("/api/connector/consent", consent);
 app.route("/api/connector/apps", connectedApps);
@@ -256,6 +263,8 @@ export { TeamLive } from "./live/team-live";
 export async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   if (isFilesHost(url, env)) return filesHost.fetch(request, env, ctx);
+  // Step 5.05: the checkout page's own hostname serves that page and nothing else.
+  if (isPayHost(url, env)) return payPage(request, env);
   // Anything that looks like the API, in any case or with doubled slashes, goes to the API and gets its 404s,
   // never the web app's index page.
   if (/^\/+api(\/|$)/i.test(url.pathname)) return app.fetch(request, env, ctx);

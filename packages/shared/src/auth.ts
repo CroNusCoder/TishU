@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { languageCodeSchema } from "./ai";
+import { billingWarningSchema } from "./billing";
 import { roleSchema } from "./members";
 import { teamSettingsSchema } from "./permissions";
 import { DEFAULT_TIME_ZONE } from "./timezone";
@@ -46,5 +47,7 @@ export const meResponseSchema = signedInSchema.extend({
    */
   actor: z.object({ settings: teamSettingsSchema, ownBranchIds: z.array(z.string()) }),
   preferences: preferencesSchema,
+  /** Step 5.05: an owner's failed-payment banner. Defaulted for a worker that predates it. */
+  billing: billingWarningSchema.default(null),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

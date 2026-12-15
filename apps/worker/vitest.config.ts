@@ -11,6 +11,8 @@ const vapidPrivate = vapid.privateKey.export({ format: "jwk" }).d ?? "";
 
 /** Step 5.02: the webhook signing secret, shaped like Resend's. test/email.test.ts reads it from the env. */
 const EMAIL_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
+/** Step 5.05: Paddle's endpoint secret, shaped like its own. test/billing.test.ts reads it from the env. */
+const PADDLE_WEBHOOK_SECRET = `pdl_ntfset_${randomBytes(24).toString("hex")}`;
 
 export default defineConfig({
   plugins: [
@@ -53,6 +55,15 @@ export default defineConfig({
           EMAIL_FROM: "TishU <hello@tishu.test>",
           APP_ORIGIN: "https://app.tishu.test",
           EMAIL_WEBHOOK_SECRET: EMAIL_WEBHOOK_SECRET,
+          // Step 5.05: billing on in Paddle's test mode, against a stand-in API that test/billing.test.ts mocks.
+          BILLING_PROVIDER: "paddle",
+          PADDLE_ENV: "sandbox",
+          PADDLE_API_URL: "https://paddle.test",
+          PADDLE_API_KEY: "pdl_sdbx_apikey_not_real",
+          PADDLE_WEBHOOK_SECRET: PADDLE_WEBHOOK_SECRET,
+          PADDLE_CLIENT_TOKEN: "test_0123456789abcdef0123456789a",
+          PADDLE_PRICE_TEAM: "pri_01jteamplan0000000000000000",
+          BILLING_PAY_ORIGIN: "https://pay.tishu.test",
         },
       },
     })),
