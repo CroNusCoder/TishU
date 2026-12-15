@@ -23,6 +23,7 @@ const SAMPLE = {
   effectiveBudgetMicros: 3_000_000,
   maxBudgetMicros: 5_000_000,
   spentMicros: 1_284_000,
+  languages: ["en", "hi", "ta"],
   month: { start: Date.UTC(2026, 10, 30, 18, 30), end: Date.UTC(2026, 11, 31, 18, 29, 59, 999) },
   byFeature: [
     {
@@ -113,7 +114,8 @@ test.describe("AI use", () => {
       await page.goto("/admin/ai");
       await expect(page).not.toHaveURL(/\/admin\/ai/);
       const status = await (await page.request.get("/api/ai/status")).json();
-      expect(status).toEqual({ available: false, reason: "off", languages: [] });
+      // A member may use AI, so they're told the team's languages even while it's off.
+      expect(status).toMatchObject({ available: false, reason: "off" });
     } finally {
       await context.close();
     }
