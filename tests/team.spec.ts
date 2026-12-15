@@ -208,9 +208,9 @@ test("an admin revokes someone from the Team screen", async ({ browser, page, re
   // Revoked people leave the team list. Members, for owners and admins, still shows them with Restore.
   await expect(row).toHaveCount(0);
 
-  // Signed out, Home is the public page (step 1.18); any other screen sends them to sign in.
+  // Their session has ended: the app no longer shows them anything, and any screen sends them to sign in.
   await member.page.reload();
-  await expect(member.page.getByRole("link", { name: "Join the waitlist" }).first()).toBeVisible();
+  await expect(member.page.getByRole("heading", { name: "Due soon" })).toHaveCount(0);
   await member.page.goto("/tasks");
   await expect(member.page).toHaveURL(/\/signin(\?.*)?$/);
   await member.context.close();

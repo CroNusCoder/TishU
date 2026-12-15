@@ -243,7 +243,13 @@ function Palette({
                 >
                   <span className="min-w-0 flex-1 truncate text-base">{item.label}</span>
                   {item.hint && (
-                    <span className="max-w-[45%] flex-none truncate text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        "max-w-[45%] flex-none truncate text-xs",
+                        // Muted grey is too faint on the highlighted row.
+                        selected ? "text-secondary-foreground" : "text-muted-foreground",
+                      )}
+                    >
                       {item.hint}
                     </span>
                   )}
