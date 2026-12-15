@@ -87,6 +87,18 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: "team setting on and maySubmit (the person doing it), else 404; saves nothing; never moves the task",
   },
+  "POST /api/ai/ask": {
+    access: "session",
+    rule: 'can("use_ai"); task visible, else 404; answers only from the task and its guides; kept on the task',
+  },
+  "GET /api/ai/questions": {
+    access: "session",
+    rule: "task visible, else 404; that task's questions only",
+  },
+  "GET /api/ai/guide-gaps": {
+    access: "session",
+    rule: 'can("see_guide_gaps"); guide readable, else 404; only questions on tasks this person can see',
+  },
   "POST /api/ai/task-draft": {
     access: "session",
     rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',

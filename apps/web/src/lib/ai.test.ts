@@ -1,6 +1,6 @@
-import type { TaskDraft } from "@tishu/shared";
+import { findMentionIds, type TaskDraft } from "@tishu/shared";
 import { describe, expect, it } from "vitest";
-import { draftChanges, speechRecognizer, transcriptOf } from "./ai";
+import { askCommentText, draftChanges, speechRecognizer, transcriptOf } from "./ai";
 
 const draft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   title: "Fix the login bug",
@@ -72,5 +72,18 @@ describe("speech", () => {
     expect(
       transcriptOf([[{ transcript: " Ravi fixes " }], [{ transcript: "the login  bug" }]]),
     ).toBe("Ravi fixes the login bug");
+  });
+});
+
+describe("asking a person (step 4.06)", () => {
+  it("the comment mentions the reviewer by name, so they're notified", () => {
+    const text = askCommentText("Asha Rao", "Can I deploy on Friday?");
+    expect(text).toBe("@Asha Rao Can I deploy on Friday?");
+    expect(
+      findMentionIds(text, [
+        { id: "m1", name: "Asha Rao" },
+        { id: "m2", name: "Asha" },
+      ]),
+    ).toEqual(["m1"]);
   });
 });

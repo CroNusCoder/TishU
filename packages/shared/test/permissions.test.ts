@@ -538,6 +538,11 @@ const CASES: Case[] = [
     { owner: T, admin: F, lead: F, member: F, guest: F },
     "turn AI on and set its budget",
   ),
+  ...all(
+    "see_guide_gaps",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "see a guide's unanswered questions",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

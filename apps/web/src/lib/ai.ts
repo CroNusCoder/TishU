@@ -1,5 +1,8 @@
 import {
   aiStatusResponseSchema,
+  askTaskResponseSchema,
+  guideGapsResponseSchema,
+  taskQuestionsResponseSchema,
   preReviewPreviewResponseSchema,
   preReviewResponseSchema,
   queryKeys,
@@ -103,3 +106,23 @@ export const transcriptOf = (results: ArrayLike<ArrayLike<{ transcript: string }
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
+
+/** Step 4.06: a question about a task, answered only from the task and its guides, and kept on the task. */
+export const askTask = (taskId: string, question: string) =>
+  api.post(askTaskResponseSchema, "/api/ai/ask", { taskId, question });
+
+/** Step 4.06: the questions asked on a task, newest first, and who "Ask <name>" would mention. */
+export const fetchTaskQuestions = (taskId: string) =>
+  api.get(taskQuestionsResponseSchema, `/api/ai/questions?taskId=${encodeURIComponent(taskId)}`);
+
+/** Step 4.06: the questions a guide couldn't answer, for the people who keep guides. */
+export const fetchGuideGaps = async (guideId: string) =>
+  (
+    await api.get(
+      guideGapsResponseSchema,
+      `/api/ai/guide-gaps?guideId=${encodeURIComponent(guideId)}`,
+    )
+  ).gaps;
+
+/** The comment that asks a person: their name as a mention, then the question. */
+export const askCommentText = (name: string, question: string) => `@${name} ${question}`;

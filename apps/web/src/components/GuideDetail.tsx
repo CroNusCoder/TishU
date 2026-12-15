@@ -12,6 +12,7 @@ import { useState } from "react";
 import { BackIcon } from "@/components/icons";
 import { Markdown } from "@/components/Markdown";
 import { RewriteBar, RewriteResult, useRewrite } from "@/components/AiRewrite";
+import { GuideGaps } from "@/components/AskTask";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { guideProse, guideQuery, invalidateGuides } from "@/lib/guides";
@@ -114,6 +115,8 @@ export function GuideDetail({ id }: { id: string }) {
               <p className="text-muted-foreground">This guide is empty.</p>
             )}
           </article>
+
+          <GuideGaps guideId={id} timeZone={timeZone} />
 
           <section className="mt-1 flex flex-col gap-2.5" aria-labelledby="guide-versions">
             <h2 id="guide-versions" className="text-sm font-semibold text-muted-foreground">

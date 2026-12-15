@@ -54,6 +54,7 @@ export const ACTIONS = [
   "use_ai",
   "see_ai_usage",
   "manage_ai",
+  "see_guide_gaps",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -262,6 +263,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   use_ai: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
   see_ai_usage: { owner: yes, admin: yes, lead: no, member: no, guest: no },
   manage_ai: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  // Step 4.06: the questions a guide couldn't answer, so it can be fixed. Only on tasks the person can see.
+  see_guide_gaps: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

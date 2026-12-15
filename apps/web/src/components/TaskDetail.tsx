@@ -34,6 +34,7 @@ import {
 import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
 import { RewriteBar, RewriteResult, useRewrite } from "@/components/AiRewrite";
+import { AskTask } from "@/components/AskTask";
 import { TaskDecisions } from "@/components/Decisions";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -764,6 +765,8 @@ export function TaskDetail({ id }: { id: string }) {
             )}
 
             <GuideBlock guides={task.guides} />
+
+            <AskTask taskId={task.id} />
 
             <ReviewPanel task={task} />
 

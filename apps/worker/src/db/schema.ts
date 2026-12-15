@@ -1113,3 +1113,51 @@ export const aiPreReviews = sqliteTable(
   },
   (t) => [uniqueIndex("ai_pre_reviews_submission_idx").on(t.submissionId)],
 );
+
+/**
+ * Step 4.06: questions asked on a task and what the AI answered. They follow the task's access rules: anyone who can
+ * see the task sees them. `answer` is null when the task's material didn't hold it.
+ */
+export const taskQuestions = sqliteTable(
+  "task_questions",
+  {
+    id: id(),
+    teamId: teamId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    answeredFrom: text("answered_from", { enum: ["guide", "task", "not_found"] }).notNull(),
+    /** The words of the guide or task the answer relied on, found there. */
+    quote: text("quote"),
+    /** The guide quoted, when the answer came from one. */
+    guideId: text("guide_id").references(() => guides.id, { onDelete: "set null" }),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("task_questions_task_idx").on(t.taskId, t.at)],
+);
+
+/**
+ * Step 4.06: the guides a question was asked against, so each guide's "Questions with no answer" list can find the
+ * questions it couldn't answer.
+ */
+export const taskQuestionGuides = sqliteTable(
+  "task_question_guides",
+  {
+    teamId: teamId(),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => taskQuestions.id, { onDelete: "cascade" }),
+    guideId: text("guide_id")
+      .notNull()
+      .references(() => guides.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.questionId, t.guideId] }),
+    index("task_question_guides_guide_idx").on(t.guideId),
+  ],
+);
