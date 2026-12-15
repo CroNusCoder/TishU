@@ -14,6 +14,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { ErrorNote } from "@/components/ErrorNote";
+import { ShareLinksSection } from "@/components/ShareLinks";
 
 type Person = { id: string; name: string };
 
@@ -355,6 +356,8 @@ export function Projects() {
           />
         ))}
       </ul>
+
+      <ShareLinksSection />
     </div>
   );
 }

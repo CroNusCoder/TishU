@@ -486,6 +486,23 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "public",
     rule: "only when its owner turned it on; no revoked or hidden items; no emails",
   },
+  // Step 5.10: share links. test/share-links.test.ts checks the view field by field.
+  "GET /api/public/share/:token": {
+    access: "public",
+    rule: "256-bit token kept hashed; 404 when revoked, expired or closed; passcode header, locks after 5 tries; no comments, check-ins, guides, files, prompts, emails or ids",
+  },
+  "GET /api/share-links": {
+    access: "session",
+    rule: 'live links filtered by can("manage_share_links")',
+  },
+  "POST /api/share-links": {
+    access: "session",
+    rule: 'project in team or 404; can("manage_share_links") or 404; 100 live links per team',
+  },
+  "POST /api/share-links/:id/revoke": {
+    access: "session",
+    rule: 'link in team or 404; can("manage_share_links") or 404',
+  },
   // Step 3.01: the Claude connector. The OAuth endpoints are called by Claude's servers, not the browser: no cookie, no
   // Origin check, form bodies, their own per-address limit (OAUTH_LIMIT). test/connector.test.ts covers each rule.
   "ALL /api/oauth/*": {

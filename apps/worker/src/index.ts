@@ -22,6 +22,7 @@ import { changes } from "./routes/changes";
 import { live } from "./routes/live";
 import { announceChanges } from "./live/announce";
 import { certificates, findPortfolio, portfolio, publicPages } from "./routes/certificates";
+import { sharedBranch, shareLinkRoutes } from "./routes/share-links";
 import { handover } from "./routes/handover";
 import { decisionRoutes } from "./routes/decisions";
 import { shippedRoutes } from "./routes/shipped";
@@ -230,7 +231,9 @@ app.route("/api/skills", skillRoutes);
 app.route("/api/certificates", certificates);
 app.route("/api/handover", handover);
 app.route("/api/portfolio", portfolio);
+app.get("/api/public/share/:token", sharedBranch);
 app.route("/api/public", publicPages);
+app.route("/api/share-links", shareLinkRoutes);
 app.route("/api/waitlist", waitlist);
 app.route("/api/email", email);
 app.route("/api/billing", billing);
@@ -324,9 +327,17 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
 /**
  * Step 2.11: verify pages are never indexed, and a portfolio only when its owner allows it. The page itself also says
  * so, but search engines read this header without running the app. Step 5.02: nor are unsubscribe links.
+ * Step 5.10: nor are share links.
  */
 async function keepOutOfSearch(url: URL, env: Env, request: Request) {
-  if (url.pathname.startsWith("/verify/") || url.pathname.startsWith("/unsubscribe/")) return true;
+  // Step 5.10: nor are share links.
+  if (
+    url.pathname.startsWith("/verify/") ||
+    url.pathname.startsWith("/unsubscribe/") ||
+    url.pathname.startsWith("/s/")
+  ) {
+    return true;
+  }
   const portfolio = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
   if (!portfolio) return false;
   // Gate C: the lookup reads the database for a signed-out visitor, so it shares the public limit. Past it, the page

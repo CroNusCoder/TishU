@@ -65,6 +65,7 @@ export const ACTIONS = [
   "delete_team",
   "erase_member",
   "export_own_data",
+  "manage_share_links",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -291,6 +292,9 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   erase_member: { owner: yes, admin: no, lead: no, member: no, guest: no },
   // Everyone may download what they wrote and what is recorded about them.
   export_own_data: { owner: yes, admin: yes, lead: yes, member: yes, guest: yes },
+  // Step 5.10: a read-only link to a branch, for people outside the team. Owners and admins anywhere; a lead for their
+  // own branches. Revoking follows the same rule.
+  manage_share_links: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
   // Step 5.01: the new team's setup checklist is for the people who set the team up.
   see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };

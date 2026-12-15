@@ -74,6 +74,12 @@ export const TEAM_TABLES: TeamTable[] = [
   { table: schema.captureFiles, team: "none", omit: ["r2_key"], personal: ["member_id"] },
   // A saved view is private unless its owner shared it.
   { table: schema.savedViews, team: "shared = 1", personal: ["member_id"] },
+  // Step 5.10: the token and passcode are kept only as hashes; neither goes into an export.
+  {
+    table: schema.shareLinks,
+    omit: ["token_hash", "passcode_salt", "passcode_hash"],
+    personal: ["created_by"],
+  },
   { table: schema.aiUsage, personal: ["member_id"] },
   { table: schema.aiCache, personal: [] },
   { table: schema.aiPreReviews, personal: [] },

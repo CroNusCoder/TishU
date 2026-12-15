@@ -180,6 +180,11 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     what: "The decision log: what was decided, why, by whom and when.",
     kept: WITH_TEAM,
   },
+  share_links: {
+    group: "Your team's work",
+    what: "Read-only links to a branch for people outside the team: which branch, when each ends, whether it shows names, how often it was opened. The address and passcode are kept only as one-way hashes.",
+    kept: "With the team. A revoked or expired link stops working at once and is deleted with the team.",
+  },
   map_snapshots: {
     group: "Your team's work",
     what: "Each project's daily counts of open, late and done tasks, for the map's history.",

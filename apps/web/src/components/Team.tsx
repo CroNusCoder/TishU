@@ -29,6 +29,7 @@ import { ConnectedApps } from "@/components/ConnectedApps";
 import { TeamDataSection, YourDataSection } from "@/components/DataControls";
 import { InstallCard } from "@/components/InstallCard";
 import { PushCard } from "@/components/PushCard";
+import { ShareLinksSection } from "@/components/ShareLinks";
 import { ListSkeleton } from "@/components/Skeleton";
 import { SignInMethodsSection, TeamSignInSettings } from "@/components/SignInMethods";
 import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
@@ -706,6 +707,8 @@ export function Team() {
             <TeamSignInSettings key={data.signInMethods.join()} current={data.signInMethods} />
           )}
           {usesConnector && <ConnectedApps />}
+          {/* Step 5.10: the team settings page lists the live share links. */}
+          {(isAdmin || leadsBranch) && <ShareLinksSection />}
 
           <section className="flex max-w-md flex-col gap-2.5">
             <h2 className={sectionTitle}>Notifications</h2>
