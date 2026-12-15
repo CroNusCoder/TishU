@@ -271,3 +271,35 @@ export const aiRewriteResponseSchema = z.object({
   cut: z.boolean(),
 });
 export type AiRewriteResponse = z.infer<typeof aiRewriteResponseSchema>;
+
+// Step 4.04: notes to tasks. The notes go to the AI and back; nothing of them is stored.
+
+export const MAX_NOTES = 20_000;
+export const MAX_NOTE_TASKS = 30;
+export const MAX_NOTE_DECISIONS = 10;
+
+export const notesRequestSchema = z
+  .object({ notes: z.string().trim().min(1).max(MAX_NOTES) })
+  .strict();
+export type NotesRequest = z.infer<typeof notesRequestSchema>;
+
+/** A proposed task: a draft like 4.02's, with the words of the notes it came from (null when they couldn't be found). */
+export const noteTaskSchema = taskDraftSchema.extend({ quote: z.string().nullable() });
+export type NoteTask = z.infer<typeof noteTaskSchema>;
+
+/** A proposed decision for the log (step 3.04). Recorded only through the normal route, after the review. */
+export const noteDecisionSchema = z.object({
+  title: z.string(),
+  decisionMd: z.string(),
+  whyMd: z.string(),
+  projectId: z.string().nullable(),
+  decidedBy: z.string(),
+  quote: z.string().nullable(),
+});
+export type NoteDecision = z.infer<typeof noteDecisionSchema>;
+
+export const notesResponseSchema = z.object({
+  tasks: z.array(noteTaskSchema),
+  decisions: z.array(noteDecisionSchema),
+});
+export type NotesResponse = z.infer<typeof notesResponseSchema>;

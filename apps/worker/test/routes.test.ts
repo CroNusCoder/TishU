@@ -75,6 +75,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("use_ai"); only a task or guide this person can read; only the team\'s languages',
   },
+  "POST /api/ai/notes": {
+    access: "session",
+    rule: 'can("use_ai"); same lists as task-draft; decisions only for someone who may record one; saves nothing',
+  },
   "POST /api/ai/task-draft": {
     access: "session",
     rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',
