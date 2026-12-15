@@ -14,6 +14,7 @@ import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TrialRouteImport } from './routes/trial'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WhatWeStoreRouteImport } from './routes/what-we-store'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
@@ -29,12 +30,14 @@ import { Route as AppShippedRouteImport } from './routes/_app/shipped'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as GalleryIndexRouteImport } from './routes/gallery.index'
 import { Route as GalleryPublicIdRouteImport } from './routes/gallery.$publicId'
+import { Route as JobsPublicIdRouteImport } from './routes/jobs.$publicId'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$token'
 import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin_.ai'
+import { Route as AppAdminHiringRouteImport } from './routes/_app/admin_.hiring'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
 import { Route as AppAdminUsageRouteImport } from './routes/_app/admin_.usage'
 import { Route as AppCertificatesIndexRouteImport } from './routes/_app/certificates.index'
@@ -95,6 +98,11 @@ const SigninRoute = SigninRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrialRoute = TrialRouteImport.update({
+  id: '/trial',
+  path: '/trial',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -172,6 +180,11 @@ const GalleryPublicIdRoute = GalleryPublicIdRouteImport.update({
   path: '/gallery/$publicId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JobsPublicIdRoute = JobsPublicIdRouteImport.update({
+  id: '/jobs/$publicId',
+  path: '/jobs/$publicId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
@@ -200,6 +213,11 @@ const VerifyPublicIdRoute = VerifyPublicIdRouteImport.update({
 const AppAdminAiRoute = AppAdminAiRouteImport.update({
   id: '/admin_/ai',
   path: '/admin/ai',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminHiringRoute = AppAdminHiringRouteImport.update({
+  id: '/admin_/hiring',
+  path: '/admin/hiring',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
@@ -394,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
+  '/trial': typeof TrialRoute
   '/welcome': typeof WelcomeRoute
   '/what-we-store': typeof WhatWeStoreRoute
   '/admin': typeof AppAdminRoute
@@ -407,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
   '/gallery/$publicId': typeof GalleryPublicIdRoute
+  '/jobs/$publicId': typeof JobsPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
@@ -414,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/gallery/': typeof GalleryIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
+  '/admin/hiring': typeof AppAdminHiringRoute
   '/admin/projects': typeof AppAdminProjectsRoute
   '/admin/usage': typeof AppAdminUsageRoute
   '/certificates/$id': typeof AppCertificatesIdRoute
@@ -457,6 +478,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
+  '/trial': typeof TrialRoute
   '/welcome': typeof WelcomeRoute
   '/what-we-store': typeof WhatWeStoreRoute
   '/admin': typeof AppAdminRoute
@@ -470,6 +492,7 @@ export interface FileRoutesByTo {
   '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
   '/gallery/$publicId': typeof GalleryPublicIdRoute
+  '/jobs/$publicId': typeof JobsPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
@@ -478,6 +501,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/gallery': typeof GalleryIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
+  '/admin/hiring': typeof AppAdminHiringRoute
   '/admin/projects': typeof AppAdminProjectsRoute
   '/admin/usage': typeof AppAdminUsageRoute
   '/certificates/$id': typeof AppCertificatesIdRoute
@@ -523,6 +547,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/signin': typeof SigninRoute
   '/terms': typeof TermsRoute
+  '/trial': typeof TrialRoute
   '/welcome': typeof WelcomeRoute
   '/what-we-store': typeof WhatWeStoreRoute
   '/_app/admin': typeof AppAdminRoute
@@ -536,6 +561,7 @@ export interface FileRoutesById {
   '/_app/shipped': typeof AppShippedRoute
   '/_app/team': typeof AppTeamRoute
   '/gallery/$publicId': typeof GalleryPublicIdRoute
+  '/jobs/$publicId': typeof JobsPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
@@ -544,6 +570,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/gallery/': typeof GalleryIndexRoute
   '/_app/admin_/ai': typeof AppAdminAiRoute
+  '/_app/admin_/hiring': typeof AppAdminHiringRoute
   '/_app/admin_/projects': typeof AppAdminProjectsRoute
   '/_app/admin_/usage': typeof AppAdminUsageRoute
   '/_app/certificates/$id': typeof AppCertificatesIdRoute
@@ -590,6 +617,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/signin'
     | '/terms'
+    | '/trial'
     | '/welcome'
     | '/what-we-store'
     | '/admin'
@@ -603,6 +631,7 @@ export interface FileRouteTypes {
     | '/shipped'
     | '/team'
     | '/gallery/$publicId'
+    | '/jobs/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
@@ -610,6 +639,7 @@ export interface FileRouteTypes {
     | '/verify/$publicId'
     | '/gallery/'
     | '/admin/ai'
+    | '/admin/hiring'
     | '/admin/projects'
     | '/admin/usage'
     | '/certificates/$id'
@@ -653,6 +683,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/signin'
     | '/terms'
+    | '/trial'
     | '/welcome'
     | '/what-we-store'
     | '/admin'
@@ -666,6 +697,7 @@ export interface FileRouteTypes {
     | '/shipped'
     | '/team'
     | '/gallery/$publicId'
+    | '/jobs/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
@@ -674,6 +706,7 @@ export interface FileRouteTypes {
     | '/'
     | '/gallery'
     | '/admin/ai'
+    | '/admin/hiring'
     | '/admin/projects'
     | '/admin/usage'
     | '/certificates/$id'
@@ -718,6 +751,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/signin'
     | '/terms'
+    | '/trial'
     | '/welcome'
     | '/what-we-store'
     | '/_app/admin'
@@ -731,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/shipped'
     | '/_app/team'
     | '/gallery/$publicId'
+    | '/jobs/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
@@ -739,6 +774,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/gallery/'
     | '/_app/admin_/ai'
+    | '/_app/admin_/hiring'
     | '/_app/admin_/projects'
     | '/_app/admin_/usage'
     | '/_app/certificates/$id'
@@ -784,9 +820,11 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SigninRoute: typeof SigninRoute
   TermsRoute: typeof TermsRoute
+  TrialRoute: typeof TrialRoute
   WelcomeRoute: typeof WelcomeRoute
   WhatWeStoreRoute: typeof WhatWeStoreRoute
   GalleryPublicIdRoute: typeof GalleryPublicIdRoute
+  JobsPublicIdRoute: typeof JobsPublicIdRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PHandleRoute: typeof PHandleRoute
   STokenRoute: typeof STokenRoute
@@ -830,6 +868,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trial': {
+      id: '/trial'
+      path: '/trial'
+      fullPath: '/trial'
+      preLoaderRoute: typeof TrialRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -937,6 +982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryPublicIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jobs/$publicId': {
+      id: '/jobs/$publicId'
+      path: '/jobs/$publicId'
+      fullPath: '/jobs/$publicId'
+      preLoaderRoute: typeof JobsPublicIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/authorize': {
       id: '/oauth/authorize'
       path: '/oauth/authorize'
@@ -977,6 +1029,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/ai'
       fullPath: '/admin/ai'
       preLoaderRoute: typeof AppAdminAiRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin_/hiring': {
+      id: '/_app/admin_/hiring'
+      path: '/admin/hiring'
+      fullPath: '/admin/hiring'
+      preLoaderRoute: typeof AppAdminHiringRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin_/projects': {
@@ -1254,6 +1313,7 @@ interface AppRouteChildren {
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAiRoute: typeof AppAdminAiRoute
+  AppAdminHiringRoute: typeof AppAdminHiringRoute
   AppAdminProjectsRoute: typeof AppAdminProjectsRoute
   AppAdminUsageRoute: typeof AppAdminUsageRoute
   AppCertificatesIdRoute: typeof AppCertificatesIdRoute
@@ -1306,6 +1366,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAiRoute: AppAdminAiRoute,
+  AppAdminHiringRoute: AppAdminHiringRoute,
   AppAdminProjectsRoute: AppAdminProjectsRoute,
   AppAdminUsageRoute: AppAdminUsageRoute,
   AppCertificatesIdRoute: AppCertificatesIdRoute,
@@ -1353,9 +1414,11 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SigninRoute: SigninRoute,
   TermsRoute: TermsRoute,
+  TrialRoute: TrialRoute,
   WelcomeRoute: WelcomeRoute,
   WhatWeStoreRoute: WhatWeStoreRoute,
   GalleryPublicIdRoute: GalleryPublicIdRoute,
+  JobsPublicIdRoute: JobsPublicIdRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
   STokenRoute: STokenRoute,

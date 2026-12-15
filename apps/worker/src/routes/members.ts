@@ -17,6 +17,7 @@ import {
 } from "@tishu/shared";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
+import type { z } from "zod";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
 import { checkSeatFree } from "../lib/plans";
@@ -262,15 +263,27 @@ members.get("/options", async (c) => {
   });
 });
 
-members.post("/", async (c) => {
-  const { member: actor, team } = c.var.auth;
-  const body = await parseJson(c, addMemberRequestSchema);
-  const db = getDb(c.env);
-  const now = Date.now();
+type BatchItem = Parameters<Db["batch"]>[0][number];
+type NewMember = Omit<z.output<typeof addMemberRequestSchema>, "endsOn" | "playbookId"> & {
+  endsOn?: string | null;
+  playbookId?: string | null;
+};
 
+/**
+ * Adds someone to the team: the checks and writes behind "Add person", shared with step 5.12's "Accept" on an
+ * applicant. `also` rides in the same batch, so the applicant can't be left half accepted.
+ */
+export async function addMember(
+  env: AppEnv["Bindings"],
+  db: Db,
+  { member: actor, team }: Pick<AuthContext, "member" | "team">,
+  body: NewMember,
+  now: number,
+  also: (memberId: string) => BatchItem[] = () => [],
+) {
   if (!canManageRole(actor.role, body.role)) throw apiError(403, "forbidden");
   // Step 5.04: a full plan stops new people; it never touches the ones already there.
-  await checkSeatFree(c.env, db, team, body.role, now);
+  await checkSeatFree(env, db, team, body.role, now);
   const endsOn = endsOnFrom(body.endsOn, team.timezone, now) ?? null;
   const playbook = body.playbookId ? await findPlaybook(db, team.id, body.playbookId) : null;
   // A playbook for another role was written for other work, and would hand them the wrong first week.
@@ -309,16 +322,26 @@ members.post("/", async (c) => {
         ]
       : []),
     touchTeam(db, team.id, now),
+    ...also(memberId),
   ]);
 
   // Step 5.02: the invite goes by email when email is set up. It never fails the add: the copyable invite is still there.
-  const mailer = mailerFor(c.env);
+  const mailer = mailerFor(env);
   const emailed = mailer
     ? await emailInvite(db, mailer, team, { id: memberId, email: body.email }, now)
     : undefined;
+  return { memberId, emailed };
+}
+
+members.post("/", async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, addMemberRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const { memberId, emailed } = await addMember(c.env, db, auth, body, now);
   return c.json<MemberResponse>(
     {
-      member: await getSummary(db, team.id, memberId, now),
+      member: await getSummary(db, auth.team.id, memberId, now),
       ...(emailed !== undefined && { emailed }),
     },
     201,

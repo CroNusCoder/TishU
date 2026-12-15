@@ -327,6 +327,9 @@ function AdminLinks() {
           <Link to="/certificates/new" className={button}>
             Issue a certificate
           </Link>
+          <Link to="/admin/hiring" className={button}>
+            Hiring
+          </Link>
           <Link to="/admin/ai" className={button}>
             AI use
           </Link>

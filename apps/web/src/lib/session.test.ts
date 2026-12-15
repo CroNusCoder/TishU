@@ -20,6 +20,8 @@ describe("signedOutRedirect", () => {
       "/verify/01J0000000",
       "/oauth/authorize",
       "/unsubscribe/abcdefghijklmnopqrstuv",
+      "/jobs/abcdefghijklmnopqrstuv",
+      "/trial",
     ]) {
       expect(signedOutRedirect({ pathname, href: pathname })).toBeNull();
     }

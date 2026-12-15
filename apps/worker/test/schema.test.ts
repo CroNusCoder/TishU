@@ -145,6 +145,8 @@ describe("schema", () => {
       // Step 5.03: the ways into an account, which belongs to a person, not a team.
       "sign_in_methods",
       "status_note",
+      // Step 5.12: a trial pass is for a signed-in applicant, who may be on trial with more than one team.
+      "trial_passes",
       "users",
       "waitlist",
     ]);

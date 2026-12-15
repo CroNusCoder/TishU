@@ -10,6 +10,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { members, reviews, submissions } from "../db/schema";
+import { trialHistory } from "./trials";
 
 /** How many rounds the detail shows. A task going round more often than this has a different problem. */
 const MAX_ROUNDS = 100;
@@ -107,7 +108,11 @@ export async function loadTaskReview(
 ): Promise<TaskReview> {
   return {
     needed: task.reviewerId !== null,
-    history: await loadReviewHistory(db, teamId, task.id),
+    // Step 5.12: a trial task's rounds were handed in by an applicant, and live apart from members' hand-ins.
+    history: [
+      ...(await loadReviewHistory(db, teamId, task.id)),
+      ...(await trialHistory(db, teamId, task.id)),
+    ],
     acceptedFirstTime: task.acceptedFirstTime,
     canSubmit: maySubmit(actor, task),
     canReview: task.status === "submitted" && mayReview(actor, task),

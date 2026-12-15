@@ -220,7 +220,7 @@ function MemberRow({
   );
 }
 
-function ProjectPicker({
+export function ProjectPicker({
   projects,
   picked,
   onChange,
@@ -267,7 +267,7 @@ function ProjectPicker({
   );
 }
 
-function RolePicker({
+export function RolePicker({
   value,
   allowed,
   disabled,

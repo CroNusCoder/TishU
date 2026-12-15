@@ -42,6 +42,7 @@ type NavItem = {
     | "/team"
     | "/admin"
     | "/admin/projects"
+    | "/admin/hiring"
     | "/send"
     | "/review"
     | "/goals"
@@ -74,6 +75,8 @@ const TAB_ITEMS: NavItem[] = [
 const ADMIN_ITEMS: NavItem[] = [
   { to: "/admin", label: "Members", icon: ShieldIcon },
   { to: "/admin/projects", label: "Projects", icon: ProjectsIcon },
+  // Step 5.12: openings and applicants.
+  { to: "/admin/hiring", label: "Hiring", icon: TeamIcon },
 ];
 
 // Quick Send moves to its own domain in phase 7; until then it stays one click away (step 7.08 swaps this

@@ -67,6 +67,7 @@ export const ACTIONS = [
   "export_own_data",
   "manage_share_links",
   "submit_to_gallery",
+  "manage_hiring",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -298,6 +299,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   manage_share_links: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
   // Step 5.11: sending a template to the public gallery speaks for the whole team.
   submit_to_gallery: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  // Step 5.12: openings, applicants, trials, accepting and declining.
+  manage_hiring: { owner: yes, admin: yes, lead: no, member: no, guest: no },
   // Step 5.01: the new team's setup checklist is for the people who set the team up.
   see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };

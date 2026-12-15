@@ -73,6 +73,11 @@ function Round({
         <span className="flex items-center gap-1.5 text-sm">
           <Avatar name={submission.memberName} size={22} />
           <b className="font-semibold">{submission.memberName}</b>
+          {submission.fromApplicant && (
+            <span className="rounded-sm bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
+              Applicant
+            </span>
+          )}
           <span className="text-muted-foreground">
             handed in round {submission.round} · {formatRoundTime(submission.createdAt, timeZone)}
           </span>

@@ -59,6 +59,54 @@ export function inviteEmail(input: {
   };
 }
 
+/** Step 5.12: an applicant was sent a trial task. They sign in with the address they applied with. */
+export function trialInviteEmail(input: {
+  teamName: string;
+  openingTitle: string;
+  appOrigin: string;
+  email: string;
+}): Message {
+  const team = oneLine(input.teamName);
+  return {
+    subject: `A trial task from ${team}`,
+    blocks: [
+      `Thanks for applying for ${oneLine(input.openingTitle)} at ${team}. They'd like you to try a short task.`,
+      `Sign in as ${input.email} to see it. You won't join the team by doing it, and you'll see nothing else of theirs.`,
+      { link: `${input.appOrigin}/signin?returnTo=%2Ftrial`, label: "See the task" },
+      "If you didn't apply, you can ignore this email.",
+    ],
+  };
+}
+
+/** Step 5.12: the reviewer answered an applicant's hand-in. The words stay in TishU, behind sign-in. */
+export function trialFeedbackEmail(input: {
+  teamName: string;
+  appOrigin: string;
+  email: string;
+}): Message {
+  return {
+    subject: `${oneLine(input.teamName)} looked at your trial task`,
+    blocks: [
+      `${oneLine(input.teamName)} has looked at what you handed in.`,
+      `Sign in as ${input.email} to read what they said.`,
+      { link: `${input.appOrigin}/signin?returnTo=%2Ftrial`, label: "Read it" },
+    ],
+  };
+}
+
+/** Step 5.12: "Decline". Short and kind, with no reason given. */
+export function applicantDeclinedEmail(input: { teamName: string; openingTitle: string }): Message {
+  const team = oneLine(input.teamName);
+  return {
+    subject: `Your application to ${team}`,
+    blocks: [
+      `Thank you for applying for ${oneLine(input.openingTitle)} at ${team}, and for the time you put in.`,
+      "They've decided not to go ahead this time. They wish you well with what comes next.",
+      "Your application will be deleted from TishU soon.",
+    ],
+  };
+}
+
 /** Step 5.07: a waitlist signup was approved, so this address can now create a team. */
 export function waitlistApprovedEmail(input: { appOrigin: string; email: string }): Message {
   return {

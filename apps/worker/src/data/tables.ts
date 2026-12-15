@@ -81,6 +81,10 @@ export const TEAM_TABLES: TeamTable[] = [
     personal: ["created_by"],
   },
   { table: schema.galleryTemplates, personal: ["submitted_by"] },
+  { table: schema.openings, personal: ["created_by"] },
+  // A personal export holds the application of someone who joined this way.
+  { table: schema.applicants, personal: ["member_id"] },
+  { table: schema.trialSubmissions, personal: ["reviewer_id"] },
   { table: schema.aiUsage, personal: ["member_id"] },
   { table: schema.aiCache, personal: [] },
   { table: schema.aiPreReviews, personal: [] },

@@ -73,6 +73,8 @@ export const submissionSchema = z.object({
   round: z.number(),
   memberId: z.string(),
   memberName: z.string(),
+  /** Step 5.12: handed in by an applicant on a trial task. memberId is then the applicant's id. */
+  fromApplicant: z.boolean().optional(),
   note: z.string(),
   links: z.array(z.string()),
   createdAt: z.number(),
