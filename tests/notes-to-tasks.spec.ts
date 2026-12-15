@@ -11,16 +11,26 @@ const NOTES = [
   "We agreed to keep the free plan for students.",
 ].join("\n");
 
+const ORIGIN = { origin: "http://localhost:5173" };
+
+// What these make goes in a project of its own, archived afterwards, so other specs' counts in Coding Lab hold.
+const madeProjects: string[] = [];
+
 async function ids(page: Page) {
   const me = (await (await page.request.get("/api/me")).json()) as { member: { id: string } };
-  const options = await page.request.get("/api/members/options");
-  const { projects } = (await options.json()) as { projects: { id: string; name: string }[] };
-  return { me: me.member.id, codingLab: projects.find((p) => p.name === "Coding Lab")?.id ?? "" };
+  const made = await page.request.post("/api/projects", {
+    headers: ORIGIN,
+    data: { name: `Notes test ${Date.now()}`, status: "live" },
+  });
+  expect(made.status()).toBe(201);
+  const projectId = ((await made.json()) as { id: string }).id;
+  madeProjects.push(projectId);
+  return { me: me.member.id, projectId };
 }
 
 /** AI on, and a recorded answer. Returns what the page sent, and every write it made. */
 async function withAi(page: Page, stamp: string) {
-  const { me, codingLab } = await ids(page);
+  const { me, projectId } = await ids(page);
   const sent: unknown[] = [];
   const writes: string[] = [];
   page.on("request", (request) => {
@@ -38,7 +48,7 @@ async function withAi(page: Page, stamp: string) {
           {
             title: `Fix the Safari login bug ${stamp}`,
             assigneeId: me,
-            projectId: codingLab,
+            projectId,
             day: "2027-01-07",
             time: null,
             priority: "high",
@@ -50,7 +60,7 @@ async function withAi(page: Page, stamp: string) {
           {
             title: `Look at the slow search page ${stamp}`,
             assigneeId: null,
-            projectId: codingLab,
+            projectId,
             day: null,
             time: null,
             priority: null,
@@ -65,7 +75,7 @@ async function withAi(page: Page, stamp: string) {
             title: `Keep the free plan for students ${stamp}`,
             decisionMd: "The free plan stays for students.",
             whyMd: "",
-            projectId: null,
+            projectId,
             decidedBy: me,
             quote: "We agreed to keep the free plan for students.",
           },
@@ -78,7 +88,17 @@ async function withAi(page: Page, stamp: string) {
 
 test.describe("tasks from notes", () => {
   test.use({ viewport: { width: 1280, height: 860 } });
-  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    for (const id of madeProjects.splice(0)) {
+      // The API takes JSON bodies only, so even an empty one says so.
+      const archived = await page.request.post(`/api/projects/${id}/archive`, {
+        headers: ORIGIN,
+        data: {},
+      });
+      expect(archived.ok()).toBe(true);
+    }
+  });
 
   test("isn't offered while AI is off", async ({ page }) => {
     await page.goto("/tasks");
