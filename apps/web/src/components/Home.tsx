@@ -39,6 +39,7 @@ import { type CardAction, homeAction, useSetTaskStatus } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { RiskRadar } from "@/components/RiskRadar";
+import { SetupChecklist } from "@/components/SetupChecklist";
 
 export const homeQuery = {
   queryKey: queryKeys.home,
@@ -280,6 +281,7 @@ export function Home() {
 
       <div className="flex flex-col gap-5 px-5 pt-1 pb-[120px] md:px-8 md:pb-10">
         {me && managesTeam(me) && me.projects.length === 0 && <FirstProjectCard />}
+        <SetupChecklist />
         <WrapUpCards />
         <CheckinCard streak={data?.streak} />
         <ShippedCardLink />

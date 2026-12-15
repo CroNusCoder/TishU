@@ -33,7 +33,7 @@ test.describe("signed out", () => {
     await page.goto("/signin");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join your team");
     await chooseGoogleAccount(page, "nobody@example.com");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not invited");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not on a team yet");
     await expect(page.getByText("nobody@example.com")).toBeVisible();
     await expect(page.getByRole("link", { name: "Use a different account" })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });

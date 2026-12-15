@@ -36,6 +36,8 @@ export default defineConfig({
           AI_ENABLED: "true",
           ANTHROPIC_API_KEY: "test-anthropic-key-not-real",
           AI_BASE_URL: "https://anthropic.test",
+          // Step 5.01: the stricter setting staging and production start with. test/teams.test.ts covers "open" too.
+          TEAM_CREATION: "waitlist",
         },
       },
     })),

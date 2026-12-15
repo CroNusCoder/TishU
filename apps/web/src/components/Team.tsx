@@ -30,6 +30,7 @@ import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
 import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { LeaveTeam, YourTeams } from "@/components/TeamSwitcher";
 import { aiStatusQuery } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { managesSomeProject, useCan, useMe } from "@/lib/me";
@@ -661,6 +662,7 @@ export function Team() {
           )}
           {/* Where Team.dc.html shows the team code: codes are gone, so this is how you see your devices. */}
           <DevicesSection />
+          <YourTeams />
           {isAdmin && <AdminLinks />}
           {!isAdmin && leadsBranch && <BranchLinks />}
         </div>
@@ -677,6 +679,7 @@ export function Team() {
           </section>
           <InstallCard />
           <ThemeSwitch />
+          {data && <LeaveTeam members={data.members} youId={data.youId} />}
         </div>
       </div>
 

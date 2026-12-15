@@ -48,6 +48,8 @@ import { ai } from "./routes/ai";
 import { skillRoutes } from "./routes/skills";
 import { templates } from "./routes/templates";
 import { waitlist } from "./routes/waitlist";
+import { setup } from "./routes/setup";
+import { teamRoutes } from "./routes/teams";
 import { handleMcp } from "./connector/mcp";
 import {
   authorizationServerMetadata,
@@ -134,6 +136,9 @@ const isPublic = (path: string) =>
   PUBLIC_PATHS.includes(path) ||
   isOAuth(path) ||
   path.startsWith("/api/auth/") ||
+  // Step 5.01: needs the setup grant, which only routes/setup.ts reads.
+  path === "/api/setup" ||
+  path.startsWith("/api/setup/") ||
   path.startsWith("/api/clip/") ||
   path.startsWith("/api/public/");
 app.use("/api/*", (c, next) =>
@@ -157,6 +162,8 @@ app.route("/api/risk", risk);
 app.route("/api/updates", updateRoutes);
 app.route("/api/notifications", notifications);
 app.route("/api/team", team);
+app.route("/api/teams", teamRoutes);
+app.route("/api/setup", setup);
 app.route("/api/ai", ai);
 app.route("/api/members", members);
 app.route("/api/projects", projects);

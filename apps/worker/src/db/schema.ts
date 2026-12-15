@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { HEALTH_LEVELS } from "@tishu/shared";
+import { HEALTH_LEVELS, type TeamSetup } from "@tishu/shared";
 import {
   type AnySQLiteColumn,
   index,
@@ -68,9 +68,15 @@ export const teams = sqliteTable(
       .default(["en", "hi"]),
     /** Step 4.05: people may check their own work with a pre-review before handing it in. Off by default. */
     aiPreReviewOwn: integer("ai_pre_review_own", { mode: "boolean" }).notNull().default(false),
+    /** Step 5.01: the account that created the team itself, for the per-person limit. Null for teams made by the script. */
+    createdBy: text("created_by").references((): AnySQLiteColumn => users.id, {
+      onDelete: "set null",
+    }),
+    /** Step 5.01: the sample a self-serve team starts with, so its checklist can tell the sample from the team's own work. */
+    setup: text("setup", { mode: "json" }).$type<TeamSetup>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
+  (t) => [uniqueIndex("teams_slug_idx").on(t.slug), index("teams_created_by_idx").on(t.createdBy)],
 );
 
 /** A person. Their place in each team is a `members` row. */
@@ -772,9 +778,29 @@ export const waitlist = sqliteTable(
     email: text("email").notNull(),
     teamSize: text("team_size", { enum: ["1", "2-5", "6-15", "16+"] }).notNull(),
     note: text("note").notNull().default(""),
+    /** Step 5.01: when this address may create a team, where team creation is waitlist-only. */
+    approvedAt: integer("approved_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("waitlist_email_idx").on(t.email)],
+);
+
+/**
+ * Step 5.01: someone signed in with Google but in no team yet. The grant lets them create one and nothing else: it
+ * reaches only /api/setup, lasts 30 minutes and is stored as a SHA-256 hash.
+ */
+export const setupGrants = sqliteTable(
+  "setup_grants",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("setup_grants_token_idx").on(t.tokenHash)],
 );
 
 // Step 3.01: the Claude connector. TishU is the OAuth authorisation server for its MCP endpoint. Every secret here

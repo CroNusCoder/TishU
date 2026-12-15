@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from "react";
 import { CaptureProvider, useCapture } from "@/components/Capture";
 import { homeQuery } from "@/components/Home";
 import { Kbd, ShortcutsProvider, useShortcuts } from "@/components/Shortcuts";
+import { SidebarTeams } from "@/components/TeamSwitcher";
 import {
   CalendarIcon,
   DecisionIcon,
@@ -146,7 +147,7 @@ function Sidebar() {
           <img src="/logo-mark.png" alt="" className="size-8 rounded-[7px]" />
           <span className="text-lg font-bold tracking-[-0.02em] text-foreground">TishU</span>
         </div>
-        {me && <div className="text-sm text-muted-foreground">{me.team.name} team</div>}
+        {me && <SidebarTeams />}
       </div>
       {me && <JumpButton />}
       <nav aria-label="Main" className="flex flex-col gap-0.5">

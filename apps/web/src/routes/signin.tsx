@@ -1,8 +1,13 @@
 import { startPageFor } from "@tishu/shared";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useState } from "react";
 import { AuthLayout } from "@/components/AuthLayout";
+import { CreateTeamForm } from "@/components/CreateTeam";
 import { InstallCard } from "@/components/InstallCard";
+import { ListSkeleton } from "@/components/Skeleton";
 import { actorOf, meQuery } from "@/lib/me";
+import { SETUP_BLOCK_MESSAGES, setupStateQuery } from "@/lib/teams";
 
 type SignInSearch = { error?: string; account?: string; returnTo?: string };
 
@@ -32,24 +37,69 @@ function GoogleMark() {
 const googleButton =
   "flex min-h-[54px] items-center justify-center gap-3 rounded-lg border border-border bg-card px-4 text-[16px] font-semibold text-foreground no-underline hover:bg-accent hover:text-foreground";
 
-/** The Google account they used isn't on any team, or only on ones they've left. */
+/**
+ * The Google account they used isn't on any team, or only on ones they've left. Step 5.01: the server gave this
+ * browser a short setup pass, so they can start a team of their own here when sign-ups are open to them.
+ */
 function NotInvited({ account, returnTo }: { account?: string; returnTo?: string }) {
+  const setup = useQuery(setupStateQuery);
+  const [starting, setStarting] = useState(false);
+  const state = setup.data;
+  const shown = state?.email ?? account;
+
+  if (state?.canCreate && starting) {
+    return (
+      <div className="flex flex-col gap-[22px]">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-[30px] font-bold tracking-[-0.02em]">Start a team</h1>
+          <p className="text-md leading-normal text-muted-foreground">
+            Signed in as <span className="font-semibold break-all text-foreground">{shown}</span>.
+          </p>
+        </div>
+        <CreateTeamForm via="setup" onCancel={() => setStarting(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-[22px]">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-[30px] font-bold tracking-[-0.02em]">Not invited</h1>
+        <h1 className="text-[30px] font-bold tracking-[-0.02em]">Not on a team yet</h1>
         <p className="text-md leading-normal text-muted-foreground">
-          {account ? (
+          {shown ? (
             <>
-              <span className="font-semibold break-all text-foreground">{account}</span> isn’t on a
+              <span className="font-semibold break-all text-foreground">{shown}</span> isn’t on a
               TishU team.
             </>
           ) : (
             "That Google account isn’t on a TishU team."
           )}{" "}
-          Ask your admin to add the address you use with Google, or try another account.
+          To join one, ask its admin to add the address you use with Google.
         </p>
       </div>
+      {setup.isPending && <ListSkeleton />}
+      {state?.canCreate && (
+        <button
+          type="button"
+          onClick={() => setStarting(true)}
+          className="flex min-h-[54px] cursor-pointer items-center justify-center rounded-lg bg-button text-[16px] font-semibold text-button-foreground hover:bg-button-hover"
+        >
+          Start your own team
+        </button>
+      )}
+      {state?.blocked && (
+        <p data-testid="setup-blocked" className="text-md leading-normal">
+          {SETUP_BLOCK_MESSAGES[state.blocked]}
+          {state.blocked === "not_on_waitlist" && (
+            <>
+              {" "}
+              <a href="/#waitlist" className="font-semibold">
+                Join the waitlist
+              </a>
+            </>
+          )}
+        </p>
+      )}
       <a href={googleStartUrl(returnTo)} className={googleButton}>
         <GoogleMark />
         Use a different account

@@ -57,6 +57,8 @@ export const ACTIONS = [
   "see_guide_gaps",
   "see_risk",
   "manage_updates",
+  "transfer_ownership",
+  "see_setup_checklist",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -272,6 +274,10 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // Step 4.08: monthly updates for the team, a mentor or investors. Drafts speak for the whole team, so only owners
   // and admins see or write them.
   manage_updates: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  // Step 5.01: only an owner hands the team to someone else; they stay on as an admin.
+  transfer_ownership: { owner: yes, admin: no, lead: no, member: no, guest: no },
+  // Step 5.01: the new team's setup checklist is for the people who set the team up.
+  see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */

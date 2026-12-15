@@ -559,6 +559,16 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "draft and keep monthly updates",
   ),
+  ...all(
+    "transfer_ownership",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "hand the team to another member",
+  ),
+  ...all(
+    "see_setup_checklist",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "see the new team's setup checklist",
+  ),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

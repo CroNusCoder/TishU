@@ -253,6 +253,13 @@
       "when": 1797299469873,
       "tag": "0035_whole_mac_gargan",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797300754842,
+      "tag": "0036_misty_gamora",
+      "breakpoints": true
     }
   ]
 }

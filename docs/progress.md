@@ -79,7 +79,7 @@ File: `docs/phases/phase-4-ai.md`
 ## Phase 5 — Open to every team
 File: `docs/phases/phase-5-product.md`
 
-- [ ] 5.01 · Self-serve teams and the team switcher
+- [x] 5.01 · Self-serve teams and the team switcher
 - [ ] 5.02 · Email: invites and digests
 - [ ] 5.03 · More ways to sign in
 - [ ] 5.04 · Plans, limits and usage

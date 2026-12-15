@@ -55,6 +55,15 @@ const MESSAGES: Record<string, string> = {
   handle_taken: "Someone already uses that address for their portfolio. Try another.",
   bad_tasks: "One of those tasks isn't among this person's approved work in those dates.",
   last_owner: "The team needs at least one owner, so this can't be changed.",
+  // Step 5.01: self-serve teams.
+  slug_taken: "Another team already uses that address. Try another.",
+  waitlist_pending:
+    "Your place on the waitlist hasn't been approved yet. You can start a team once it is.",
+  not_on_waitlist:
+    "Creating a team is by invitation for now. Join the waitlist and we'll let you know.",
+  too_many_teams: "You've created as many teams as one person can. Ask us if you need more.",
+  sole_owner: "You're this team's only owner. Make someone else the owner before you leave.",
+  not_eligible: "Only someone who is active in this team, and not a guest, can become its owner.",
   method: "That action isn't allowed here.",
   not_found: "We couldn't find that.",
   not_revoked: "That person still has access, so there's nothing to restore.",
