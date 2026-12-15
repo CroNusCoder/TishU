@@ -91,7 +91,7 @@ File: `docs/phases/phase-5-product.md`
 - [x] 5.10 · Share links and guests
 - [x] 5.11 · Public template gallery
 - [x] 5.12 · Hiring pipeline with trial tasks
-- [ ] Gate E · Ready for strangers and payments
+- [x] Gate E · Ready for strangers and payments
 
 ## Phase 6 — Integrations
 File: `docs/phases/phase-6-integrations.md`

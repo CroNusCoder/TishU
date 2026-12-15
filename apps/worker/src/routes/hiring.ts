@@ -16,7 +16,7 @@ import {
   TRIAL_DAYS,
   zonedDay,
 } from "@tishu/shared";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
@@ -110,15 +110,15 @@ async function checkTrialSetup(
   templateId: string | null,
   projectId: string | null,
 ) {
-  if (templateId === null) return;
-  if (projectId === null) throw apiError(400, "trial_needs_project");
+  if (templateId !== null && projectId === null) throw apiError(400, "trial_needs_project");
+  // Gate E: the project is checked even without a template, since it is still shown and used on acceptance.
   const [[template], [project]] = await db.batch([
     db
       .select({ id: templates.id })
       .from(templates)
       .where(
         and(
-          eq(templates.id, templateId),
+          eq(templates.id, templateId ?? ""),
           eq(templates.teamId, teamId),
           isNull(templates.archivedAt),
         ),
@@ -127,10 +127,16 @@ async function checkTrialSetup(
       .select({ id: projects.id })
       .from(projects)
       .where(
-        and(eq(projects.id, projectId), eq(projects.teamId, teamId), isNull(projects.archivedAt)),
+        and(
+          eq(projects.id, projectId ?? ""),
+          eq(projects.teamId, teamId),
+          isNull(projects.archivedAt),
+        ),
       ),
   ]);
-  if (!template || !project) throw apiError(400, "bad_request");
+  if ((templateId !== null && !template) || (projectId !== null && !project)) {
+    throw apiError(400, "bad_request");
+  }
 }
 
 async function loadOpenings(db: Db, teamId: string, onlyId?: string): Promise<Opening[]> {
@@ -141,12 +147,20 @@ async function loadOpenings(db: Db, teamId: string, onlyId?: string): Promise<Op
     db
       .select({
         opening: openings,
-        templateTitle: templates.title,
-        projectName: projects.name,
+        // Aliased: inside a batch, a second column named "title" would shift every field (src/db/client.ts).
+        templateTitle: sql<string | null>`${templates.title}`.as("trial_template_title"),
+        projectName: sql<string | null>`${projects.name}`.as("project_name"),
       })
       .from(openings)
-      .leftJoin(templates, eq(templates.id, openings.trialTemplateId))
-      .leftJoin(projects, eq(projects.id, openings.projectId))
+      // Gate E: both joins stay inside the team, so a stray id can never show another team's name.
+      .leftJoin(
+        templates,
+        and(eq(templates.id, openings.trialTemplateId), eq(templates.teamId, openings.teamId)),
+      )
+      .leftJoin(
+        projects,
+        and(eq(projects.id, openings.projectId), eq(projects.teamId, openings.teamId)),
+      )
       .where(where)
       .orderBy(desc(openings.createdAt)),
     db
@@ -529,7 +543,15 @@ async function findOpenOpening(db: Db, raw: string) {
     .select({ opening: openings, teamName: teams.name })
     .from(openings)
     .innerJoin(teams, eq(teams.id, openings.teamId))
-    .where(and(eq(openings.publicId, raw), eq(openings.open, true)));
+    .where(
+      and(
+        eq(openings.publicId, raw),
+        eq(openings.open, true),
+        // Gate E: a suspended team, or one closing down, takes no applicants.
+        isNull(teams.suspendedAt),
+        isNull(teams.deletionDueAt),
+      ),
+    );
   if (!row) throw apiError(404, "not_found");
   return row;
 }
@@ -601,6 +623,13 @@ export async function trialsFor(db: Db, email: string) {
     .from(applicants)
     .innerJoin(openings, eq(openings.id, applicants.openingId))
     .innerJoin(teams, eq(teams.id, applicants.teamId))
-    .where(and(eq(applicants.email, email.toLowerCase()), eq(applicants.status, "trial")))
+    .where(
+      and(
+        eq(applicants.email, email.toLowerCase()),
+        eq(applicants.status, "trial"),
+        isNull(teams.suspendedAt),
+        isNull(teams.deletionDueAt),
+      ),
+    )
     .limit(20);
 }

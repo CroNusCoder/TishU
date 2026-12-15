@@ -327,35 +327,60 @@ export async function sharedBranch(c: Context<AppEnv>) {
   }
 
   if (link.passcodeHash !== null && link.passcodeSalt !== null) {
-    if (link.lockedUntil !== null && link.lockedUntil > now) {
-      throw new HTTPException(429, {
+    const lockedFor = (until: number) =>
+      new HTTPException(429, {
         res: new Response(JSON.stringify({ error: "too_many_tries" }), {
           status: 429,
           headers: {
             "content-type": "application/json",
             "cache-control": "no-store",
-            "retry-after": String(Math.ceil((link.lockedUntil - now) / 1000)),
+            "retry-after": String(Math.max(1, Math.ceil((until - now) / 1000))),
           },
         }),
       });
-    }
+    if (link.lockedUntil !== null && link.lockedUntil > now) throw lockedFor(link.lockedUntil);
     const given = c.req.header(SHARE_PASSCODE_HEADER);
     if (given === undefined || given === "") throw apiError(401, "passcode_required");
+    // Gate E: a try can't be counted while the app is read-only, so no passcode is checked then either; otherwise
+    // guessing would be unlimited for as long as the switch is on.
+    if (isReadOnly(c.env)) throw apiError(503, "read_only");
+    // Gate E: the try is counted before the passcode is checked, in one statement, so tries sent at the same moment
+    // can't each read the same count. A lock that has run out starts the count again.
+    const [counted] = await db
+      .update(shareLinks)
+      .set({
+        failedTries: sql`CASE WHEN ${shareLinks.lockedUntil} IS NOT NULL AND ${shareLinks.lockedUntil} <= ${now} THEN 1 ELSE ${shareLinks.failedTries} + 1 END`,
+        lockedUntil: sql`CASE WHEN ${shareLinks.lockedUntil} IS NOT NULL AND ${shareLinks.lockedUntil} <= ${now} THEN NULL ELSE ${shareLinks.lockedUntil} END`,
+      })
+      .where(eq(shareLinks.id, link.id))
+      .returning({ tries: shareLinks.failedTries, lockedUntil: shareLinks.lockedUntil });
+    const tries = counted?.tries ?? SHARE_PASSCODE_MAX_TRIES + 1;
+    const stillLocked = counted?.lockedUntil ?? null;
+    if (stillLocked !== null && stillLocked > now) throw lockedFor(stillLocked);
+    if (tries > SHARE_PASSCODE_MAX_TRIES) {
+      const until = now + SHARE_PASSCODE_LOCK_MS;
+      await db
+        .update(shareLinks)
+        .set({ lockedUntil: until })
+        .where(and(eq(shareLinks.id, link.id), isNull(shareLinks.lockedUntil)));
+      throw lockedFor(until);
+    }
     const parsed = sharePasscodeSchema.safeParse(given);
     const right =
       parsed.success &&
       sameDigest(await hashPasscode(link.passcodeSalt, parsed.data), link.passcodeHash);
-    if (!right) {
-      if (!isReadOnly(c.env)) {
-        const tries = link.failedTries + 1;
-        const lock = tries >= SHARE_PASSCODE_MAX_TRIES;
+    if (right) {
+      // The right passcode gives back only the try it took, so a viewer can't wipe out someone else's wrong guesses.
+      await db
+        .update(shareLinks)
+        .set({ failedTries: sql`MAX(${shareLinks.failedTries} - 1, 0)` })
+        .where(eq(shareLinks.id, link.id));
+    } else {
+      if (tries >= SHARE_PASSCODE_MAX_TRIES) {
         await db
           .update(shareLinks)
-          .set({
-            failedTries: lock ? 0 : tries,
-            lockedUntil: lock ? now + SHARE_PASSCODE_LOCK_MS : link.lockedUntil,
-          })
-          .where(eq(shareLinks.id, link.id));
+          .set({ lockedUntil: now + SHARE_PASSCODE_LOCK_MS })
+          .where(and(eq(shareLinks.id, link.id), isNull(shareLinks.lockedUntil)));
       }
       throw notFound();
     }

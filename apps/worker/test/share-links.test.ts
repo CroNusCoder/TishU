@@ -20,6 +20,7 @@ import {
   tasks,
   teams,
 } from "../src/db/schema";
+import app from "../src/index";
 import { as, call, db, makeTeam } from "./helpers";
 
 // Step 5.10: share links and guests.
@@ -316,6 +317,42 @@ describe("a share link's passcode", () => {
       .set({ lockedUntil: Date.now() - 1 })
       .where(eq(shareLinks.id, link.id));
     expect((await view(token, "orange42")).status).toBe(200);
+  });
+
+  it("Gate E: counts wrong tries sent at the same moment, one by one", async () => {
+    const { team } = await setUp();
+    const { token } = await createLink(team.adminId, {
+      projectId: team.projectA,
+      passcode: "orange42",
+    });
+    const guesses = Array.from({ length: SHARE_PASSCODE_MAX_TRIES * 2 }, (_, i) =>
+      view(token, `wrong${i}`),
+    );
+    const answers = await Promise.all(guesses);
+    // No more than the allowed number of guesses is ever checked; the rest are refused as locked.
+    expect(answers.filter((r) => r.status === 404).length).toBeLessThanOrEqual(
+      SHARE_PASSCODE_MAX_TRIES,
+    );
+    expect((await view(token, "orange42")).status).toBe(429);
+  });
+
+  it("Gate E: checks no passcode while the app is read-only, since it couldn't count the try", async () => {
+    const { team } = await setUp();
+    const { token, link } = await createLink(team.adminId, {
+      projectId: team.projectA,
+      passcode: "orange42",
+    });
+    const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
+    const res = await app.fetch(
+      new Request(`https://tishu.test/api/public/share/${token}`, {
+        headers: { [SHARE_PASSCODE_HEADER]: "wrong1", "cf-connecting-ip": "203.0.113.9" },
+      }),
+      { ...env, READ_ONLY: "1" } as typeof env,
+      ctx as unknown as ExecutionContext,
+    );
+    expect(res.status).toBe(503);
+    const [row] = await db().select().from(shareLinks).where(eq(shareLinks.id, link.id));
+    expect(row?.failedTries).toBe(0);
   });
 });
 

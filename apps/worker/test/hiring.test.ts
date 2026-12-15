@@ -16,8 +16,10 @@ import {
   guides,
   joinAttempts,
   members,
+  openings as openingsTable,
   projectAccess,
   tasks,
+  teams,
   templates,
   trialPasses,
   trialSubmissions,
@@ -526,3 +528,60 @@ async function trialSubmitAs(email: string, applicantId: string) {
   if (!cookie) throw new Error("no pass");
   await json(await trialSubmit(cookie, applicantId, { note: "Done." }));
 }
+
+describe("Gate E", () => {
+  it("never takes another team's project, with or without a trial template", async () => {
+    const { team } = await setUp();
+    const other = await makeTeam("Elsewhere");
+    const res = await as(team.adminId, "/api/hiring/openings", {
+      body: { title: "No trial", projectId: other.projectA },
+    });
+    expect(res.status).toBe(400);
+    const list = await json<{ openings: Opening[] }>(
+      await as(team.adminId, "/api/hiring/openings"),
+    );
+    expect(JSON.stringify(list)).not.toContain(other.projectA);
+  });
+
+  it("an opening whose project id points at another team never shows that project's name", async () => {
+    const { team, opening } = await setUp();
+    const other = await makeTeam("Elsewhere");
+    // Only possible by writing the row directly: the API refuses it. The list must still not join across teams.
+    await db()
+      .update(openingsTable)
+      .set({ projectId: other.projectA, trialTemplateId: null })
+      .where(eq(openingsTable.id, opening.id));
+    const list = await json<{ openings: Opening[] }>(
+      await as(team.adminId, "/api/hiring/openings"),
+    );
+    expect(list.openings[0]?.projectName).toBeNull();
+  });
+
+  it("lists each opening with its own title, its template's and its project's, none shifted", async () => {
+    const { team } = await setUp();
+    const list = await json<{ openings: Opening[] }>(
+      await as(team.adminId, "/api/hiring/openings"),
+    );
+    expect(list.openings[0]).toMatchObject({
+      title: "Copywriter (intern)",
+      trialTemplateTitle: "Copywriter trial",
+      projectName: "Project A",
+    });
+  });
+
+  it("a suspended or closing team's openings and trials are gone from the public side", async () => {
+    const { team, opening, email, applicant, cookie } = await onTrial();
+    expect((await trialGet(cookie)).status).toBe(200);
+    await db().update(teams).set({ suspendedAt: Date.now() }).where(eq(teams.id, team.teamId));
+    expect((await call(`/api/public/openings/${opening.publicId}`)).status).toBe(404);
+    expect((await apply(opening.publicId, person(`x-${email}`))).status).toBe(404);
+    expect((await json<TrialResponse>(await trialGet(cookie))).trials).toEqual([]);
+    expect((await trialSubmit(cookie, applicant.id, { note: "Done." })).status).toBe(404);
+    await db()
+      .update(teams)
+      .set({ suspendedAt: null, deletionDueAt: Date.now() + 86_400_000 })
+      .where(eq(teams.id, team.teamId));
+    expect((await call(`/api/public/openings/${opening.publicId}`)).status).toBe(404);
+    expect((await json<TrialResponse>(await trialGet(cookie))).trials).toEqual([]);
+  });
+});

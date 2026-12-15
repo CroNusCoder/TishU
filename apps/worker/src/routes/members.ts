@@ -24,6 +24,7 @@ import { checkSeatFree } from "../lib/plans";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
+  connectorGrants,
   emailLog,
   members as membersTable,
   projectAccess,
@@ -186,11 +187,18 @@ function endsOnFrom(endsOn: string | null | undefined, timeZone: string, now: nu
   return end;
 }
 
-/** Everything that keeps someone signed in or reachable: sessions, devices waiting to pair, push. */
-const signOutEverywhere = (db: Db, memberId: string) =>
+/**
+ * Everything that keeps someone signed in or reachable: sessions, devices waiting to pair, push, and (Gate E) any
+ * approvals they gave an app like Claude, which would otherwise come back to life when they sign in again.
+ */
+const signOutEverywhere = (db: Db, memberId: string, now: number) =>
   [
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.memberId, memberId)),
     db.delete(sessions).where(eq(sessions.memberId, memberId)),
+    db
+      .update(connectorGrants)
+      .set({ revokedAt: now })
+      .where(and(eq(connectorGrants.memberId, memberId), isNull(connectorGrants.revokedAt))),
   ] as const;
 
 const audit = (
@@ -456,7 +464,7 @@ members.patch("/:id", async (c) => {
             db.insert(projectAccess).values({ teamId: team.id, memberId: target.id, projectId }),
           ),
         ]),
-    ...(newEmail !== undefined ? signOutEverywhere(db, target.id) : []),
+    ...(newEmail !== undefined ? signOutEverywhere(db, target.id, now) : []),
     ...(newRole !== undefined ? [audit(db, ids, "member.role_changed", now)] : []),
     ...(newEmail !== undefined ? [audit(db, ids, "member.email_changed", now)] : []),
     ...(body.name !== undefined || body.projectIds !== undefined || endsOn !== undefined
@@ -481,7 +489,7 @@ members.post("/:id/revoke", async (c) => {
       .update(membersTable)
       .set({ status: "revoked" as const, statusBeforeRevoke: target.status })
       .where(eq(membersTable.id, target.id)),
-    ...signOutEverywhere(db, target.id),
+    ...signOutEverywhere(db, target.id, now),
     audit(db, { teamId: team.id, actorId: actor.id, target: target.id }, "member.revoked", now),
     touchTeam(db, team.id, now),
   ]);
@@ -532,7 +540,7 @@ members.post("/:id/reset-sign-in", async (c) => {
       .update(membersTable)
       .set({ userId: null, ...(target.status === "active" && { status: "invited" as const }) })
       .where(eq(membersTable.id, target.id)),
-    ...signOutEverywhere(db, target.id),
+    ...signOutEverywhere(db, target.id, now),
     audit(
       db,
       { teamId: team.id, actorId: actor.id, target: target.id },
@@ -692,7 +700,7 @@ members.post("/:id/handover", async (c) => {
       now,
     ),
     ...leave,
-    ...signOutEverywhere(db, target.id),
+    ...signOutEverywhere(db, target.id, now),
   ]);
   await tellReceivers(
     runtimeFor(c),

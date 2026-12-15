@@ -441,6 +441,27 @@ describe("tokens", () => {
     expect((await mcp(tokens.access_token, "ping")).status).toBe(401);
   });
 
+  it("Gate E: resetting someone's sign-in ends their approvals, even after they sign in again", async () => {
+    const team = await makeTeam();
+    const second = await team.addMember("Second owner", "owner");
+    const { tokens } = await connect(second);
+    expect((await mcp(tokens.access_token, "ping")).status).toBe(200);
+    const [before] = await db().select().from(members).where(eq(members.id, second));
+    const reset = await as(team.adminId, `/api/members/${second}/reset-sign-in`, { body: {} });
+    expect(reset.status).toBe(200);
+    // They sign in again (here: put straight back), which must not bring the old approval back.
+    await db()
+      .update(members)
+      .set({ status: "active", userId: before?.userId ?? null })
+      .where(eq(members.id, second));
+    expect((await mcp(tokens.access_token, "ping")).status).toBe(401);
+    const grants = await db()
+      .select()
+      .from(connectorGrants)
+      .where(eq(connectorGrants.memberId, second));
+    expect(grants.every((g) => g.revokedAt !== null)).toBe(true);
+  });
+
   it("approving the same app again replaces the earlier approval", async () => {
     const team = await makeTeam();
     const { body } = await register();

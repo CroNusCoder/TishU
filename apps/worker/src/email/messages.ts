@@ -68,7 +68,9 @@ export function trialInviteEmail(input: {
 }): Message {
   const team = oneLine(input.teamName);
   return {
-    subject: `A trial task from ${team}`,
+    // Gate E: the subject never carries the team's name. Anyone can name a team and type someone's address into an
+    // application, so a subject with their words in it would let them use TishU to send that text.
+    subject: "A trial task for your application",
     blocks: [
       `Thanks for applying for ${oneLine(input.openingTitle)} at ${team}. They'd like you to try a short task.`,
       `Sign in as ${input.email} to see it. You won't join the team by doing it, and you'll see nothing else of theirs.`,
@@ -85,7 +87,7 @@ export function trialFeedbackEmail(input: {
   email: string;
 }): Message {
   return {
-    subject: `${oneLine(input.teamName)} looked at your trial task`,
+    subject: "Your trial task has been reviewed",
     blocks: [
       `${oneLine(input.teamName)} has looked at what you handed in.`,
       `Sign in as ${input.email} to read what they said.`,
@@ -98,7 +100,7 @@ export function trialFeedbackEmail(input: {
 export function applicantDeclinedEmail(input: { teamName: string; openingTitle: string }): Message {
   const team = oneLine(input.teamName);
   return {
-    subject: `Your application to ${team}`,
+    subject: "An update on your application",
     blocks: [
       `Thank you for applying for ${oneLine(input.openingTitle)} at ${team}, and for the time you put in.`,
       "They've decided not to go ahead this time. They wish you well with what comes next.",
