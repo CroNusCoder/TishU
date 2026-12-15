@@ -54,6 +54,13 @@ export const teams = sqliteTable(
       .default([1, 2, 3, 4, 5]),
     /** Step 3.05: whether check-in streaks show. */
     streaksOn: integer("streaks_on", { mode: "boolean" }).notNull().default(true),
+    /** Step 4.01: the team's AI switch. Off until the owner turns it on. */
+    aiEnabled: integer("ai_enabled", { mode: "boolean" }).notNull().default(false),
+    /**
+     * Step 4.01: the team's monthly AI budget in millionths of a US dollar. Null means the deployment's default,
+     * `AI_TEAM_MONTHLY_BUDGET_USD`, which is also the most a team can set.
+     */
+    aiMonthlyBudgetMicros: integer("ai_monthly_budget_micros"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
@@ -1025,5 +1032,33 @@ export const savedViews = sqliteTable(
   (t) => [
     index("saved_views_member_idx").on(t.teamId, t.memberId),
     index("saved_views_shared_idx").on(t.teamId, t.shared),
+  ],
+);
+
+/**
+ * Step 4.01: one row per call to the AI API, kept for budgets and the AI page. It never holds a prompt, an answer or
+ * any text a person wrote: only who, which feature, which model, the token counts, the estimated cost and how it ended.
+ */
+export const aiUsage = sqliteTable(
+  "ai_usage",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** Null once the member row is gone, so the team's spend still counts toward its budget. */
+    memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
+    feature: text("feature").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** Millionths of a US dollar, from the token counts and the prices in the environment. */
+    estimatedCost: integer("estimated_cost").notNull().default(0),
+    outcome: text("outcome", {
+      enum: ["ok", "invalid_answer", "refused", "timeout", "failed"],
+    }).notNull(),
+    at: integer("at").notNull(),
+  },
+  (t) => [
+    index("ai_usage_team_at_idx").on(t.teamId, t.at),
+    index("ai_usage_member_idx").on(t.memberId, t.feature, t.at),
   ],
 );

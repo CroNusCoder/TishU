@@ -27,6 +27,9 @@ export type AuthContext = {
     /** Step 3.05. Read with `readWorkingDays`, which mends a broken value. */
     workingDays: unknown;
     streaksOn: boolean;
+    /** Step 4.01: the team's AI switch, and its own monthly budget in millionths of a dollar (null: the default). */
+    aiEnabled: boolean;
+    aiMonthlyBudgetMicros: number | null;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

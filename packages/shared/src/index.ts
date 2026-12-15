@@ -40,6 +40,7 @@ export * from "./live";
 export * from "./captures";
 export * from "./palette";
 export * from "./views";
+export * from "./ai";
 
 import { z } from "zod";
 

@@ -32,6 +32,10 @@ export default defineConfig({
           VAPID_PUBLIC_KEY: vapidPublic,
           VAPID_PRIVATE_KEY: vapidPrivate,
           FILES_SIGNING_KEY: randomBytes(32).toString("base64url"),
+          // Step 4.01: AI on, against a stand-in address that test/ai.test.ts answers with a mocked fetch.
+          AI_ENABLED: "true",
+          ANTHROPIC_API_KEY: "test-anthropic-key-not-real",
+          AI_BASE_URL: "https://anthropic.test",
         },
       },
     })),

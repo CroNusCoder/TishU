@@ -5,6 +5,8 @@ export const queryKeys = {
   devices: ["devices"],
   team: ["team"],
   teamHealth: ["team", "health"],
+  aiOverview: ["ai"],
+  aiStatus: ["ai", "status"],
   projectTree: ["projects", "tree"],
   projectOwners: ["projects", "owners"],
   members: ["members"],

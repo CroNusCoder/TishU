@@ -67,6 +67,9 @@ const MESSAGES: Record<string, string> = {
   too_many_uploads: "Too many uploads at once. Wait a moment and try again.",
   unauthorized: "Sign in to continue.",
   unavailable: "Sign-in isn't set up here yet.",
+  // Step 4.01: AI. A feature that gets ai_unavailable also gets a reason; the app shows the shared message for it.
+  ai_unavailable: "AI isn't available right now. You can still do this yourself.",
+  ai_budget_too_high: "That's more than this deployment lets a team spend on AI each month.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

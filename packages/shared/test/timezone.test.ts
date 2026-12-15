@@ -21,6 +21,7 @@ import {
   slugFromName,
   startOfIstDay,
   taskPrefixFromSlug,
+  thisMonthIn,
   thisWeekIn,
   todayIn,
   zonedDay,
@@ -335,5 +336,28 @@ describe("nextWeeklyIn", () => {
       "2026-10-30T22:00:00.000Z",
       "2026-11-06T23:00:00.000Z",
     ]);
+  });
+});
+
+describe("thisMonthIn", () => {
+  it("runs from IST midnight on the 1st to the last instant of the month", () => {
+    // 01:30 IST on 1 Dec 2026 is still 30 Nov in UTC.
+    expect(thisMonthIn("Asia/Kolkata", at("2026-11-30T20:00:00Z"))).toEqual({
+      start: at("2026-11-30T18:30:00Z"),
+      end: at("2026-12-31T18:29:59.999Z"),
+    });
+  });
+
+  it("crosses a year in UTC", () => {
+    expect(thisMonthIn("UTC", at("2026-12-31T23:59:59.999Z"))).toEqual({
+      start: at("2026-12-01T00:00:00Z"),
+      end: at("2026-12-31T23:59:59.999Z"),
+    });
+  });
+
+  it("follows a daylight-saving change inside the month", () => {
+    const march = thisMonthIn("America/New_York", at("2026-03-20T12:00:00Z"));
+    expect(march.start).toBe(at("2026-03-01T05:00:00Z"));
+    expect(march.end).toBe(at("2026-04-01T03:59:59.999Z"));
   });
 });

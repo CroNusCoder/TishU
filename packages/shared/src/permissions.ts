@@ -51,6 +51,9 @@ export const ACTIONS = [
   "capture",
   "share_view",
   "edit_view",
+  "use_ai",
+  "see_ai_usage",
+  "manage_ai",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -254,6 +257,11 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   share_view: { owner: yes, admin: yes, lead: yes, member: no, guest: no },
   // Changing or deleting a saved view: your own, and owners and admins can tidy any view shared with the team.
   edit_view: { owner: yes, admin: yes, lead: themselves, member: themselves, guest: themselves },
+  // Step 4.01: AI features are for the team's own people, not guests, and only once the owner turns AI on. Owners and
+  // admins see what it costs; only the owner, who answers for the spending, turns it on or changes the budget.
+  use_ai: { owner: yes, admin: yes, lead: yes, member: yes, guest: no },
+  see_ai_usage: { owner: yes, admin: yes, lead: no, member: no, guest: no },
+  manage_ai: { owner: yes, admin: no, lead: no, member: no, guest: no },
 };
 
 /** Whether `actor` may do `action` to `resource`. */
