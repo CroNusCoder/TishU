@@ -165,7 +165,7 @@ describe("last week", () => {
         { id: team.teamId, timezone: LA },
         zonedDateTime("2026-12-07", "08:00", LA),
       ),
-    ).toBe(true);
+    ).toEqual(expect.any(String));
     const row = await reviewRow(team);
     expect(row.weekStart).toBe("2026-11-30");
     expect((row.facts as { approved: unknown[] }).approved).toEqual([
@@ -299,7 +299,7 @@ describe("compiling", () => {
       resolvedAt: ist("2026-12-05", "10:00"),
     });
 
-    expect(await compileWeeklyReview(db(), zone, COMPILE_AT)).toBe(true);
+    expect(await compileWeeklyReview(db(), zone, COMPILE_AT)).toEqual(expect.any(String));
     const row = await reviewRow(team);
     expect(row.weekStart).toBe("2026-11-30");
     expect(row.publishedAt).toBeNull();
@@ -357,8 +357,8 @@ describe("compiling", () => {
   it("makes one review a week, however often the cron runs", async () => {
     const team = await oldTeam();
     const zone = { id: team.teamId, timezone: IST };
-    expect(await compileWeeklyReview(db(), zone, COMPILE_AT)).toBe(true);
-    expect(await compileWeeklyReview(db(), zone, COMPILE_AT + 5 * 60_000)).toBe(false);
+    expect(await compileWeeklyReview(db(), zone, COMPILE_AT)).toEqual(expect.any(String));
+    expect(await compileWeeklyReview(db(), zone, COMPILE_AT + 5 * 60_000)).toBeNull();
     // A missed Monday is caught up on Tuesday, for the same week.
     const other = await oldTeam();
     expect(
@@ -367,7 +367,7 @@ describe("compiling", () => {
         { id: other.teamId, timezone: IST },
         ist("2026-12-08", "09:00"),
       ),
-    ).toBe(true);
+    ).toEqual(expect.any(String));
     expect((await reviewRow(other)).weekStart).toBe("2026-11-30");
     expect((await reviewRow(team)).weekStart).toBe("2026-11-30");
   });
@@ -378,9 +378,9 @@ describe("compiling", () => {
       .update(teams)
       .set({ createdAt: ist("2026-12-07", "00:05") })
       .where(eq(teams.id, team.teamId));
-    expect(await compileWeeklyReview(db(), { id: team.teamId, timezone: IST }, COMPILE_AT)).toBe(
-      false,
-    );
+    expect(
+      await compileWeeklyReview(db(), { id: team.teamId, timezone: IST }, COMPILE_AT),
+    ).toBeNull();
   });
 
   it("keeps a spell that started before the week, and one still going", () => {

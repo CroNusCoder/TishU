@@ -40,6 +40,9 @@ import { sendPushes } from "./push";
 import { runRepeatingTemplates } from "./templates";
 import { log, newRequestId, withRequestId } from "./lib/log";
 import { compileWeeklyReview } from "./lib/weekly-review";
+import { summaryEmail } from "./email/messages";
+import { emailReview } from "./email/review";
+import { clearOldEmailLog, mailerFor, sendEmail } from "./email/send";
 import { snapshotMap } from "./lib/map-history";
 import { liveRooms } from "./live/announce";
 
@@ -60,7 +63,7 @@ const SUMMARY_AT = "09:00";
 const NUDGE_AT = "19:00";
 const WINDOW_MS = 3 * HOUR_MS;
 
-type Team = { id: string; timezone: string; workingDays: unknown };
+type Team = { id: string; name: string; timezone: string; workingDays: unknown };
 
 /** When today's `time` started on the team's clock, if `now` is within the window after it. */
 function teamWindow(now: number, team: Team, time: string) {
@@ -293,20 +296,40 @@ async function sendSummaries(
   const today = zonedDay(now, team.timezone);
   const asked = budget.left;
 
-  const people = await db.all<{ id: string }>(sql`
-    SELECT m.id FROM members m
-    WHERE m.team_id = ${team.id} AND m.status = 'active' AND m.notify_summary = 1
-      AND ${notAway(today)}
-      AND EXISTS (
-        SELECT 1 FROM tasks t
-        WHERE t.assignee_id = m.id AND t.team_id = m.team_id AND t.status NOT IN ('submitted', 'done')
-          AND t.archived_at IS NULL AND t.due_at IS NOT NULL AND t.due_at <= ${endOfToday}
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM notifications n
-        WHERE n.member_id = m.id AND n.kind = 'summary' AND n.created_at >= ${since}
-      )
-    ORDER BY m.id
+  // Step 5.02: by notification, by email or both, as each person chose. Someone is done for the day once each way they
+  // chose has its row: a notification, or an email_log row (sent, failed or held back alike, so nothing is retried).
+  const mailOn = runtime.mailer ? 1 : 0;
+  const people = await db.all<{
+    id: string;
+    email: string | null;
+    wantsPush: number;
+    wantsEmail: number;
+    notified: number;
+    emailed: number;
+  }>(sql`
+    SELECT * FROM (
+      SELECT m.id, m.email,
+        m.notify_summary AS wantsPush,
+        (${mailOn} = 1 AND m.email_summary = 1 AND m.email IS NOT NULL) AS wantsEmail,
+        EXISTS (
+          SELECT 1 FROM notifications n
+          WHERE n.member_id = m.id AND n.kind = 'summary' AND n.created_at >= ${since}
+        ) AS notified,
+        EXISTS (
+          SELECT 1 FROM email_log e
+          WHERE e.member_id = m.id AND e.kind = 'summary' AND e.created_at >= ${since}
+        ) AS emailed
+      FROM members m
+      WHERE m.team_id = ${team.id} AND m.status = 'active'
+        AND ${notAway(today)}
+        AND EXISTS (
+          SELECT 1 FROM tasks t
+          WHERE t.assignee_id = m.id AND t.team_id = m.team_id AND t.status NOT IN ('submitted', 'done')
+            AND t.archived_at IS NULL AND t.due_at IS NOT NULL AND t.due_at <= ${endOfToday}
+        )
+    )
+    WHERE (wantsPush = 1 AND notified = 0) OR (wantsEmail = 1 AND emailed = 0)
+    ORDER BY id
     LIMIT ${asked}`);
 
   for (const person of people) {
@@ -337,17 +360,32 @@ async function sendSummaries(
     const more = today.length > 3 ? ` and ${today.length - 3} more` : "";
     const late = overdue > 0 ? `${list ? ". " : ""}${overdue} overdue` : "";
 
-    await notify(
-      runtime,
-      { teamId: team.id, actorId: null, memberIds: [person.id] },
-      {
-        kind: "summary",
-        title: today.length > 0 ? "Due today:" : "Overdue:",
-        body: `${list}${more}${late}`,
-        link: "/",
-      },
-      now,
-    );
+    const title = today.length > 0 ? "Due today:" : "Overdue:";
+    const body = `${list}${more}${late}`;
+    if (person.wantsPush === 1 && person.notified === 0) {
+      await notify(
+        runtime,
+        { teamId: team.id, actorId: null, memberIds: [person.id] },
+        { kind: "summary", title, body, link: "/" },
+        now,
+      );
+    }
+    if (runtime.mailer && person.wantsEmail === 1 && person.emailed === 0 && person.email) {
+      const { config, sender } = runtime.mailer;
+      await sendEmail(
+        db,
+        config,
+        sender,
+        {
+          teamId: team.id,
+          memberId: person.id,
+          to: person.email,
+          kind: "summary",
+          message: summaryEmail({ teamName: team.name, appOrigin: config.appOrigin, title, body }),
+        },
+        now,
+      );
+    }
     budget.left -= 1;
   }
   return people.length < asked;
@@ -503,6 +541,8 @@ async function runDaily(db: Db, now: number) {
   await sweepConnector(db, now);
   // Step 4.03: cached AI answers made more than six months ago.
   await clearOldAiAnswers(db, now);
+  // Step 5.02: the email log after a year. Its unsubscribe links stop working then too; the setting still turns it off.
+  await clearOldEmailLog(db, now);
   await saveRun(db, LAST_DAILY, now);
 }
 
@@ -517,7 +557,12 @@ export async function runCron(runtime: Runtime, now: number) {
 
   await sendDueReminders(runtime, now, budget);
   const allTeams = await db
-    .select({ id: teams.id, timezone: teams.timezone, workingDays: teams.workingDays })
+    .select({
+      id: teams.id,
+      name: teams.name,
+      timezone: teams.timezone,
+      workingDays: teams.workingDays,
+    })
     .from(teams)
     .orderBy(asc(teams.id));
   for (const team of allTeams) {
@@ -536,8 +581,12 @@ export async function runCron(runtime: Runtime, now: number) {
     await runTeamDay(runtime, team, now);
     // Step 3.02: last week's review, on the team's Monday (or the next day the cron runs, if Monday was missed).
     if (!(await doneToday(db, team, "review", now))) {
-      await compileWeeklyReview(db, team, now);
+      const reviewId = await compileWeeklyReview(db, team, now);
       await saveRun(db, jobName(team, "review"), now);
+      // Step 5.02: the people who publish it hear it's ready to check, if they asked for review emails.
+      if (reviewId && runtime.mailer) {
+        budget.left -= await emailReview(db, runtime.mailer, team, reviewId, "draft", now);
+      }
     }
     // Step 3.07: how each project stood when yesterday ended, for the map's history. A big team carries on next run.
     if (!(await doneToday(db, team, "snapshot", now)) && (await snapshotMap(db, team, now))) {
@@ -579,6 +628,7 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     waitUntil: (work) => ctx.waitUntil(work),
     sendLater: pushBatchSender(env),
     live: liveRooms(env),
+    mailer: mailerFor(env) ?? undefined,
   };
   // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(

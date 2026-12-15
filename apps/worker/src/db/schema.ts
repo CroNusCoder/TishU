@@ -117,6 +117,10 @@ export const members = sqliteTable(
     notifySummary: integer("notify_summary", { mode: "boolean" }).notNull().default(true),
     notifyDone: integer("notify_done", { mode: "boolean" }).notNull().default(true),
     notifyOverdue: integer("notify_overdue", { mode: "boolean" }).notNull().default(true),
+    /** Step 5.02: the daily summary by email too. Off until they turn it on. */
+    emailSummary: integer("email_summary", { mode: "boolean" }).notNull().default(false),
+    /** Step 5.02: an email when the weekly review is ready. Off until they turn it on. */
+    emailReview: integer("email_review", { mode: "boolean" }).notNull().default(false),
     /**
      * Step 2.09: the playbook whose tasks they get when they first sign in (a `templates` id). Cleared in the same
      * statement that claims it, so it fires once.
@@ -1211,3 +1215,39 @@ export const teamUpdates = sqliteTable(
   },
   (t) => [index("team_updates_team_month_idx").on(t.teamId, t.month)],
 );
+
+// Step 5.02: email. Addresses are kept only as SHA-256 hashes of the trimmed, lowercased address.
+
+/** One email we tried to send, and what became of it. The send limits count `sent` rows from the last day. */
+export const emailLog = sqliteTable(
+  "email_log",
+  {
+    id: id(),
+    teamId: text("team_id").references(() => teams.id, { onDelete: "set null" }),
+    memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
+    toHash: text("to_hash").notNull(),
+    kind: text("kind", { enum: ["invite", "summary", "weekly_review"] }).notNull(),
+    status: text("status", {
+      enum: ["sent", "failed", "suppressed", "limited", "bounced", "complained"],
+    }).notNull(),
+    /** The email service's id for it, so a bounce or complaint can find this row. */
+    providerId: text("provider_id"),
+    /** SHA-256 of this email's one-click unsubscribe token. Null on invites, which can't be turned off. */
+    unsubHash: text("unsub_hash"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("email_log_created_idx").on(t.createdAt),
+    index("email_log_team_created_idx").on(t.teamId, t.createdAt),
+    index("email_log_provider_idx").on(t.providerId),
+    index("email_log_member_kind_idx").on(t.memberId, t.kind, t.createdAt),
+    uniqueIndex("email_log_unsub_idx").on(t.unsubHash),
+  ],
+);
+
+/** Addresses we no longer email because they bounced for good or the person marked us as spam. */
+export const emailSuppressions = sqliteTable("email_suppressions", {
+  toHash: text("to_hash").primaryKey(),
+  reason: text("reason", { enum: ["bounced", "complained"] }).notNull(),
+  createdAt: createdAt(),
+});

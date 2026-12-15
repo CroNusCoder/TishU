@@ -44,6 +44,7 @@ export * from "./ai";
 export * from "./risk";
 export * from "./updates";
 export * from "./teams";
+export * from "./email";
 
 import { z } from "zod";
 

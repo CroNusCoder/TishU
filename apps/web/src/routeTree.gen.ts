@@ -25,6 +25,7 @@ import { Route as AppShippedRouteImport } from './routes/_app/shipped'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
+import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$token'
 import { Route as VerifyPublicIdRouteImport } from './routes/verify.$publicId'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin_.ai'
 import { Route as AppAdminProjectsRouteImport } from './routes/_app/admin_.projects'
@@ -141,6 +142,11 @@ const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
 const PHandleRoute = PHandleRouteImport.update({
   id: '/p/$handle',
   path: '/p/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeTokenRoute = UnsubscribeTokenRouteImport.update({
+  id: '/unsubscribe/$token',
+  path: '/unsubscribe/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyPublicIdRoute = VerifyPublicIdRouteImport.update({
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/projects': typeof AppAdminProjectsRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/': typeof AppIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
@@ -461,6 +469,7 @@ export interface FileRoutesById {
   '/_app/team': typeof AppTeamRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin_/ai': typeof AppAdminAiRoute
@@ -519,6 +528,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/oauth/authorize'
     | '/p/$handle'
+    | '/unsubscribe/$token'
     | '/verify/$publicId'
     | '/admin/ai'
     | '/admin/projects'
@@ -573,6 +583,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/oauth/authorize'
     | '/p/$handle'
+    | '/unsubscribe/$token'
     | '/verify/$publicId'
     | '/'
     | '/admin/ai'
@@ -629,6 +640,7 @@ export interface FileRouteTypes {
     | '/_app/team'
     | '/oauth/authorize'
     | '/p/$handle'
+    | '/unsubscribe/$token'
     | '/verify/$publicId'
     | '/_app/'
     | '/_app/admin_/ai'
@@ -676,6 +688,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PHandleRoute: typeof PHandleRoute
+  UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   VerifyPublicIdRoute: typeof VerifyPublicIdRoute
 }
 
@@ -791,6 +804,13 @@ declare module '@tanstack/react-router' {
       path: '/p/$handle'
       fullPath: '/p/$handle'
       preLoaderRoute: typeof PHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe/$token': {
+      id: '/unsubscribe/$token'
+      path: '/unsubscribe/$token'
+      fullPath: '/unsubscribe/$token'
+      preLoaderRoute: typeof UnsubscribeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify/$publicId': {
@@ -1172,6 +1192,7 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
+  UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   VerifyPublicIdRoute: VerifyPublicIdRoute,
 }
 export const routeTree = rootRouteImport

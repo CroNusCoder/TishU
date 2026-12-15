@@ -260,6 +260,13 @@
       "when": 1797300754842,
       "tag": "0036_misty_gamora",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797301941521,
+      "tag": "0037_flashy_moira_mactaggert",
+      "breakpoints": true
     }
   ]
 }

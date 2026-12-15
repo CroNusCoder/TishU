@@ -48,6 +48,7 @@ import { ai } from "./routes/ai";
 import { skillRoutes } from "./routes/skills";
 import { templates } from "./routes/templates";
 import { waitlist } from "./routes/waitlist";
+import { email, isEmailPublic } from "./routes/email";
 import { setup } from "./routes/setup";
 import { teamRoutes } from "./routes/teams";
 import { handleMcp } from "./connector/mcp";
@@ -129,7 +130,11 @@ const limitBody = bodyLimit({
 app.use("/api/*", (c, next) =>
   isFileUpload(c.req.method, c.req.path) ? next() : limitBody(c, next),
 );
-app.use("/api/*", (c, next) => (isOAuth(c.req.path) ? next() : writeGuard(c, next)));
+// Step 5.02: mail apps and the email service post to these, with no Origin and not always JSON. A token or a signature
+// is their proof instead.
+app.use("/api/*", (c, next) =>
+  isOAuth(c.req.path) || isEmailPublic(c.req.path) ? next() : writeGuard(c, next),
+);
 // After the origin check, before the session check: nothing is written while the app is read-only.
 app.use("/api/*", readOnlyGuard);
 const isPublic = (path: string) =>
@@ -140,6 +145,7 @@ const isPublic = (path: string) =>
   path === "/api/setup" ||
   path.startsWith("/api/setup/") ||
   path.startsWith("/api/clip/") ||
+  isEmailPublic(path) ||
   path.startsWith("/api/public/");
 app.use("/api/*", (c, next) =>
   isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
@@ -182,6 +188,7 @@ app.route("/api/handover", handover);
 app.route("/api/portfolio", portfolio);
 app.route("/api/public", publicPages);
 app.route("/api/waitlist", waitlist);
+app.route("/api/email", email);
 app.route("/api/oauth", oauth);
 app.route("/api/connector/consent", consent);
 app.route("/api/connector/apps", connectedApps);
@@ -268,10 +275,10 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
 
 /**
  * Step 2.11: verify pages are never indexed, and a portfolio only when its owner allows it. The page itself also says
- * so, but search engines read this header without running the app.
+ * so, but search engines read this header without running the app. Step 5.02: nor are unsubscribe links.
  */
 async function keepOutOfSearch(url: URL, env: Env, request: Request) {
-  if (url.pathname.startsWith("/verify/")) return true;
+  if (url.pathname.startsWith("/verify/") || url.pathname.startsWith("/unsubscribe/")) return true;
   const portfolio = /^\/p\/([^/]+)\/?$/.exec(url.pathname);
   if (!portfolio) return false;
   // Gate C: the lookup reads the database for a signed-out visitor, so it shares the public limit. Past it, the page

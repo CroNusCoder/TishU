@@ -51,6 +51,8 @@ me.get("/", async (c) => {
       overdue: member.notifyOverdue,
       quietHours: member.quietHours ?? DEFAULT_QUIET_HOURS,
       preferredLanguage: preferredLanguageOf(member, team),
+      emailSummary: member.emailSummary,
+      emailReview: member.emailReview,
     },
   });
 });
@@ -72,6 +74,8 @@ me.patch("/preferences", async (c) => {
       ...(body.overdue !== undefined && { notifyOverdue: body.overdue }),
       ...(body.quietHours !== undefined && { quietHours: body.quietHours }),
       ...(body.preferredLanguage !== undefined && { preferredLanguage: body.preferredLanguage }),
+      ...(body.emailSummary !== undefined && { emailSummary: body.emailSummary }),
+      ...(body.emailReview !== undefined && { emailReview: body.emailReview }),
     })
     .where(and(eq(members.id, member.id), eq(members.teamId, team.id)));
   return c.json({ ok: true });

@@ -14,6 +14,9 @@ export type AuthContext = {
     notifySummary: boolean;
     notifyDone: boolean;
     notifyOverdue: boolean;
+    /** Step 5.02. */
+    emailSummary: boolean;
+    emailReview: boolean;
     /** Step 4.03. */
     preferredLanguage: string | null;
   };

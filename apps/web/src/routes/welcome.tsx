@@ -1,8 +1,8 @@
-import { formatIstDay, isManager, ROLE_LABELS } from "@tishu/shared";
+import { formatZonedDay, isManager, ROLE_LABELS } from "@tishu/shared";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { AuthLayout } from "@/components/AuthLayout";
 import { PushCard } from "@/components/PushCard";
-import { meQuery, useMe } from "@/lib/me";
+import { meQuery, useMe, useTeamTimeZone } from "@/lib/me";
 
 const bigButton =
   "flex min-h-[54px] cursor-pointer items-center justify-center rounded-lg bg-button hover:bg-button-hover text-[16px] font-semibold text-button-foreground no-underline hover:text-button-foreground";
@@ -10,10 +10,11 @@ const bigButton =
 /** After a first sign-in that joined a team (step 1.06): what they can see, notifications, then their tasks. */
 function Welcome() {
   const me = useMe();
+  const timeZone = useTeamTimeZone();
   if (!me) return null;
   const { member, team, projects } = me;
   const firstName = member.name.split(/\s+/)[0] ?? member.name;
-  const until = member.endsOn ? ` until ${formatIstDay(member.endsOn)}` : "";
+  const until = member.endsOn ? ` until ${formatZonedDay(member.endsOn, timeZone)}` : "";
 
   return (
     <AuthLayout>

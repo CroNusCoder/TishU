@@ -26,6 +26,10 @@ export const preferencesSchema = z.object({
   quietHours: quietHoursSchema,
   /** Step 4.03: the language they'd rather read guides in, from the team's list. Null: as written. */
   preferredLanguage: languageCodeSchema.nullable(),
+  /** Step 5.02: the daily summary by email too. Off until they turn it on. */
+  emailSummary: z.boolean(),
+  /** Step 5.02: an email when last week's review is ready. Off until they turn it on. */
+  emailReview: z.boolean(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

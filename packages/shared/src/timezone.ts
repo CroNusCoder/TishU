@@ -214,6 +214,23 @@ function displayParts(ms: number, timeZone: string) {
   return Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, p.value]));
 }
 
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** `31 Jan 2027` in `timeZone`. */
+export function formatZonedDay(ms: number, timeZone: string) {
+  let format = dayFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    dayFormats.set(timeZone, format);
+  }
+  return format.format(ms);
+}
+
 /** `Mon 2 Nov` in `timeZone`. */
 export function formatZonedWeekdayDay(ms: number, timeZone: string) {
   const parts = displayParts(ms, timeZone);

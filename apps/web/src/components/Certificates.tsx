@@ -911,7 +911,7 @@ const publicVerifyQuery = (publicId: string) => ({
   retry: false,
 });
 
-function PublicFrame({ children }: { children: ReactNode }) {
+export function PublicFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center bg-background px-5 py-10 text-foreground">
       <main className="flex w-full max-w-md flex-1 flex-col gap-5">{children}</main>

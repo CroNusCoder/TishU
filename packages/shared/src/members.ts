@@ -87,6 +87,8 @@ export const listMembersResponseSchema = z.object({
   youId: z.string(),
   yourRole: roleSchema,
   members: z.array(memberSummarySchema),
+  /** Step 5.02: whether this deployment sends email. When it does, invites go by themselves and can be sent again. */
+  emailOn: z.boolean(),
 });
 export type ListMembersResponse = z.infer<typeof listMembersResponseSchema>;
 
@@ -96,7 +98,11 @@ export const memberOptionsResponseSchema = z.object({
   projects: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
-export const memberResponseSchema = z.object({ member: memberSummarySchema });
+export const memberResponseSchema = z.object({
+  member: memberSummarySchema,
+  /** Step 5.02, on adding someone: true when the invite went by email, false when it couldn't. Absent with email off. */
+  emailed: z.boolean().optional(),
+});
 export type MemberResponse = z.infer<typeof memberResponseSchema>;
 
 /** The message an admin copies to someone they add: the app's address and which Google account to use. */

@@ -1,3 +1,4 @@
+import type { Mailer } from "./email/send";
 import type { NotificationKind } from "@tishu/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { ulid } from "ulid";
@@ -34,6 +35,8 @@ export type Runtime = {
    * API's own middleware (live/announce.ts), so its runtime leaves this out.
    */
   live?: LiveRooms;
+  /** Step 5.02: set only for the cron, and only where email is set up. Summaries and review emails go through it. */
+  mailer?: Mailer;
 };
 
 export const runtimeFor = (c: {
