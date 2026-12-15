@@ -68,7 +68,7 @@ export function SentenceDraft({
 
   return (
     <section
-      aria-label="Describe it in a sentence"
+      aria-label="Fill in from a sentence"
       className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
     >
       <label htmlFor="task-sentence" className={fieldLabel}>
