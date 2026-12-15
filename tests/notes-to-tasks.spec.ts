@@ -148,7 +148,9 @@ test.describe("tasks from notes", () => {
     expect(writes).toEqual(["/api/tasks", "/api/decisions"]);
 
     await page.getByRole("link", { name: "Go to tasks" }).click();
-    await expect(page.getByText(`Fix the Safari sign-in bug ${stamp}`).first()).toBeVisible();
+    // The phone list is in the page too, hidden at this width, so look in the laptop list.
+    const list = page.getByTestId("tasks-laptop");
+    await expect(list.getByText(`Fix the Safari sign-in bug ${stamp}`)).toBeVisible();
     await expect(page.getByText(`Look at the slow search page ${stamp}`)).toHaveCount(0);
   });
 
