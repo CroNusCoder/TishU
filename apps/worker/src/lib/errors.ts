@@ -149,6 +149,13 @@ const MESSAGES: Record<string, string> = {
     "This template is too long for the gallery. Shorten its steps or guides and try again.",
   operator_gallery_wrong_status:
     "Someone already dealt with this one. Reload to see where it stands.",
+  // Hiring (step 5.12).
+  trial_needs_project: "Pick a project for the trial task to go in.",
+  too_many_openings: "Your team has 20 open openings. Close one before opening another.",
+  no_trial_task:
+    "This opening has no trial task set up. Pick a template and a project for it first.",
+  no_trial_pass: "Sign in with the address you applied with to see your trial task.",
+  trial_not_created: "The trial task couldn't be made. Try again in a moment.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

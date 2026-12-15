@@ -516,6 +516,63 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "public",
     rule: "approved only or 404; adds one to a count",
   },
+  // Step 5.12: hiring. test/hiring.test.ts checks the applicant reaches one task and nothing else.
+  "GET /api/public/openings/:publicId": {
+    access: "public",
+    rule: "128-bit public id; open openings only or 404; the team's name and nothing else of it",
+  },
+  "POST /api/public/openings/:publicId/apply": {
+    access: "public",
+    rule: "per-IP and per-opening limits in D1; honeypot; consent required; Zod body; same answer every time",
+  },
+  "GET /api/trial": {
+    access: "public",
+    rule: "the trial pass (hashed, 12 hours); only applications under that verified address; one task each",
+  },
+  "POST /api/trial/:applicantId/submit": {
+    access: "public",
+    rule: "the trial pass; only an application under that address or 404; Zod body",
+  },
+  "POST /api/trial/signout": {
+    access: "public",
+    rule: "ends only the pass it was sent with",
+  },
+  "ALL /api/hiring/*": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404, before any hiring route',
+  },
+  "GET /api/hiring/openings": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; own team only',
+  },
+  "POST /api/hiring/openings": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; template and project in team; 20 open per team',
+  },
+  "PATCH /api/hiring/openings/:id": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; opening in team or 404',
+  },
+  "GET /api/hiring/openings/:id/applicants": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; opening in team or 404',
+  },
+  "POST /api/hiring/applicants/:id/trial": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; applicant in team or 404; new only',
+  },
+  "POST /api/hiring/applicants/:id/accept": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; applicant in team or 404; the "Add person" checks',
+  },
+  "POST /api/hiring/applicants/:id/decline": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; applicant in team or 404',
+  },
+  "DELETE /api/hiring/applicants/:id": {
+    access: "session",
+    rule: 'can("manage_hiring") or 404; applicant in team or 404; not accepted ones',
+  },
   "POST /api/gallery/preview": {
     access: "session",
     rule: 'can("submit_to_gallery") or 404; template in team or 404; returns the scrubbed copy',

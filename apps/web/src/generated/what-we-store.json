@@ -207,6 +207,23 @@
     },
     {
       "group": "Your team's work",
+      "table": "applicants",
+      "what": "People who applied to an opening: their name, email, answers and where their application stands.",
+      "kept": "90 days after they applied, then deleted automatically, unless they joined the team. Deleting an application removes it at once.",
+      "fields": [
+        "opening_id",
+        "name",
+        "email",
+        "answers",
+        "status",
+        "trial_task_id",
+        "member_id",
+        "created_at",
+        "decided_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
       "table": "attachments",
       "what": "Files attached to tasks and submissions: name, size, type and who uploaded them. The file itself is in file storage.",
       "kept": "Until the team is deleted, or until it is removed by hand.",
@@ -431,6 +448,23 @@
       "fields": [
         "comment_id",
         "member_id"
+      ]
+    },
+    {
+      "group": "Your team's work",
+      "table": "openings",
+      "what": "Job openings: the title, description and questions shown on the public page, and which template and project the trial task comes from.",
+      "kept": "Until the team is deleted, or until it is removed by hand.",
+      "fields": [
+        "public_id",
+        "title",
+        "description_md",
+        "questions",
+        "trial_template_id",
+        "project_id",
+        "open",
+        "created_by",
+        "created_at"
       ]
     },
     {
@@ -721,6 +755,24 @@
     },
     {
       "group": "Your team's work",
+      "table": "trial_submissions",
+      "what": "What applicants handed in for their trial task, and the reviewer's answer.",
+      "kept": "Deleted with the application.",
+      "fields": [
+        "applicant_id",
+        "task_id",
+        "note_md",
+        "links",
+        "round",
+        "created_at",
+        "decision",
+        "review_note_md",
+        "reviewer_id",
+        "reviewed_at"
+      ]
+    },
+    {
+      "group": "Your team's work",
       "table": "weekly_reviews",
       "what": "Weekly reviews: the week's numbers and the notes added to them.",
       "kept": "Until the team is deleted, or until it is removed by hand.",
@@ -873,6 +925,18 @@
         "email",
         "created_at",
         "last_used_at"
+      ]
+    },
+    {
+      "group": "Sign-in and security",
+      "table": "trial_passes",
+      "what": "A short-lived pass that lets an applicant see their trial task after signing in, stored only as a fingerprint.",
+      "kept": "Until it expires, 12 hours after signing in.",
+      "fields": [
+        "user_id",
+        "token_hash",
+        "expires_at",
+        "created_at"
       ]
     },
     {

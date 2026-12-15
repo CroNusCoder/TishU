@@ -24,6 +24,8 @@ import { announceChanges } from "./live/announce";
 import { certificates, findPortfolio, portfolio, publicPages } from "./routes/certificates";
 import { sharedBranch, shareLinkRoutes } from "./routes/share-links";
 import { gallery, galleryList, galleryReport, galleryTemplate } from "./routes/gallery";
+import { applyToOpening, hiring, publicOpening } from "./routes/hiring";
+import { trial } from "./routes/trial";
 import { handover } from "./routes/handover";
 import { decisionRoutes } from "./routes/decisions";
 import { shippedRoutes } from "./routes/shipped";
@@ -169,6 +171,9 @@ const isPublic = (path: string) =>
   // Step 5.01: needs the setup grant, which only routes/setup.ts reads.
   path === "/api/setup" ||
   path.startsWith("/api/setup/") ||
+  // Step 5.12: needs the trial pass, which only routes/trial.ts reads.
+  path === "/api/trial" ||
+  path.startsWith("/api/trial/") ||
   path.startsWith("/api/clip/") ||
   isEmailPublic(path) ||
   isBillingPublic(path) ||
@@ -237,9 +242,14 @@ app.get("/api/public/share/:token", sharedBranch);
 app.get("/api/public/gallery", galleryList);
 app.get("/api/public/gallery/:publicId", galleryTemplate);
 app.post("/api/public/gallery/:publicId/report", galleryReport);
+// Step 5.12: an opening's public page and form. Rate limited twice and with a honeypot.
+app.get("/api/public/openings/:publicId", publicOpening);
+app.post("/api/public/openings/:publicId/apply", applyToOpening);
 app.route("/api/public", publicPages);
 app.route("/api/share-links", shareLinkRoutes);
 app.route("/api/gallery", gallery);
+app.route("/api/hiring", hiring);
+app.route("/api/trial", trial);
 app.route("/api/waitlist", waitlist);
 app.route("/api/email", email);
 app.route("/api/billing", billing);
@@ -340,7 +350,10 @@ async function keepOutOfSearch(url: URL, env: Env, request: Request) {
   if (
     url.pathname.startsWith("/verify/") ||
     url.pathname.startsWith("/unsubscribe/") ||
-    url.pathname.startsWith("/s/")
+    url.pathname.startsWith("/s/") ||
+    // Step 5.12: an opening is shared by its link, and an applicant's trial page is theirs alone.
+    url.pathname.startsWith("/jobs/") ||
+    url.pathname === "/trial"
   ) {
     return true;
   }

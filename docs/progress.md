@@ -90,7 +90,7 @@ File: `docs/phases/phase-5-product.md`
 - [x] 5.09 · Scale check (the staging run with 300 teams is the founder's: docs/scale.md)
 - [x] 5.10 · Share links and guests
 - [x] 5.11 · Public template gallery
-- [ ] 5.12 · Hiring pipeline with trial tasks
+- [x] 5.12 · Hiring pipeline with trial tasks
 - [ ] Gate E · Ready for strangers and payments
 
 ## Phase 6 — Integrations

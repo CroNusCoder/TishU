@@ -82,6 +82,11 @@ export const queryKeys = {
   galleryTemplate: (publicId: string) => ["public", "gallery-template", publicId] as const,
   /** Step 5.11: what this team has sent to the gallery. */
   gallerySubmissions: ["gallery", "mine"] as const,
+  /** Step 5.12: hiring. */
+  openings: ["openings"] as const,
+  applicants: (openingId: string) => ["openings", openingId, "applicants"] as const,
+  publicOpening: (publicId: string) => ["public", "opening", publicId] as const,
+  trial: ["trial"] as const,
   tasksWithSkill: (scope: "mine" | "everyone", skillId: string) =>
     ["tasks", scope, "skill", skillId] as const,
 } as const;

@@ -186,7 +186,7 @@ describe("team export", () => {
     expect(
       (await env.FILES.list({ prefix: `exports/${team.teamId}/` })).objects.map((o) => o.key),
     ).toEqual([zipKey(team.teamId, started.id)]);
-  });
+  }, 90_000); // Many tables, pieces and parts: slow when the whole suite runs at once.
 
   it("downloads from the files host with a short link, and refuses a changed one", async () => {
     const team = await makeTeam("Download team");

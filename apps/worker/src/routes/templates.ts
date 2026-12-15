@@ -311,5 +311,5 @@ templates.post("/:id/use", async (c) => {
     },
     now,
   );
-  return c.json(result, 201);
+  return c.json({ created: result.created, unassigned: result.unassigned }, 201);
 });

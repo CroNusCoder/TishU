@@ -271,6 +271,7 @@ export async function createTasksFrom(
 
   return {
     created: rows.length,
+    taskIds: rows.map((row) => row.id),
     unassigned: rows.filter((row, index) => row.assigneeId === null && Boolean(wantedBy[index]))
       .length,
   };

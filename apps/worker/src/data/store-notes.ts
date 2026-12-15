@@ -190,6 +190,21 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     what: "Templates your team sent to the public gallery: the public copy made when it was sent, with people, projects, the team, links and contact details taken out, whether an operator approved it, and how often it was used or reported.",
     kept: "With the team. Withdrawing one takes it off the gallery at once; it is deleted with the team.",
   },
+  openings: {
+    group: "Your team's work",
+    what: "Job openings: the title, description and questions shown on the public page, and which template and project the trial task comes from.",
+    kept: WITH_TEAM,
+  },
+  applicants: {
+    group: "Your team's work",
+    what: "People who applied to an opening: their name, email, answers and where their application stands.",
+    kept: "90 days after they applied, then deleted automatically, unless they joined the team. Deleting an application removes it at once.",
+  },
+  trial_submissions: {
+    group: "Your team's work",
+    what: "What applicants handed in for their trial task, and the reviewer's answer.",
+    kept: "Deleted with the application.",
+  },
   map_snapshots: {
     group: "Your team's work",
     what: "Each project's daily counts of open, late and done tasks, for the map's history.",
@@ -251,6 +266,11 @@ export const STORE_NOTES: Record<string, StoreNote> = {
     group: "Sign-in and security",
     what: "A short-lived pass to set up a new team after signing in.",
     kept: "Until it is used or expires.",
+  },
+  trial_passes: {
+    group: "Sign-in and security",
+    what: "A short-lived pass that lets an applicant see their trial task after signing in, stored only as a fingerprint.",
+    kept: "Until it expires, 12 hours after signing in.",
   },
   email_codes: {
     group: "Sign-in and security",

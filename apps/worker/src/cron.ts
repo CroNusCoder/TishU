@@ -18,6 +18,8 @@ import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
 import { clearOldEmailCodes } from "./auth/email-code";
 import { clearOldSetupGrants } from "./auth/setup-grant";
+import { clearOldTrialPasses } from "./auth/trial-pass";
+import { deleteExpiredApplicants } from "./lib/trials";
 import { clearOldOperatorSessions } from "./operator/session";
 import { type Db, getDb } from "./db/client";
 import {
@@ -565,6 +567,11 @@ async function runDaily(db: Db, now: number) {
   await clearOldEmailLog(db, now);
   // Step 5.03: sign-in codes a day after they ran out.
   await clearOldEmailCodes(db, now);
+  // Step 5.12: trial passes that ran out, and applicants who didn't join, past the retention period.
+  await clearOldTrialPasses(db, now);
+  for (let batch = 0; batch < 20; batch++) {
+    if ((await deleteExpiredApplicants(db, now)) < 50) break;
+  }
   await saveRun(db, LAST_DAILY, now);
 }
 

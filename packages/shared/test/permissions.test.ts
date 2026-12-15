@@ -521,6 +521,11 @@ const CASES: Case[] = [
     "sending a template to the public gallery",
   ),
   ...all(
+    "manage_hiring",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "openings, applicants and trials",
+  ),
+  ...all(
     "see_map_overlays",
     { owner: T, admin: T, lead: T, member: T, guest: F },
     "the map overlays",

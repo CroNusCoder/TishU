@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   ALERT_NAMES,
+  APPLICANT_STATUSES,
   EMAIL_KINDS,
   GALLERY_CATEGORIES,
   GALLERY_STATUSES,
@@ -1237,6 +1238,110 @@ export const galleryTemplates = sqliteTable(
     uniqueIndex("gallery_templates_public_idx").on(t.publicId),
     index("gallery_templates_status_idx").on(t.status, t.category),
     index("gallery_templates_team_idx").on(t.teamId),
+  ],
+);
+
+/** Step 5.12: a job opening with a public page and form. */
+export const openings = sqliteTable(
+  "openings",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** 16 random bytes: the public address. */
+    publicId: text("public_id").notNull(),
+    title: text("title").notNull(),
+    descriptionMd: text("description_md").notNull().default(""),
+    questions: text("questions", { mode: "json" }).notNull().$type<string[]>(),
+    /** The template whose first step becomes each applicant's trial task, and the project it goes in. */
+    trialTemplateId: text("trial_template_id").references(() => templates.id, {
+      onDelete: "set null",
+    }),
+    projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+    open: integer("open", { mode: "boolean" }).notNull().default(true),
+    createdBy: text("created_by").references(() => members.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("openings_public_idx").on(t.publicId),
+    index("openings_team_idx").on(t.teamId),
+  ],
+);
+
+/**
+ * Step 5.12: someone who applied. Not a member: they never get a session. Deleted after the retention period unless
+ * they were accepted, by the cron.
+ */
+export const applicants = sqliteTable(
+  "applicants",
+  {
+    id: id(),
+    teamId: teamId(),
+    openingId: text("opening_id")
+      .notNull()
+      .references(() => openings.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Lower case. Matched against the verified address of whoever signs in for a trial. */
+    email: text("email").notNull(),
+    answers: text("answers", { mode: "json" })
+      .notNull()
+      .$type<{ question: string; answer: string }[]>(),
+    status: text("status", { enum: APPLICANT_STATUSES }).notNull().default("new"),
+    /** No foreign key: the task is deleted with the applicant, by the code that deletes them. */
+    trialTaskId: text("trial_task_id"),
+    /** Set on "Accept": the member they became. They are then kept. */
+    memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    decidedAt: integer("decided_at"),
+  },
+  (t) => [
+    uniqueIndex("applicants_opening_email_idx").on(t.openingId, t.email),
+    index("applicants_team_idx").on(t.teamId, t.openingId, t.createdAt),
+    index("applicants_email_status_idx").on(t.email, t.status),
+    index("applicants_created_idx").on(t.createdAt),
+    index("applicants_trial_task_idx").on(t.trialTaskId),
+  ],
+);
+
+/** Step 5.12: an applicant's hand-in of their trial task, and the reviewer's answer. */
+export const trialSubmissions = sqliteTable(
+  "trial_submissions",
+  {
+    id: id(),
+    teamId: teamId(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => applicants.id, { onDelete: "cascade" }),
+    taskId: text("task_id").notNull(),
+    noteMd: text("note_md").notNull().default(""),
+    links: text("links", { mode: "json" }).$type<string[]>().notNull(),
+    round: integer("round").notNull(),
+    createdAt: createdAt(),
+    decision: text("decision", { enum: ["approved", "changes_requested"] }),
+    reviewNoteMd: text("review_note_md"),
+    reviewerId: text("reviewer_id").references(() => members.id, { onDelete: "set null" }),
+    reviewedAt: integer("reviewed_at"),
+  },
+  (t) => [uniqueIndex("trial_submissions_applicant_round_idx").on(t.applicantId, t.round)],
+);
+
+/**
+ * Step 5.12: a verified account whose address matches an applicant on trial. Like a setup grant it reaches only its own
+ * path, /api/trial, and is stored as a SHA-256 hash.
+ */
+export const trialPasses = sqliteTable(
+  "trial_passes",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("trial_passes_token_idx").on(t.tokenHash),
+    index("trial_passes_expires_idx").on(t.expiresAt),
   ],
 );
 

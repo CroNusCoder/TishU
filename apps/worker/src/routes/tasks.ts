@@ -69,6 +69,7 @@ import {
   resolveSkillRefs,
 } from "../lib/skills";
 import { loadTaskReview, mayReview, maySubmit, moverFor } from "../lib/review";
+import { reviewTrial, trialApplicantOf } from "../lib/trial-review";
 import { nextTaskNumber } from "../lib/task-numbers";
 import { isOpen } from "../lib/open-tasks";
 import {
@@ -904,6 +905,9 @@ tasks.post("/:id/review", async (c) => {
 
   if (!mayReview(actor, task)) throw apiError(403, "forbidden");
   if (task.status !== "submitted") throw apiError(409, "status_not_allowed");
+  // Step 5.12: an applicant's trial. The answer goes on their hand-in, and they're emailed to come and read it.
+  const applicant = await trialApplicantOf(db, auth.team.id, task.id);
+  if (applicant) return c.json(await reviewTrial(c, auth, task, applicant, body, now));
   const [latest] = await db
     .select({ id: submissions.id, round: submissions.round })
     .from(submissions)
