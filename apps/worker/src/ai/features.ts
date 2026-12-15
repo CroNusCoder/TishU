@@ -24,8 +24,9 @@ export const AI_FEATURE_SETTINGS: Record<AiFeature, AiFeatureSettings> = {
     timeoutMs: 20_000,
     perDay: 60,
   },
-  explain: { tier: "fast", effort: "low", maxTokens: 4_000, timeoutMs: 20_000, perDay: 40 },
-  translate: { tier: "fast", effort: "low", maxTokens: 8_000, timeoutMs: 30_000, perDay: 40 },
+  // Step 4.03: a source can be 24,000 characters, and Indian scripts take several times the tokens of English.
+  explain: { tier: "fast", effort: "low", maxTokens: 8_000, timeoutMs: 45_000, perDay: 40 },
+  translate: { tier: "fast", effort: "low", maxTokens: 24_000, timeoutMs: 90_000, perDay: 40 },
   notes_to_tasks: {
     tier: "smart",
     effort: "medium",

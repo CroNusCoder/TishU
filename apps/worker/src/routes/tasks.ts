@@ -73,7 +73,7 @@ import { log } from "../lib/log";
 const MAX_COMMENTS = 500;
 
 /** The task, only if this member may see it. "Doesn't exist" and "not yours" are the same 404, so ids can't be probed. */
-async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
+export async function findVisibleTask(db: Db, auth: AuthContext, rawId: string) {
   const [task] = await db
     .select()
     .from(tasksTable)

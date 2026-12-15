@@ -76,7 +76,7 @@ function selectSummaries(db: Db) {
 }
 
 /** The guide, only if they may read it. "Doesn't exist" and "not yours" are the same 404 (fixed decision 5). */
-async function findReadableGuide(db: Db, auth: AuthContext, rawId: string) {
+export async function findReadableGuide(db: Db, auth: AuthContext, rawId: string) {
   const id = idSchema.safeParse(rawId);
   if (!id.success) throw apiError(404, "not_found");
   const [guide] = await db

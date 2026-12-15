@@ -11,6 +11,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { BackIcon } from "@/components/icons";
 import { Markdown } from "@/components/Markdown";
+import { RewriteBar, RewriteResult, useRewrite } from "@/components/AiRewrite";
 import { ListSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { guideProse, guideQuery, invalidateGuides } from "@/lib/guides";
@@ -26,6 +27,8 @@ export function GuideDetail({ id }: { id: string }) {
   const timeZone = useTeamTimeZone();
   const query = useQuery(guideQuery(id));
   const guide = query.data;
+  // Step 4.03: guides are where a reading language helps most, so "Read in …" comes first.
+  const rewrite = useRewrite({ kind: "guide", id });
   // An old version to read before restoring it.
   const [viewing, setViewing] = useState<number | null>(null);
   const old = useQuery({
@@ -97,7 +100,11 @@ export function GuideDetail({ id }: { id: string }) {
             </div>
           </div>
 
+          <RewriteBar rewrite={rewrite} />
+          <RewriteResult rewrite={rewrite} />
+
           <article
+            hidden={rewrite.shown !== null}
             data-testid="guide-body"
             className="rounded-lg border border-border bg-card p-4 break-words"
           >

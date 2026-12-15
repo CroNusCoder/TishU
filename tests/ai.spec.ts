@@ -113,7 +113,7 @@ test.describe("AI use", () => {
       await page.goto("/admin/ai");
       await expect(page).not.toHaveURL(/\/admin\/ai/);
       const status = await (await page.request.get("/api/ai/status")).json();
-      expect(status).toEqual({ available: false, reason: "off" });
+      expect(status).toEqual({ available: false, reason: "off", languages: [] });
     } finally {
       await context.close();
     }

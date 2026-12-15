@@ -17,6 +17,9 @@ import {
   type UpdateSettingsRequest,
   WEEKDAY_LABELS,
   WEEKDAY_ORDER,
+  type LanguageCode,
+  languageCodeSchema,
+  languageLabel,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -27,6 +30,7 @@ import { PushCard } from "@/components/PushCard";
 import { ListSkeleton } from "@/components/Skeleton";
 import { SkillGrid, skillMapQuery, TopSkills } from "@/components/Skills";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { aiStatusQuery } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { managesSomeProject, useCan, useMe } from "@/lib/me";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -347,6 +351,47 @@ function BranchLinks() {
   );
 }
 
+/** Step 4.03: the language guides and tasks are offered in first. Only shown when the team has AI on. */
+function ReadingLanguage({
+  value,
+  onChange,
+  className,
+  select,
+}: {
+  value: LanguageCode | null;
+  onChange: (value: LanguageCode | null) => void;
+  className: string;
+  select: string;
+}) {
+  const status = useQuery(aiStatusQuery).data;
+  if (!status?.available) return null;
+  return (
+    <label className={className}>
+      <span className="flex flex-col">
+        Reading language
+        <span className="text-sm text-muted-foreground">
+          Offered first on guides and tasks, as an AI translation.
+        </span>
+      </span>
+      <select
+        value={value ?? ""}
+        onChange={(e) => {
+          const parsed = languageCodeSchema.safeParse(e.target.value);
+          onChange(parsed.success ? parsed.data : null);
+        }}
+        className={select}
+      >
+        <option value="">As written</option>
+        {status.languages.map((code) => (
+          <option key={code} value={code}>
+            {languageLabel(code)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function PreferencesCard() {
   const queryClient = useQueryClient();
   const preferences = useMe()?.preferences;
@@ -427,6 +472,12 @@ function PreferencesCard() {
           />
         </span>
       </div>
+      <ReadingLanguage
+        value={preferences.preferredLanguage}
+        onChange={(preferredLanguage) => update.mutate({ preferredLanguage })}
+        className={`${toggleRow} flex-wrap py-2`}
+        select={time}
+      />
       {update.isError && (
         <ErrorNote
           error={update.error}

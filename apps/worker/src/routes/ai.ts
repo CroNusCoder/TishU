@@ -1,6 +1,12 @@
 import {
   type AiOverviewResponse,
+  type AiRewriteResponse,
   type AiStatusResponse,
+  type AiTarget,
+  explainRequestSchema,
+  type LanguageCode,
+  readTeamLanguages,
+  translateRequestSchema,
   MICROS_PER_USD,
   type TaskDraftResponse,
   taskDraftRequestSchema,
@@ -10,7 +16,20 @@ import {
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, sum, count } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import { aiBlockedReason, aiUnavailableError, askAi } from "../ai/client";
+import { type AiPrompt, aiBlockedReason, aiUnavailableError, askAi } from "../ai/client";
+import {
+  EXPLAIN_PROMPT,
+  EXPLAIN_TASK,
+  fitSource,
+  guideSource,
+  protect,
+  restore,
+  rewriteAnswerSchema,
+  rewriteHash,
+  taskSource,
+  TRANSLATE_PROMPT,
+  translateTask,
+} from "../ai/rewrite";
 import {
   type DraftChoices,
   draftInput,
@@ -22,9 +41,21 @@ import {
 import { aiConfig, defaultBudgetMicros, teamBudgetMicros } from "../ai/config";
 import { allowed, requireCan } from "../auth/permissions";
 import { getDb } from "../db/client";
-import { aiUsage, auditLog, members, projects, skills, teams } from "../db/schema";
+import {
+  aiCache,
+  aiUsage,
+  auditLog,
+  checklistItems,
+  members,
+  projects,
+  skills,
+  teams,
+} from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
-import type { AppEnv } from "../types";
+import type { AppEnv, AuthContext } from "../types";
+import type { Db } from "../db/client";
+import { findReadableGuide } from "./guides";
+import { findVisibleTask } from "./tasks";
 
 /** Step 4.01: the team's AI switch, budget and this month's use. */
 export const ai = new Hono<AppEnv>();
@@ -33,7 +64,7 @@ export const ai = new Hono<AppEnv>();
 ai.get("/status", async (c) => {
   const auth = c.var.auth;
   if (!(await allowed(auth, "use_ai"))) {
-    return c.json<AiStatusResponse>({ available: false, reason: "off" });
+    return c.json<AiStatusResponse>({ available: false, reason: "off", languages: [] });
   }
   const reason = await aiBlockedReason(
     getDb(c.env),
@@ -45,6 +76,7 @@ ai.get("/status", async (c) => {
   return c.json<AiStatusResponse>({
     available: reason === null,
     reason: reason === "daily_limit" ? null : reason,
+    languages: readTeamLanguages(auth.team.aiLanguages),
   });
 });
 
@@ -109,6 +141,7 @@ ai.get("/", requireCan("see_ai_usage"), async (c) => {
       costMicros: zero(row.costMicros),
     })),
     canManage: await allowed(auth, "manage_ai"),
+    languages: readTeamLanguages(current.aiLanguages),
   });
 });
 
@@ -132,6 +165,7 @@ ai.patch("/", requireCan("manage_ai"), async (c) => {
       .set({
         ...(body.enabled === undefined ? {} : { aiEnabled: body.enabled }),
         ...(budgetMicros === undefined ? {} : { aiMonthlyBudgetMicros: budgetMicros }),
+        ...(body.languages === undefined ? {} : { aiLanguages: body.languages }),
         changedAt: now,
       })
       .where(eq(teams.id, current.id)),
@@ -217,4 +251,96 @@ ai.post("/task-draft", requireCan("use_ai"), async (c) => {
   return c.json<TaskDraftResponse>({
     draft: resolveDraft(result.value, sentence, refs, choices, team.timezone, now),
   });
+});
+
+/** Step 4.03: the text of a task or a guide this person may read, as one markdown document. Otherwise 404. */
+async function loadSource(db: Db, auth: AuthContext, target: AiTarget) {
+  if (target.kind === "guide") return guideSource(await findReadableGuide(db, auth, target.id));
+  const task = await findVisibleTask(db, auth, target.id);
+  const items = await db
+    .select({ label: checklistItems.label })
+    .from(checklistItems)
+    .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, auth.team.id)))
+    .orderBy(asc(checklistItems.sort), asc(checklistItems.id));
+  return taskSource({
+    title: task.title,
+    details: task.details,
+    doneExample: task.doneExampleMd,
+    checklist: items.map((item) => item.label),
+  });
+}
+
+/**
+ * Step 4.03: a rewrite of a task or guide, from the cache when this exact content was done before. A cached answer
+ * costs nothing, so it's served even when the month's budget is used up; the switches still apply.
+ */
+async function rewrite(
+  c: { env: AppEnv["Bindings"]; var: { auth: AuthContext } },
+  target: AiTarget,
+  feature: "explain" | "translate",
+  language: LanguageCode | null,
+): Promise<AiRewriteResponse> {
+  const auth = c.var.auth;
+  if (!aiConfig(c.env)) throw aiUnavailableError("off");
+  if (!auth.team.aiEnabled) throw aiUnavailableError("team_off");
+  const db = getDb(c.env);
+  const source = fitSource(await loadSource(db, auth, target));
+  const prompt: AiPrompt = feature === "explain" ? EXPLAIN_PROMPT : TRANSLATE_PROMPT;
+  const hash = await rewriteHash(prompt, language ?? "", source.text);
+  const [hit] = await db
+    .select({ answer: aiCache.answer })
+    .from(aiCache)
+    .where(
+      and(
+        eq(aiCache.teamId, auth.team.id),
+        eq(aiCache.feature, feature),
+        eq(aiCache.language, language ?? ""),
+        eq(aiCache.contentHash, hash),
+      ),
+    );
+  if (hit) return { markdown: hit.answer, language, cached: true, cut: source.cut };
+
+  const kept = protect(source.text);
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature,
+      prompt,
+      data: [{ name: "source", text: kept.text }],
+      task: feature === "explain" ? EXPLAIN_TASK : translateTask(language ?? "en"),
+      schema: rewriteAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  // A translation keeps every protected part exactly once; an explanation may skip one but never invent one.
+  const markdown = restore(result.value.markdown, kept.pieces, feature === "translate");
+  if (markdown === null || !markdown.trim()) throw aiUnavailableError("invalid_answer");
+  await db
+    .insert(aiCache)
+    .values({
+      id: ulid(),
+      teamId: auth.team.id,
+      feature,
+      language: language ?? "",
+      contentHash: hash,
+      answer: markdown,
+      createdAt: Date.now(),
+    })
+    .onConflictDoNothing();
+  return { markdown, language, cached: false, cut: source.cut };
+}
+
+ai.post("/explain", requireCan("use_ai"), async (c) => {
+  const { target } = await parseJson(c, explainRequestSchema);
+  return c.json<AiRewriteResponse>(await rewrite(c, target, "explain", null));
+});
+
+ai.post("/translate", requireCan("use_ai"), async (c) => {
+  const { target, language } = await parseJson(c, translateRequestSchema);
+  if (!readTeamLanguages(c.var.auth.team.aiLanguages).includes(language)) {
+    throw apiError(400, "language_not_offered");
+  }
+  return c.json<AiRewriteResponse>(await rewrite(c, target, "translate", language));
 });

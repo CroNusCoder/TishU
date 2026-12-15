@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { languageCodeSchema } from "./ai";
 import { roleSchema } from "./members";
 import { teamSettingsSchema } from "./permissions";
 import { DEFAULT_TIME_ZONE } from "./timezone";
@@ -23,6 +24,8 @@ export const preferencesSchema = z.object({
   taskDone: z.boolean(),
   overdue: z.boolean(),
   quietHours: quietHoursSchema,
+  /** Step 4.03: the language they'd rather read guides in, from the team's list. Null: as written. */
+  preferredLanguage: languageCodeSchema.nullable(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

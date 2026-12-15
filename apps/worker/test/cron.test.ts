@@ -784,6 +784,7 @@ describe("preferences", () => {
       taskDone: true,
       overdue: true,
       quietHours: { start: "22:00", end: "07:00" },
+      preferredLanguage: null,
     });
     const res = await as(team.internId, "/api/me/preferences", {
       method: "PATCH",
@@ -795,6 +796,7 @@ describe("preferences", () => {
       taskDone: true,
       overdue: true,
       quietHours: { start: "23:00", end: "06:30" },
+      preferredLanguage: null,
     });
     expect((await prefs(team.adminId)).summary).toBe(true);
   });

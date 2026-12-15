@@ -290,16 +290,19 @@ describe("/api/ai", () => {
     expect(await (await as(on.internId, "/api/ai/status")).json()).toEqual({
       available: true,
       reason: null,
+      languages: ["en", "hi"],
     });
     const off = await aiTeam("AI status off", false);
     expect(await (await as(off.internId, "/api/ai/status")).json()).toEqual({
       available: false,
       reason: "team_off",
+      languages: ["en", "hi"],
     });
     const guest = await on.addMember("Guest", "guest");
     expect(await (await as(guest, "/api/ai/status")).json()).toEqual({
       available: false,
       reason: "off",
+      languages: [],
     });
   });
 
