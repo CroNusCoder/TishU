@@ -67,6 +67,14 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("manage_ai"); budget capped at the deployment default',
   },
+  "POST /api/ai/explain": {
+    access: "session",
+    rule: 'can("use_ai"); only a task or guide this person can read; cached per team',
+  },
+  "POST /api/ai/translate": {
+    access: "session",
+    rule: 'can("use_ai"); only a task or guide this person can read; only the team\'s languages',
+  },
   "POST /api/ai/task-draft": {
     access: "session",
     rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',

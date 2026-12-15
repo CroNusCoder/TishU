@@ -33,6 +33,7 @@ import {
 } from "@/components/icons";
 import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
+import { RewriteBar, RewriteResult, useRewrite } from "@/components/AiRewrite";
 import { TaskDecisions } from "@/components/Decisions";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -691,6 +692,9 @@ export function TaskDetail({ id }: { id: string }) {
   const task = query.data;
   const now = query.dataUpdatedAt;
   const actor = actorOf(me);
+  // Step 4.03: the AI rewrite stands in for the details and "what done looks like" while it's shown.
+  const rewrite = useRewrite({ kind: "task", id });
+  const rewritten = rewrite.shown !== null;
   // Step 3.04: who may record a decision here may turn any comment into one.
   const recordsDecisions =
     task !== undefined &&
@@ -737,14 +741,17 @@ export function TaskDetail({ id }: { id: string }) {
               <h1 className="text-[24px] leading-tight font-bold tracking-[-0.01em]">
                 {task.title}
               </h1>
-              {task.details && (
+              {task.details && !rewritten && (
                 <Markdown source={task.details} className="mt-1 text-base leading-normal" />
               )}
             </div>
 
+            <RewriteBar rewrite={rewrite} />
+            <RewriteResult rewrite={rewrite} />
+
             <Properties task={task} now={now} timeZone={timeZone} />
 
-            {task.doneExample && (
+            {task.doneExample && !rewritten && (
               <section aria-labelledby="done-example" className="flex flex-col gap-2">
                 <h2 id="done-example" className={sectionTitle}>
                   What done looks like

@@ -12,12 +12,13 @@ import {
   zonedDateTime,
   zonedDay,
 } from "@tishu/shared";
-import { and, asc, eq, gte, inArray, isNull, like, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, like, lt, lte, notInArray, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
 import { type Db, getDb } from "./db/client";
 import {
+  aiCache,
   auditLog,
   checkins,
   cronRuns,
@@ -481,6 +482,12 @@ async function runTeamDay(runtime: Runtime, team: Team, now: number) {
   await saveRun(runtime.db, jobName(team, "day"), now);
 }
 
+/** How long a cached AI answer is kept (step 4.03). Edits make new rows, so old ones would pile up. */
+export const AI_CACHE_DAYS = 180;
+
+export const clearOldAiAnswers = (db: Db, now: number) =>
+  db.delete(aiCache).where(lt(aiCache.createdAt, now - AI_CACHE_DAYS * 86_400_000));
+
 /** Housekeeping with no team: once per UTC day. */
 async function runDaily(db: Db, now: number) {
   const [last] = await db
@@ -492,6 +499,8 @@ async function runDaily(db: Db, now: number) {
   await clearOldAttempts(db, now);
   // Step 3.01: expired codes and tokens, and registered apps nobody approved.
   await sweepConnector(db, now);
+  // Step 4.03: cached AI answers made more than six months ago.
+  await clearOldAiAnswers(db, now);
   await saveRun(db, LAST_DAILY, now);
 }
 

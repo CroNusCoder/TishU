@@ -5,6 +5,10 @@ import {
   type AiOverviewResponse,
   aiOverviewResponseSchema,
   formatUsd,
+  LANGUAGES,
+  type LanguageCode,
+  languageLabel,
+  MAX_TEAM_LANGUAGES,
   MICROS_PER_USD,
   okResponseSchema,
   queryKeys,
@@ -147,6 +151,7 @@ function Controls({ data }: { data: AiOverviewResponse }) {
             </span>
           )}
         </div>
+        <Languages data={data} onChange={(languages) => update.mutate({ languages })} />
       </div>
       {!data.canManage && (
         <p className="text-sm text-muted-foreground">Only the owner can change these.</p>
@@ -155,6 +160,55 @@ function Controls({ data }: { data: AiOverviewResponse }) {
         <ErrorNote error={update.error} fallback="Couldn't save that. Try again." />
       )}
     </section>
+  );
+}
+
+/**
+ * Step 4.03: the languages tasks and guides can be translated into. The guide's founder step "say which languages"
+ * starts as English and Hindi; the owner changes it here.
+ */
+function Languages({
+  data,
+  onChange,
+}: {
+  data: AiOverviewResponse;
+  onChange: (languages: LanguageCode[]) => void;
+}) {
+  const chosen = new Set(data.languages);
+  const toggle = (code: LanguageCode, on: boolean) =>
+    onChange(LANGUAGES.map((l) => l.code).filter((c) => (c === code ? on : chosen.has(c))));
+  return (
+    <fieldset className={`${row} flex-col items-stretch gap-2 py-2.5`}>
+      <legend className="sr-only">Translation languages</legend>
+      <span className="flex flex-col">
+        Translation languages
+        <span className="text-sm text-muted-foreground">
+          What tasks and guides can be read in. Up to {MAX_TEAM_LANGUAGES}.
+        </span>
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {LANGUAGES.filter(({ code }) => data.canManage || chosen.has(code)).map(({ code }) => {
+          const on = chosen.has(code);
+          const full = !on && chosen.size >= MAX_TEAM_LANGUAGES;
+          const last = on && chosen.size === 1;
+          return (
+            <label
+              key={code}
+              className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-base"
+            >
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!data.canManage || full || last}
+                onChange={(e) => toggle(code, e.target.checked)}
+                className="size-[18px] accent-primary"
+              />
+              {languageLabel(code)}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

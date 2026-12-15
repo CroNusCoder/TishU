@@ -5,6 +5,12 @@ import {
   AI_UNAVAILABLE_MESSAGES,
   AI_UNAVAILABLE_REASONS,
   formatUsd,
+  explainRequestSchema,
+  LANGUAGES,
+  languageLabel,
+  readTeamLanguages,
+  teamLanguagesSchema,
+  translateRequestSchema,
   updateAiRequestSchema,
 } from "../src/index";
 
@@ -45,5 +51,42 @@ describe("updateAiRequestSchema", () => {
     ]) {
       expect(updateAiRequestSchema.safeParse(body).success).toBe(false);
     }
+  });
+});
+
+describe("team languages (step 4.03)", () => {
+  it("reads what was stored, dropping unknown and repeated codes, and falls back to English and Hindi", () => {
+    expect(readTeamLanguages(["ta", "xx", "ta", "en"])).toEqual(["ta", "en"]);
+    expect(readTeamLanguages(null)).toEqual(["en", "hi"]);
+    expect(readTeamLanguages(["xx"])).toEqual(["en", "hi"]);
+  });
+
+  it("an owner's list has one to ten known codes, none twice", () => {
+    expect(teamLanguagesSchema.safeParse(["en"]).success).toBe(true);
+    expect(teamLanguagesSchema.safeParse([]).success).toBe(false);
+    expect(teamLanguagesSchema.safeParse(["en", "en"]).success).toBe(false);
+    expect(teamLanguagesSchema.safeParse(["xx"]).success).toBe(false);
+    expect(teamLanguagesSchema.safeParse(LANGUAGES.slice(0, 11).map((l) => l.code)).success).toBe(
+      false,
+    );
+  });
+
+  it("labels show the name in English and in its own script", () => {
+    expect(languageLabel("hi")).toBe("Hindi (हिन्दी)");
+    expect(languageLabel("en")).toBe("English");
+  });
+
+  it("a translation names a task or a guide and a language; nothing else is accepted", () => {
+    expect(
+      translateRequestSchema.safeParse({ target: { kind: "task", id: "x" }, language: "ta" })
+        .success,
+    ).toBe(true);
+    expect(
+      translateRequestSchema.safeParse({ target: { kind: "comment", id: "x" }, language: "ta" })
+        .success,
+    ).toBe(false);
+    expect(
+      explainRequestSchema.safeParse({ target: { kind: "guide", id: "x" }, text: "hi" }).success,
+    ).toBe(false);
   });
 });

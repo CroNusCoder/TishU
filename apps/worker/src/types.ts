@@ -14,6 +14,8 @@ export type AuthContext = {
     notifySummary: boolean;
     notifyDone: boolean;
     notifyOverdue: boolean;
+    /** Step 4.03. */
+    preferredLanguage: string | null;
   };
   team: {
     id: string;
@@ -30,6 +32,8 @@ export type AuthContext = {
     /** Step 4.01: the team's AI switch, and its own monthly budget in millionths of a dollar (null: the default). */
     aiEnabled: boolean;
     aiMonthlyBudgetMicros: number | null;
+    /** Step 4.03: read with `readTeamLanguages`. */
+    aiLanguages: unknown;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

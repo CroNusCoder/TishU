@@ -74,6 +74,8 @@ export type AiErrorBody = z.infer<typeof aiErrorBodySchema>;
 export const aiStatusResponseSchema = z.object({
   available: z.boolean(),
   reason: z.enum(["off", "team_off", "budget"]).nullable(),
+  /** Step 4.03: the languages the team reads, offered by Translate. */
+  languages: z.array(z.string()).default([]),
 });
 export type AiStatusResponse = z.infer<typeof aiStatusResponseSchema>;
 
@@ -115,6 +117,8 @@ export const aiOverviewResponseSchema = z.object({
   ),
   /** Whether this person may change the switch and the budget. */
   canManage: z.boolean(),
+  /** Step 4.03: the languages the team reads. */
+  languages: z.array(z.string()),
 });
 export type AiOverviewResponse = z.infer<typeof aiOverviewResponseSchema>;
 
@@ -132,6 +136,8 @@ export const updateAiRequestSchema = z
       .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "Use whole cents")
       .nullable()
       .optional(),
+    /** Step 4.03: the languages the team reads, offered by Translate. */
+    languages: z.lazy(() => teamLanguagesSchema).optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, "Nothing to change");
@@ -173,3 +179,95 @@ export type TaskDraft = z.infer<typeof taskDraftSchema>;
 
 export const taskDraftResponseSchema = z.object({ draft: taskDraftSchema });
 export type TaskDraftResponse = z.infer<typeof taskDraftResponseSchema>;
+
+// Step 4.03: explain simply, and translate. The original stays the source; the AI's version is shown beside it, one
+// tap away, and is never saved over it. Code, commands, file names, links and task keys come back byte for byte.
+
+/** Languages a team can choose to read. Codes are BCP 47; names are shown in English and in the language itself. */
+export const LANGUAGES = [
+  { code: "en", name: "English", native: "English" },
+  { code: "hi", name: "Hindi", native: "हिन्दी" },
+  { code: "bn", name: "Bengali", native: "বাংলা" },
+  { code: "mr", name: "Marathi", native: "मराठी" },
+  { code: "ta", name: "Tamil", native: "தமிழ்" },
+  { code: "te", name: "Telugu", native: "తెలుగు" },
+  { code: "kn", name: "Kannada", native: "ಕನ್ನಡ" },
+  { code: "ml", name: "Malayalam", native: "മലയാളം" },
+  { code: "gu", name: "Gujarati", native: "ગુજરાતી" },
+  { code: "pa", name: "Punjabi", native: "ਪੰਜਾਬੀ" },
+  { code: "or", name: "Odia", native: "ଓଡ଼ିଆ" },
+  { code: "ur", name: "Urdu", native: "اردو" },
+  { code: "es", name: "Spanish", native: "Español" },
+  { code: "fr", name: "French", native: "Français" },
+  { code: "de", name: "German", native: "Deutsch" },
+  { code: "pt", name: "Portuguese", native: "Português" },
+  { code: "ar", name: "Arabic", native: "العربية" },
+  { code: "id", name: "Indonesian", native: "Bahasa Indonesia" },
+  { code: "ja", name: "Japanese", native: "日本語" },
+  { code: "zh", name: "Chinese (Simplified)", native: "简体中文" },
+] as const;
+export type LanguageCode = (typeof LANGUAGES)[number]["code"];
+const LANGUAGE_CODES = LANGUAGES.map((language) => language.code) as [
+  LanguageCode,
+  ...LanguageCode[],
+];
+export const languageCodeSchema = z.enum(LANGUAGE_CODES);
+
+/** The team's reading languages until the owner changes them: English and Hindi (the owner's team is in India). */
+export const DEFAULT_TEAM_LANGUAGES: LanguageCode[] = ["en", "hi"];
+export const MAX_TEAM_LANGUAGES = 10;
+export const teamLanguagesSchema = z
+  .array(languageCodeSchema)
+  .min(1)
+  .max(MAX_TEAM_LANGUAGES)
+  .refine((codes) => new Set(codes).size === codes.length, "Each language once");
+
+/** A stored list, mended: unknown codes and repeats dropped, the default when nothing is left. */
+export function readTeamLanguages(value: unknown): LanguageCode[] {
+  const codes = Array.isArray(value) ? value : [];
+  const known = [
+    ...new Set(codes.filter((code): code is LanguageCode => LANGUAGE_CODES.includes(code))),
+  ];
+  return known.length > 0 ? known.slice(0, MAX_TEAM_LANGUAGES) : [...DEFAULT_TEAM_LANGUAGES];
+}
+
+export const languageName = (code: string) =>
+  LANGUAGES.find((language) => language.code === code)?.name ?? code;
+
+/** "Hindi (हिन्दी)", or just the name when the two are the same. */
+export function languageLabel(code: string) {
+  const language = LANGUAGES.find((l) => l.code === code);
+  if (!language) return code;
+  return language.native === language.name
+    ? language.name
+    : `${language.name} (${language.native})`;
+}
+
+/** Longest source the AI is given, in characters. Longer guides are explained or translated a part at a time. */
+export const MAX_AI_SOURCE = 24_000;
+
+export const aiTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("task"), id: z.string().min(1).max(40) }).strict(),
+  z.object({ kind: z.literal("guide"), id: z.string().min(1).max(40) }).strict(),
+]);
+export type AiTarget = z.infer<typeof aiTargetSchema>;
+
+export const explainRequestSchema = z.object({ target: aiTargetSchema }).strict();
+export type ExplainRequest = z.infer<typeof explainRequestSchema>;
+
+export const translateRequestSchema = z
+  .object({ target: aiTargetSchema, language: languageCodeSchema })
+  .strict();
+export type TranslateRequest = z.infer<typeof translateRequestSchema>;
+
+/** The AI's version, as markdown to render through the shared sanitiser. */
+export const aiRewriteResponseSchema = z.object({
+  markdown: z.string(),
+  /** The language it's in: the chosen one for Translate, null for Explain (it keeps the original's language). */
+  language: languageCodeSchema.nullable(),
+  /** Served from the cache: nothing was spent. */
+  cached: z.boolean(),
+  /** The source was longer than the AI takes, so only its start was used. */
+  cut: z.boolean(),
+});
+export type AiRewriteResponse = z.infer<typeof aiRewriteResponseSchema>;

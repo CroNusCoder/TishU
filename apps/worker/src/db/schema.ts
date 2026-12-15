@@ -61,6 +61,11 @@ export const teams = sqliteTable(
      * `AI_TEAM_MONTHLY_BUDGET_USD`, which is also the most a team can set.
      */
     aiMonthlyBudgetMicros: integer("ai_monthly_budget_micros"),
+    /** Step 4.03: the languages the team reads, as codes. Read with `readTeamLanguages`, which mends a bad value. */
+    aiLanguages: text("ai_languages", { mode: "json" })
+      .notNull()
+      .$type<string[]>()
+      .default(["en", "hi"]),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
@@ -116,6 +121,8 @@ export const members = sqliteTable(
     /** Step 2.12: their handover note, markdown. Read by owners, admins and the leads of their branches. */
     handoverMd: text("handover_md"),
     handoverUpdatedAt: integer("handover_updated_at"),
+    /** Step 4.03: the language they'd rather read guides in, from the team's list. Null: as written. */
+    preferredLanguage: text("preferred_language"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1060,5 +1067,27 @@ export const aiUsage = sqliteTable(
   (t) => [
     index("ai_usage_team_at_idx").on(t.teamId, t.at),
     index("ai_usage_member_idx").on(t.memberId, t.feature, t.at),
+  ],
+);
+
+/**
+ * Step 4.03: AI answers kept so the same content is never paid for twice. The hash covers the feature, the prompt's
+ * version, the language and the source, so an edit (or a new prompt) is a new row. Kept per team, never shared.
+ */
+export const aiCache = sqliteTable(
+  "ai_cache",
+  {
+    id: id(),
+    teamId: teamId(),
+    feature: text("feature").notNull(),
+    /** The language asked for, or "" for Explain. */
+    language: text("language").notNull().default(""),
+    contentHash: text("content_hash").notNull(),
+    answer: text("answer").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("ai_cache_key_idx").on(t.teamId, t.feature, t.language, t.contentHash),
+    index("ai_cache_created_idx").on(t.createdAt),
   ],
 );
