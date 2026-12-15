@@ -22,6 +22,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { todayQuery } from "@/lib/checkins";
 import { ProjectDecisions } from "@/components/Decisions";
 import { HealthDot } from "@/components/HealthDot";
+import { RiskPill, useBranchRisk } from "@/components/RiskRadar";
 import { OverlayList, overlaysQuery, OverlaySwitch } from "@/components/MapOverlays";
 import { type OverlayChoice, type OverlayMark, overlayMarks } from "@/lib/map-overlays";
 import { HistoryControls, historyQuery } from "@/components/MapHistory";
@@ -381,6 +382,7 @@ function FoldList({
   now: number;
 }) {
   const firstOpen = useMemo(() => openAtFirst(roots), [roots]);
+  const risk = useBranchRisk();
   const [changed, setChanged] = useState<Map<string, boolean>>(new Map());
   const isOpen = (id: string) => changed.get(id) ?? firstOpen.has(id);
 
@@ -435,6 +437,7 @@ function FoldList({
                   ? `${node.children.length} projects`
                   : STATUS_LABELS[node.status]}
               </span>
+              <RiskPill count={risk(node)} />
             </span>
             <span className="text-xs text-muted-foreground">
               {boxPeopleLine(node.ownerName, summary?.people ?? [])}

@@ -73,7 +73,7 @@ File: `docs/phases/phase-4-ai.md`
 - [x] 4.04 · Notes to tasks
 - [x] 4.05 · Pre-review of submitted work
 - [x] 4.06 · Ask on a task
-- [ ] 4.07 · Risk radar
+- [x] 4.07 · Risk radar
 - [ ] 4.08 · Drafted weekly and investor updates
 
 ## Phase 5 — Open to every team

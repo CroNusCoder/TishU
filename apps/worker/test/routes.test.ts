@@ -52,6 +52,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     rule: "WebSocket to own team's room only; Origin checked; events carry kind and id, never content",
   },
   "GET /api/home": { access: "session", rule: "allowed projects" },
+  "GET /api/risk": {
+    access: "session",
+    rule: 'allowed projects where can("see_risk"); empty for members and guests',
+  },
   "GET /api/notifications": { access: "session", rule: "own notifications" },
   "GET /api/notifications/unread": { access: "session", rule: "own notifications" },
   "POST /api/notifications/read-all": { access: "session", rule: "own notifications" },
@@ -94,6 +98,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/ai/questions": {
     access: "session",
     rule: "task visible, else 404; that task's questions only",
+  },
+  "POST /api/ai/risk-advice": {
+    access: "session",
+    rule: 'can("use_ai"); only tasks the radar shows this person (can("see_risk")); titles and reasons only; nothing kept',
   },
   "GET /api/ai/guide-gaps": {
     access: "session",

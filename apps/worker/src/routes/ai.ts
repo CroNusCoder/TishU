@@ -28,6 +28,9 @@ import {
   taskDraftRequestSchema,
   thisMonthIn,
   updateAiRequestSchema,
+  riskAdviceRequestSchema,
+  type RiskAdviceResponse,
+  zonedDay,
 } from "@tishu/shared";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, sum, count } from "drizzle-orm";
 import { Hono } from "hono";
@@ -93,6 +96,15 @@ import { findReadableGuide } from "./guides";
 import { resolveTaskGuides } from "../lib/guides";
 import { mayReview, maySubmit } from "../lib/review";
 import { findVisibleTask } from "./tasks";
+import { riskProjectIds } from "./risk";
+import { riskRadar } from "../lib/risk";
+import {
+  RISK_ADVICE_PROMPT,
+  RISK_ADVICE_TASK,
+  resolveRiskAdvice,
+  riskAdviceAnswerSchema,
+  riskAdviceInput,
+} from "../ai/risk-advice";
 
 /** Step 4.01: the team's AI switch, budget and this month's use. */
 export const ai = new Hono<AppEnv>();
@@ -744,4 +756,32 @@ ai.get("/guide-gaps", requireCan("see_guide_gaps"), async (c) => {
     .orderBy(desc(taskQuestions.at), desc(taskQuestions.id))
     .limit(MAX_TASK_QUESTIONS);
   return c.json<GuideGapsResponse>({ gaps });
+});
+
+/**
+ * Step 4.07: one suggested next step per task on the risk radar. Only tasks the radar is showing this person right now
+ * are sent, whatever ids the request names, so it can't be used to read other tasks. Nothing is stored.
+ */
+ai.post("/risk-advice", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { taskIds } = await parseJson(c, riskAdviceRequestSchema);
+  const db = getDb(c.env);
+  const radar = await riskRadar(db, auth.team, await riskProjectIds(auth), Date.now());
+  const wanted = new Set(taskIds);
+  const shown = radar.tasks.filter((task) => wanted.has(task.id));
+  if (shown.length === 0) return c.json<RiskAdviceResponse>({ advice: [] });
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature: "risk_radar",
+      prompt: RISK_ADVICE_PROMPT,
+      data: riskAdviceInput(shown, (ms) => zonedDay(ms, auth.team.timezone)),
+      task: RISK_ADVICE_TASK,
+      schema: riskAdviceAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return c.json<RiskAdviceResponse>({ advice: resolveRiskAdvice(result.value, shown) });
 });

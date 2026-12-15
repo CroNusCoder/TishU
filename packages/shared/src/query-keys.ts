@@ -12,6 +12,8 @@ export const queryKeys = {
   members: ["members"],
   memberOptions: ["members", "options"],
   home: ["home"],
+  /** Step 4.07: under Home, so whatever refreshes Home refreshes the radar too. */
+  risk: ["home", "risk"],
   checkinsToday: ["checkins", "today"],
   unread: ["notifications", "unread"],
   allNotifications: ["notifications"],

@@ -36,6 +36,7 @@ const OVER_50: Record<string, number> = {
   "owner /api/skills/people/:id": 100,
   "owner /api/handover/:id": 80,
   "owner /api/certificates/facts?memberId=:id": 110,
+  "owner /api/risk": 155,
 };
 
 async function seededTeam() {
@@ -82,6 +83,7 @@ describe("D1 rows read per request, seeded team", () => {
       "/api/me",
       "/api/changes?since=1",
       "/api/home",
+      "/api/risk",
       "/api/notifications",
       "/api/notifications/unread",
       "/api/team",

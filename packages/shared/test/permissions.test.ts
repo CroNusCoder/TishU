@@ -543,6 +543,17 @@ const CASES: Case[] = [
     { owner: T, admin: T, lead: T, member: F, guest: F },
     "see a guide's unanswered questions",
   ),
+  ...all(
+    "see_risk",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "risk in my own branch",
+    {
+      projectId: MINE,
+    },
+  ),
+  ...all("see_risk", { owner: T, admin: T, lead: F, member: F, guest: F }, "risk elsewhere", {
+    projectId: ELSEWHERE,
+  }),
 ];
 
 function actor(role: Role, settings: Partial<TeamSettings> = {}): Actor {

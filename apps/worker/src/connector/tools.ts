@@ -11,6 +11,8 @@ import {
   type ListTemplatesResponse,
   type ProjectNode,
   type ProjectTreeResponse,
+  type RiskResponse,
+  riskReasonText,
   type PromptDetail,
   type SkillMapResponse,
   type TaskDetail,
@@ -376,6 +378,43 @@ const readTools: Tool[] = [
         },
         link: link(ctx, "/checkin"),
         nextCursor: result.nextCursor,
+      };
+    },
+  },
+  {
+    name: "list_at_risk",
+    title: "Tasks at risk this week",
+    description:
+      "Open tasks due within a week (or already overdue) that look likely to slip, strongest first, each with its " +
+      "score out of 100 and the two strongest reasons. Worked out from fixed rules, never by AI. Owners and admins " +
+      "see the whole team; a lead sees the branches they lead; anyone else gets an empty list. " +
+      DATA_NOTE,
+    scope: "read",
+    readOnly: true,
+    input: z.object({}).strict(),
+    run: async (_args: Record<string, never>, ctx) => {
+      const radar = await ctx.api<RiskResponse>("GET", "/api/risk");
+      return {
+        summary:
+          radar.total === 0
+            ? "Nothing at risk this week."
+            : `${radar.total} task${radar.total === 1 ? "" : "s"} at risk this week; showing ${radar.tasks.length}.`,
+        data: {
+          tasks: radar.tasks.map((task) => ({
+            id: task.id,
+            key: task.key,
+            title: task.title,
+            status: task.status,
+            due: dueText(task.dueAt, ctx),
+            project: task.projectName,
+            assignee: task.assigneeName,
+            score: task.score,
+            reasons: task.reasons.map(riskReasonText),
+            link: link(ctx, `/tasks/${task.id}`),
+          })),
+          total: radar.total,
+        },
+        link: link(ctx, "/"),
       };
     },
   },
