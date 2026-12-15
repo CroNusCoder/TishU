@@ -91,6 +91,8 @@ export const listTasksQuerySchema = z
     projectId: idSchema.optional(),
     dueFrom: z.coerce.number().int().positive().optional(),
     dueBefore: z.coerce.number().int().positive().optional(),
+    /** Step 3.10: only tasks tagged with this skill. */
+    skillId: idSchema.optional(),
   })
   .strict();
 

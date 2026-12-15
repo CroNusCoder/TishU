@@ -38,6 +38,8 @@ export * from "./map-overlays";
 export * from "./map-history";
 export * from "./live";
 export * from "./captures";
+export * from "./palette";
+export * from "./views";
 
 import { z } from "zod";
 

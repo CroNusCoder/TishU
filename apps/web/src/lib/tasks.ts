@@ -147,17 +147,49 @@ export function filterOptions(tasks: TaskSummary[]) {
   return { projects: sorted(projects), people: sorted(people) };
 }
 
-/** Filters the list by its search words (title or key), project and person. */
+export type DueFilter = "overdue" | "today" | "week" | "later" | "none";
+
+/**
+ * Whether a task falls in a due range, in the team's timezone (step 3.10): the same buckets as Home, plus tasks with
+ * no date. A finished task is never overdue.
+ */
+export function inDueRange(
+  task: Pick<TaskSummary, "dueAt" | "status">,
+  due: DueFilter,
+  now: number,
+  timeZone: string,
+) {
+  if (task.dueAt === null) return due === "none";
+  if (due === "none") return false;
+  const bucket = dueBucketIn(task.dueAt, now, timeZone);
+  return bucket === due && !(due === "overdue" && task.status === "done");
+}
+
+/**
+ * Filters the list by its search words (title or key), project, person and, from step 3.10, the due range. The skill
+ * filter is the server's, and the status is the board's columns.
+ */
 export function filterTasks(
   tasks: TaskSummary[],
-  { words, projectId, personId }: { words: string; projectId: string; personId: string },
+  {
+    words,
+    projectId,
+    personId,
+    due,
+  }: {
+    words: string;
+    projectId: string;
+    personId: string;
+    due?: { range: DueFilter; now: number; timeZone: string };
+  },
 ) {
   const search = words.trim().toLowerCase();
   return tasks.filter(
     (t) =>
       (!search || t.title.toLowerCase().includes(search) || t.key.toLowerCase() === search) &&
       (!projectId || t.projectId === projectId) &&
-      (!personId || (personId === NOBODY ? t.assigneeId === null : t.assigneeId === personId)),
+      (!personId || (personId === NOBODY ? t.assigneeId === null : t.assigneeId === personId)) &&
+      (!due || inDueRange(t, due.range, due.now, due.timeZone)),
   );
 }
 

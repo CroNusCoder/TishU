@@ -1002,3 +1002,28 @@ export const captureFiles = sqliteTable(
   },
   (t) => [index("capture_files_capture_idx").on(t.captureId)],
 );
+
+/**
+ * Step 3.10: saved views on Tasks. A name, filters and a layout. The maker's own, or shared with the team by an owner,
+ * admin or lead. Filters are JSON read through `readViewFilters`, so an old or odd value is dropped, never trusted.
+ */
+export const savedViews = sqliteTable(
+  "saved_views",
+  {
+    id: id(),
+    teamId: teamId(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    filters: text("filters", { mode: "json" }).notNull().$type<unknown>(),
+    layout: text("layout", { enum: ["board", "list"] }).notNull(),
+    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    index("saved_views_member_idx").on(t.teamId, t.memberId),
+    index("saved_views_shared_idx").on(t.teamId, t.shared),
+  ],
+);

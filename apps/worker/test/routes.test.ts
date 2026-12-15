@@ -148,6 +148,20 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/files/:id": { access: "session", rule: "a task in their allowed projects" },
   "DELETE /api/files/:id": { access: "session", rule: "uploader or a task editor" },
   "GET /api/search": { access: "session", rule: "allowed projects" },
+  "GET /api/palette": {
+    access: "session",
+    rule: "allowed projects; readable guides; no people for guests; 120 a minute each",
+  },
+  "GET /api/views": { access: "session", rule: "own views and the team's shared ones" },
+  "POST /api/views": {
+    access: "session",
+    rule: 'can("share_view") to share; filters must name what the saver can see; 50 each',
+  },
+  "PATCH /api/views/:id": {
+    access: "session",
+    rule: 'visible or 404; can("edit_view"); can("share_view") to share',
+  },
+  "DELETE /api/views/:id": { access: "session", rule: 'visible or 404; can("edit_view")' },
   "ALL /api/captures/*": {
     access: "session",
     rule: 'can("capture") or 404, before any capture route',

@@ -1,7 +1,17 @@
-import { dueBucketIn, listTasksResponseSchema, queryKeys, type TaskSummary } from "@tishu/shared";
+import {
+  dueBucketIn,
+  listTasksResponseSchema,
+  queryKeys,
+  type SavedView,
+  type TaskSummary,
+  type ViewDue,
+  type ViewStatus,
+} from "@tishu/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { SavedViews } from "@/components/SavedViews";
+import { skillsQuery } from "@/components/Skills";
 import { CalendarIcon, ClockIcon, SearchIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import {
@@ -13,7 +23,7 @@ import {
   stretchedLink,
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, useCan, useMe, useTeamTimeZone } from "@/lib/me";
 import {
   BOARD_COLUMNS,
   type BoardColumn,
@@ -22,6 +32,7 @@ import {
   DUE_CHIP,
   dueText,
   dueTone,
+  type DueFilter,
   filterOptions,
   filterTasks,
   inColumn,
@@ -30,6 +41,7 @@ import {
   useSetTaskStatus,
 } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import { searchOfView, type TasksSearch } from "@/lib/views";
 import { ErrorNote } from "@/components/ErrorNote";
 
 type Scope = "everyone" | "mine";
@@ -169,6 +181,63 @@ function BoardCard({ task, now, timeZone }: { task: TaskSummary; now: number; ti
   );
 }
 
+const DUE_LABELS: Record<ViewDue, string> = {
+  overdue: "Overdue",
+  today: "Due today",
+  week: "Due this week",
+  later: "Due later",
+  none: "No due date",
+};
+
+/** One row of the list layout (step 3.10): everything a board card shows, on one line. */
+function ListRow({ task, now, timeZone }: { task: TaskSummary; now: number; timeZone: string }) {
+  const done = task.status === "done";
+  return (
+    <li
+      data-card
+      className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,160px)_120px_120px] items-center gap-4 border-b border-border px-4 py-2.5 last:border-b-0"
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <Link
+          to="/tasks/$id"
+          params={{ id: task.id }}
+          data-stretched
+          className={cn(
+            stretchedLink,
+            "truncate text-base font-semibold no-underline",
+            done
+              ? "text-muted-foreground hover:text-muted-foreground"
+              : "text-foreground hover:text-foreground",
+          )}
+        >
+          {task.title}
+        </Link>
+        <span className="text-xs text-muted-foreground">{task.key}</span>
+      </span>
+      <span className="truncate text-sm text-secondary-foreground">{task.projectName}</span>
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-secondary-foreground">
+        {task.assigneeName ? (
+          <>
+            <Avatar name={task.assigneeName} size={22} />
+            <span className="truncate">{task.assigneeName}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">Nobody yet</span>
+        )}
+      </span>
+      <span className="text-sm text-secondary-foreground">{STATUS_LABELS[task.status]}</span>
+      <span
+        className={cn(
+          "justify-self-start rounded-xs px-1.5 py-0.5 text-xs font-semibold",
+          DUE_CHIP[dueTone(task, now, timeZone)],
+        )}
+      >
+        {dueText(task, now, { short: true, plainDone: true, timeZone })}
+      </span>
+    </li>
+  );
+}
+
 function summaryLine(tasks: TaskSummary[], now: number, timeZone: string) {
   const open = tasks.filter((t) => t.status !== "done");
   const buckets = open.map((t) =>
@@ -179,33 +248,67 @@ function summaryLine(tasks: TaskSummary[], now: number, timeZone: string) {
   return `${open.length} open · ${overdue} overdue · ${today} due today`;
 }
 
-export function Tasks() {
+export function Tasks({ search }: { search: TasksSearch }) {
   const me = useMe();
   const [scope, setScope] = useState<Scope>("everyone");
-  const [tab, setTab] = useState<BoardColumn>("todo");
   const navigate = useNavigate();
   const actor = actorOf(me);
   const [filter, setFilter] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [personId, setPersonId] = useState("");
   const timeZone = useTeamTimeZone();
+  const seesSkills = useCan("tag_skills");
+  const skill = seesSkills ? search.skill : undefined;
   const list = useQuery({
-    queryKey: queryKeys.tasks(scope),
-    queryFn: () => api.get(listTasksResponseSchema, `/api/tasks?scope=${scope}`),
+    queryKey: skill ? queryKeys.tasksWithSkill(scope, skill) : queryKeys.tasks(scope),
+    queryFn: () =>
+      api.get(
+        listTasksResponseSchema,
+        `/api/tasks?scope=${scope}${skill ? `&skillId=${encodeURIComponent(skill)}` : ""}`,
+      ),
   });
+  const skills = useQuery({ ...skillsQuery, enabled: seesSkills });
   const setStatus = useSetTaskStatus();
   const now = list.dataUpdatedAt;
 
+  // Changing a filter replaces the address rather than adding to the history, so Back leaves the page.
+  const setSearch = (changes: Partial<TasksSearch>) =>
+    void navigate({
+      to: "/tasks",
+      search: (prev: TasksSearch) => ({ ...prev, ...changes }),
+      replace: true,
+    });
+  const applyView = (view: SavedView) =>
+    void navigate({ to: "/tasks", search: searchOfView(view), replace: true });
+  const clearView = () => void navigate({ to: "/tasks", search: {}, replace: true });
+
   const all = list.data?.tasks ?? [];
   const options = filterOptions(all);
-  // A filter for a project or person no longer in the list would hide everything, so it's dropped.
-  const project = options.projects.some((p) => p.id === projectId) ? projectId : "";
-  const person =
-    personId === NOBODY || options.people.some((p) => p.id === personId) ? personId : "";
+  // A filter for a project or person no longer in the list would hide everything, so it's dropped. A saved view's
+  // project or person may have gone quiet, though, so a view's own filters stay.
+  const keep = (id: string | undefined, known: boolean) =>
+    id !== undefined && (known || search.view !== undefined) ? id : "";
+  const project = keep(
+    search.project,
+    options.projects.some((p) => p.id === search.project),
+  );
+  const person = keep(
+    search.person,
+    search.person === NOBODY || options.people.some((p) => p.id === search.person),
+  );
+  const status: ViewStatus | undefined = search.status;
+  const due: DueFilter | undefined = search.due;
+  const layout = search.layout ?? "board";
   const words = filter.trim();
-  const filtered = Boolean(words || project || person);
-  const tasks = filterTasks(all, { words, projectId: project, personId: person });
+  const filtered = Boolean(words || project || person || skill || due || status);
+  const tasks = filterTasks(all, {
+    words,
+    projectId: project,
+    personId: person,
+    due: due ? { range: due, now, timeZone } : undefined,
+  });
   const inStatus = (column: BoardColumn) => tasks.filter((t) => inColumn(column, t.status));
+  const columns = status ? BOARD_COLUMNS.filter((c) => c.key === status) : BOARD_COLUMNS;
+  const listed = status ? inStatus(status) : tasks;
+  const tab: BoardColumn = status ?? "todo";
   const act = (task: TaskSummary, action: CardAction) => {
     if (action.kind === "status") setStatus.mutate({ id: task.id, status: action.status });
     // Handing in and reviewing need a note, so they happen on the task.
@@ -229,7 +332,7 @@ export function Tasks() {
       <select
         aria-label="Project"
         value={project}
-        onChange={(e) => setProjectId(e.target.value)}
+        onChange={(e) => setSearch({ project: e.target.value || undefined })}
         className={cn(scopeSelect, "min-w-0")}
       >
         <option value="">All projects</option>
@@ -238,11 +341,14 @@ export function Tasks() {
             {p.name}
           </option>
         ))}
+        {project && !options.projects.some((p) => p.id === project) && (
+          <option value={project}>A project with no tasks here</option>
+        )}
       </select>
       <select
         aria-label="Person"
         value={person}
-        onChange={(e) => setPersonId(e.target.value)}
+        onChange={(e) => setSearch({ person: e.target.value || undefined })}
         className={cn(scopeSelect, "min-w-0")}
       >
         <option value="">Anyone</option>
@@ -251,9 +357,88 @@ export function Tasks() {
             {p.name}
           </option>
         ))}
+        {person && person !== NOBODY && !options.people.some((p) => p.id === person) && (
+          <option value={person}>Someone with no tasks here</option>
+        )}
         <option value={NOBODY}>Nobody yet</option>
       </select>
+      {seesSkills && (
+        <select
+          aria-label="Skill"
+          value={skill ?? ""}
+          onChange={(e) => setSearch({ skill: e.target.value || undefined })}
+          className={cn(scopeSelect, "min-w-0")}
+        >
+          <option value="">Any skill</option>
+          {(skills.data?.skills ?? []).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+          {skill && skills.data && !skills.data.skills.some((s) => s.id === skill) && (
+            <option value={skill}>A skill no longer listed</option>
+          )}
+        </select>
+      )}
+      <select
+        aria-label="Due"
+        value={due ?? ""}
+        onChange={(e) => {
+          const value = e.target.value;
+          setSearch({ due: value in DUE_LABELS ? (value as ViewDue) : undefined });
+        }}
+        className={cn(scopeSelect, "min-w-0")}
+      >
+        <option value="">Any due date</option>
+        {(Object.keys(DUE_LABELS) as ViewDue[]).map((key) => (
+          <option key={key} value={key}>
+            {DUE_LABELS[key]}
+          </option>
+        ))}
+      </select>
     </>
+  );
+
+  const statusPicker = (
+    <select
+      aria-label="Status"
+      value={status ?? ""}
+      onChange={(e) => {
+        const column = BOARD_COLUMNS.find((c) => c.key === e.target.value);
+        setSearch({ status: column?.key });
+      }}
+      className={cn(scopeSelect, "min-w-0")}
+    >
+      <option value="">Any status</option>
+      {BOARD_COLUMNS.map((column) => (
+        <option key={column.key} value={column.key}>
+          {column.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const layoutToggle = (
+    <div
+      role="group"
+      aria-label="Layout"
+      className="flex rounded-lg border border-border bg-card p-0.5"
+    >
+      {(["board", "list"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={layout === value}
+          onClick={() => setSearch({ layout: value === "board" ? undefined : value })}
+          className={cn(
+            "min-h-11 cursor-pointer rounded-md px-3 text-sm font-semibold",
+            layout === value ? "bg-accent text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {value === "board" ? "Board" : "List"}
+        </button>
+      ))}
+    </div>
   );
 
   const calendarLink = (
@@ -265,6 +450,17 @@ export function Tasks() {
       <CalendarIcon size={18} />
     </Link>
   );
+
+  const empty = (column: BoardColumn) =>
+    filtered
+      ? "No tasks match that."
+      : column === "done"
+        ? "Nothing finished yet."
+        : column === "doing"
+          ? "Nothing in progress. Start something from To do."
+          : column === "review"
+            ? "Nothing waiting for review."
+            : "Nothing to do. Add a task when something comes up.";
 
   return (
     <>
@@ -297,7 +493,9 @@ export function Tasks() {
                 type="button"
                 role="tab"
                 aria-selected={tab === column.key}
-                onClick={() => setTab(column.key)}
+                onClick={() =>
+                  setSearch({ status: column.key === "todo" ? undefined : column.key })
+                }
                 className={cn(
                   "min-h-11 flex-1 cursor-pointer rounded-sm px-3 text-sm font-semibold whitespace-nowrap",
                   tab === column.key ? "bg-accent text-foreground" : "text-muted-foreground",
@@ -309,6 +507,9 @@ export function Tasks() {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2">{filters}</div>
+          <div className="flex gap-2">
+            <SavedViews search={search} onApply={applyView} onClear={clearView} compact />
+          </div>
         </header>
         <div className="flex flex-col gap-2.5 px-5 pt-1 pb-[120px]">
           {list.isError && (
@@ -319,17 +520,7 @@ export function Tasks() {
           )}
           {list.isPending && <ListSkeleton />}
           {list.data && inStatus(tab).length === 0 && (
-            <p className="text-base text-muted-foreground">
-              {filtered
-                ? "No tasks match that."
-                : tab === "done"
-                  ? "Nothing finished yet."
-                  : tab === "doing"
-                    ? "Nothing in progress. Start something from To do."
-                    : tab === "review"
-                      ? "Nothing waiting for review."
-                      : "Nothing to do. Add a task when something comes up."}
-            </p>
+            <p className="text-base text-muted-foreground">{empty(tab)}</p>
           )}
           {inStatus(tab).map((task) => (
             <PhoneCard
@@ -346,7 +537,10 @@ export function Tasks() {
       </div>
 
       {/* Laptop */}
-      <div className="hidden flex-col gap-[22px] px-8 pt-7 pb-10 md:flex">
+      <div
+        data-testid="tasks-laptop"
+        className="hidden flex-col gap-[22px] px-8 pt-7 pb-10 md:flex"
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <h1 className="text-title font-bold tracking-[-0.02em]">Tasks</h1>
@@ -368,40 +562,74 @@ export function Tasks() {
                 className="w-[180px] bg-transparent text-base text-foreground outline-none"
               />
             </label>
-            {filters}
             {calendarLink}
             {scopePicker}
             <NewTaskButton />
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {filters}
+          {statusPicker}
+          {layoutToggle}
+          <span className="mx-1 hidden h-6 w-px bg-border lg:block" aria-hidden="true" />
+          <SavedViews search={search} onApply={applyView} onClear={clearView} />
+        </div>
         {list.isError && (
           <ErrorNote error={list.error} fallback="Couldn't load tasks. Reload to try again." />
         )}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4">
-          {BOARD_COLUMNS.map((column) => (
-            <section
-              key={column.key}
-              aria-label={column.label}
-              className="flex flex-col gap-2.5 rounded-lg bg-muted p-3"
+        {layout === "list" ? (
+          <section aria-label="Task list" className="rounded-lg border border-border bg-card">
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,160px)_120px_120px] gap-4 border-b border-border px-4 py-2 text-xs font-semibold text-muted-foreground"
             >
-              <h2 className="flex items-center gap-2 px-1.5 py-1 text-base font-bold">
-                {column.label}
-                <span className="rounded-lg bg-card px-2 py-px text-xs font-semibold text-muted-foreground">
-                  {inStatus(column.key).length}
-                </span>
-              </h2>
-              {list.isPending && <ListSkeleton rows={2} />}
-              {list.data && inStatus(column.key).length === 0 && (
-                <p className="px-1.5 pb-1 text-sm text-secondary-foreground">
-                  {filtered ? "No tasks match that." : "Nothing here yet."}
-                </p>
-              )}
-              {inStatus(column.key).map((task) => (
-                <BoardCard key={task.id} task={task} now={now} timeZone={timeZone} />
+              <span>Task</span>
+              <span>Project</span>
+              <span>Person</span>
+              <span>Status</span>
+              <span>Due</span>
+            </div>
+            {list.isPending && <ListSkeleton rows={3} />}
+            {list.data && listed.length === 0 && (
+              <p className="px-4 py-3 text-sm text-secondary-foreground">
+                {filtered
+                  ? "No tasks match that."
+                  : "No tasks yet. Add one when something comes up."}
+              </p>
+            )}
+            <ul className="flex flex-col">
+              {listed.map((task) => (
+                <ListRow key={task.id} task={task} now={now} timeZone={timeZone} />
               ))}
-            </section>
-          ))}
-        </div>
+            </ul>
+          </section>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4">
+            {columns.map((column) => (
+              <section
+                key={column.key}
+                aria-label={column.label}
+                className="flex flex-col gap-2.5 rounded-lg bg-muted p-3"
+              >
+                <h2 className="flex items-center gap-2 px-1.5 py-1 text-base font-bold">
+                  {column.label}
+                  <span className="rounded-lg bg-card px-2 py-px text-xs font-semibold text-muted-foreground">
+                    {inStatus(column.key).length}
+                  </span>
+                </h2>
+                {list.isPending && <ListSkeleton rows={2} />}
+                {list.data && inStatus(column.key).length === 0 && (
+                  <p className="px-1.5 pb-1 text-sm text-secondary-foreground">
+                    {filtered ? "No tasks match that." : "Nothing here yet."}
+                  </p>
+                )}
+                {inStatus(column.key).map((task) => (
+                  <BoardCard key={task.id} task={task} now={now} timeZone={timeZone} />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

@@ -227,6 +227,10 @@ tasks.get("/", async (c) => {
       query.status ? eq(tasksTable.status, query.status) : undefined,
       query.dueFrom ? gte(tasksTable.dueAt, query.dueFrom) : undefined,
       query.dueBefore ? lt(tasksTable.dueAt, query.dueBefore) : undefined,
+      // Step 3.10: a saved view's skill. Matched inside this team only.
+      query.skillId
+        ? sql`EXISTS (SELECT 1 FROM task_skills ts WHERE ts.task_id = ${tasksTable.id} AND ts.team_id = ${auth.team.id} AND ts.skill_id = ${query.skillId})`
+        : undefined,
     ),
   }).orderBy(...TASK_ORDER);
   return c.json<ListTasksResponse>({ tasks: rows });

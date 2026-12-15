@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { CaptureProvider, useCapture } from "@/components/Capture";
 import { homeQuery } from "@/components/Home";
+import { Kbd, ShortcutsProvider, useShortcuts } from "@/components/Shortcuts";
 import {
   CalendarIcon,
   DecisionIcon,
@@ -16,6 +17,7 @@ import {
   LibraryIcon,
   MapIcon,
   ProjectsIcon,
+  SearchIcon,
   SendIcon,
   ShieldIcon,
   TasksIcon,
@@ -109,6 +111,25 @@ function SidebarLink({ item, children }: { item: NavItem; children?: ReactNode }
   );
 }
 
+/** Step 3.10: the palette from the sidebar, for people who'd rather click; the shortcut is shown beside it. */
+function JumpButton() {
+  const { openPalette, mod } = useShortcuts();
+  return (
+    <button
+      type="button"
+      onClick={openPalette}
+      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-background px-3 text-base text-muted-foreground hover:text-foreground"
+    >
+      <SearchIcon size={16} />
+      <span className="flex-1 text-left">Jump to…</span>
+      <span className="flex gap-0.5">
+        <Kbd>{mod}</Kbd>
+        <Kbd>K</Kbd>
+      </span>
+    </button>
+  );
+}
+
 function Sidebar() {
   const me = useMe();
   const overdue = useQuery({ ...homeQuery, enabled: me !== null }).data?.overdue.length ?? 0;
@@ -127,6 +148,7 @@ function Sidebar() {
         </div>
         {me && <div className="text-sm text-muted-foreground">{me.team.name} team</div>}
       </div>
+      {me && <JumpButton />}
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         {SIDEBAR_ITEMS.map((item) => (
           <SidebarLink key={item.to} item={item}>
@@ -224,27 +246,29 @@ export function AppShell() {
   useChangePolling(useMe() !== null);
   return (
     <CaptureProvider>
-      <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row print:block print:h-auto">
-        <a
-          href="#main"
-          onClick={(event) => {
-            event.preventDefault();
-            document.getElementById("main")?.focus();
-          }}
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-button focus:px-4 focus:font-semibold focus:text-button-foreground"
-        >
-          Skip to content
-        </a>
-        <Sidebar />
-        <main
-          id="main"
-          tabIndex={-1}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
-        >
-          <Outlet />
-        </main>
-        <BottomTabs />
-      </div>
+      <ShortcutsProvider>
+        <div className="flex h-dvh flex-col bg-background text-foreground md:flex-row print:block print:h-auto">
+          <a
+            href="#main"
+            onClick={(event) => {
+              event.preventDefault();
+              document.getElementById("main")?.focus();
+            }}
+            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-button focus:px-4 focus:font-semibold focus:text-button-foreground"
+          >
+            Skip to content
+          </a>
+          <Sidebar />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible"
+          >
+            <Outlet />
+          </main>
+          <BottomTabs />
+        </div>
+      </ShortcutsProvider>
     </CaptureProvider>
   );
 }

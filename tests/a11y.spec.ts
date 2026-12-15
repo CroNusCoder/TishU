@@ -206,6 +206,7 @@ test.afterAll(async ({ request }) => {
 const signedIn: [string, (ids: Ids) => Omit<Screen, "name">][] = [
   ["home", () => ({ path: "/", ready: "Due soon" })],
   ["tasks", () => ({ path: "/tasks", ready: "Tasks" })],
+  ["taskslist", () => ({ path: "/tasks?layout=list&due=week", ready: "Tasks" })],
   ["newtask", () => ({ path: "/tasks/new", ready: "New task" })],
   ["taskdetail", ({ taskId }) => ({ path: `/tasks/${taskId}`, ready: "Draft 20 MCQs" })],
   ["edittask", ({ taskId }) => ({ path: `/tasks/${taskId}/edit`, ready: "Edit task" })],
@@ -361,7 +362,8 @@ test("a card can be tapped anywhere, not only on its title", async ({ page, requ
   await page.goto("/tasks");
   await page.getByRole("tab", { name: /In progress/ }).click();
   await card.getByRole("button", { name: "Mark done" }).click();
-  await expect(page).toHaveURL(/\/tasks$/);
+  // The tab is the status filter (step 3.10), so the page stays on it.
+  await expect(page).toHaveURL(/\/tasks\?status=doing$/);
   await expect(card).toHaveCount(0);
 });
 

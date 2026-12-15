@@ -8,6 +8,7 @@ import {
   dueTone,
   filterOptions,
   filterTasks,
+  inDueRange,
   inColumn,
   NOBODY,
 } from "./tasks";
@@ -83,6 +84,40 @@ describe("Tasks filters (step 1.11)", () => {
       "c",
     ]);
     expect(ids(filterTasks(list, { words: "plan", projectId: "p1", personId: "" }))).toEqual([]);
+  });
+});
+
+describe("the due range filter (step 3.10)", () => {
+  const timeZone = "Asia/Kolkata";
+  const now = Date.UTC(2026, 5, 10, 6, 30); // Wednesday 12:00 in Kolkata
+  const hour = 3_600_000;
+  const at = (dueAt: number | null, status: TaskSummary["status"] = "todo") => ({ dueAt, status });
+
+  it("puts each task in one range, in the team's timezone", () => {
+    expect(inDueRange(at(now - hour), "overdue", now, timeZone)).toBe(true);
+    expect(inDueRange(at(now + hour), "today", now, timeZone)).toBe(true);
+    // 23:00 in Kolkata is still today there.
+    expect(inDueRange(at(now + 11 * hour), "today", now, timeZone)).toBe(true);
+    expect(inDueRange(at(now + 13 * hour), "today", now, timeZone)).toBe(false);
+    expect(inDueRange(at(now + 30 * 24 * hour), "later", now, timeZone)).toBe(true);
+    expect(inDueRange(at(null), "none", now, timeZone)).toBe(true);
+    expect(inDueRange(at(null), "today", now, timeZone)).toBe(false);
+    expect(inDueRange(at(now), "none", now, timeZone)).toBe(false);
+  });
+
+  it("never calls a finished task overdue", () => {
+    expect(inDueRange(at(now - hour, "done"), "overdue", now, timeZone)).toBe(false);
+  });
+
+  it("filters the list with the other filters", () => {
+    const tasks = [
+      task({ id: "x", key: "K-1", title: "Late", dueAt: now - hour }),
+      task({ id: "y", key: "K-2", title: "Open", dueAt: null }),
+    ];
+    const due = { range: "none" as const, now, timeZone };
+    expect(
+      filterTasks(tasks, { words: "", projectId: "", personId: "", due }).map((t) => t.id),
+    ).toEqual(["y"]);
   });
 });
 
