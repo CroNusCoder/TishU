@@ -227,3 +227,11 @@ export const MicIcon = ({ size }: IconProps) => (
     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
   </Icon>
 );
+
+/** Step 4.04: tasks from meeting notes. No design file; a sheet with lines and a tick. */
+export const NotesIcon = ({ size }: IconProps) => (
+  <Icon size={size}>
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M9 9h6M9 13h4M9 17.5l1.5 1.5 3-3" />
+  </Icon>
+);

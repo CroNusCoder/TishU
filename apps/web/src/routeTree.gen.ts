@@ -49,6 +49,7 @@ import { Route as AppTasksIndexRouteImport } from './routes/_app/tasks.index'
 import { Route as AppTasksIdRouteImport } from './routes/_app/tasks.$id'
 import { Route as AppTasksCalendarRouteImport } from './routes/_app/tasks.calendar'
 import { Route as AppTasksNewRouteImport } from './routes/_app/tasks.new'
+import { Route as AppTasksNotesRouteImport } from './routes/_app/tasks.notes'
 import { Route as AppTemplatesIndexRouteImport } from './routes/_app/templates.index'
 import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
 import { Route as AppAdminHandoverIdRouteImport } from './routes/_app/admin_.handover.$id'
@@ -259,6 +260,11 @@ const AppTasksNewRoute = AppTasksNewRouteImport.update({
   path: '/tasks/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTasksNotesRoute = AppTasksNotesRouteImport.update({
+  id: '/tasks/notes',
+  path: '/tasks/notes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTemplatesIndexRoute = AppTemplatesIndexRouteImport.update({
   id: '/templates/',
   path: '/templates/',
@@ -343,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/tasks/$id': typeof AppTasksIdRoute
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
+  '/tasks/notes': typeof AppTasksNotesRoute
   '/templates/new': typeof AppTemplatesNewRoute
   '/certificates/': typeof AppCertificatesIndexRoute
   '/decisions/': typeof AppDecisionsIndexRoute
@@ -394,6 +401,7 @@ export interface FileRoutesByTo {
   '/tasks/$id': typeof AppTasksIdRoute
   '/tasks/calendar': typeof AppTasksCalendarRoute
   '/tasks/new': typeof AppTasksNewRoute
+  '/tasks/notes': typeof AppTasksNotesRoute
   '/templates/new': typeof AppTemplatesNewRoute
   '/certificates': typeof AppCertificatesIndexRoute
   '/decisions': typeof AppDecisionsIndexRoute
@@ -447,6 +455,7 @@ export interface FileRoutesById {
   '/_app/tasks/$id': typeof AppTasksIdRoute
   '/_app/tasks/calendar': typeof AppTasksCalendarRoute
   '/_app/tasks/new': typeof AppTasksNewRoute
+  '/_app/tasks/notes': typeof AppTasksNotesRoute
   '/_app/templates/new': typeof AppTemplatesNewRoute
   '/_app/certificates/': typeof AppCertificatesIndexRoute
   '/_app/decisions/': typeof AppDecisionsIndexRoute
@@ -500,6 +509,7 @@ export interface FileRouteTypes {
     | '/tasks/$id'
     | '/tasks/calendar'
     | '/tasks/new'
+    | '/tasks/notes'
     | '/templates/new'
     | '/certificates/'
     | '/decisions/'
@@ -551,6 +561,7 @@ export interface FileRouteTypes {
     | '/tasks/$id'
     | '/tasks/calendar'
     | '/tasks/new'
+    | '/tasks/notes'
     | '/templates/new'
     | '/certificates'
     | '/decisions'
@@ -603,6 +614,7 @@ export interface FileRouteTypes {
     | '/_app/tasks/$id'
     | '/_app/tasks/calendar'
     | '/_app/tasks/new'
+    | '/_app/tasks/notes'
     | '/_app/templates/new'
     | '/_app/certificates/'
     | '/_app/decisions/'
@@ -913,6 +925,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tasks/notes': {
+      id: '/_app/tasks/notes'
+      path: '/tasks/notes'
+      fullPath: '/tasks/notes'
+      preLoaderRoute: typeof AppTasksNotesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/templates/': {
       id: '/_app/templates/'
       path: '/templates'
@@ -1014,6 +1033,7 @@ interface AppRouteChildren {
   AppTasksIdRoute: typeof AppTasksIdRoute
   AppTasksCalendarRoute: typeof AppTasksCalendarRoute
   AppTasksNewRoute: typeof AppTasksNewRoute
+  AppTasksNotesRoute: typeof AppTasksNotesRoute
   AppTemplatesNewRoute: typeof AppTemplatesNewRoute
   AppCertificatesIndexRoute: typeof AppCertificatesIndexRoute
   AppDecisionsIndexRoute: typeof AppDecisionsIndexRoute
@@ -1061,6 +1081,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksIdRoute: AppTasksIdRoute,
   AppTasksCalendarRoute: AppTasksCalendarRoute,
   AppTasksNewRoute: AppTasksNewRoute,
+  AppTasksNotesRoute: AppTasksNotesRoute,
   AppTemplatesNewRoute: AppTemplatesNewRoute,
   AppCertificatesIndexRoute: AppCertificatesIndexRoute,
   AppDecisionsIndexRoute: AppDecisionsIndexRoute,

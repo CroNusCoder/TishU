@@ -12,7 +12,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SavedViews } from "@/components/SavedViews";
 import { skillsQuery } from "@/components/Skills";
-import { CalendarIcon, ClockIcon, SearchIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, NotesIcon, SearchIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/Skeleton";
 import {
   aboveStretch,
@@ -23,7 +23,8 @@ import {
   stretchedLink,
 } from "@/components/TaskBits";
 import { api } from "@/lib/api";
-import { actorOf, useCan, useMe, useTeamTimeZone } from "@/lib/me";
+import { actorOf, canCreateAnyTask, useCan, useMe, useTeamTimeZone } from "@/lib/me";
+import { useAiAvailable } from "@/lib/ai";
 import {
   BOARD_COLUMNS,
   type BoardColumn,
@@ -441,6 +442,20 @@ export function Tasks({ search }: { search: TasksSearch }) {
     </div>
   );
 
+  // Step 4.04: tasks from meeting notes, offered while AI is on and the person can make tasks.
+  const aiAvailable = useAiAvailable(canCreateAnyTask(me));
+  const notesLink = aiAvailable && canCreateAnyTask(me) && (
+    <Link
+      to="/tasks/notes"
+      aria-label="Tasks from notes"
+      title="Tasks from notes"
+      className="flex size-11 flex-none items-center justify-center rounded-sm border border-border bg-card text-foreground hover:text-foreground md:w-auto md:gap-1.5 md:rounded-lg md:px-3 md:text-base md:font-semibold md:no-underline"
+    >
+      <NotesIcon size={18} />
+      <span className="hidden md:inline">From notes</span>
+    </Link>
+  );
+
   const calendarLink = (
     <Link
       to="/tasks/calendar"
@@ -477,6 +492,7 @@ export function Tasks({ search }: { search: TasksSearch }) {
               <h1 className="text-title font-bold tracking-[-0.02em]">Tasks</h1>
             </div>
             <div className="flex gap-2">
+              {notesLink}
               {calendarLink}
               {scopePicker}
             </div>
@@ -564,6 +580,7 @@ export function Tasks({ search }: { search: TasksSearch }) {
             </label>
             {calendarLink}
             {scopePicker}
+            {notesLink}
             <NewTaskButton />
           </div>
         </div>

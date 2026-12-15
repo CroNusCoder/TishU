@@ -4,6 +4,8 @@ import {
   type AiStatusResponse,
   type AiTarget,
   explainRequestSchema,
+  type NotesResponse,
+  notesRequestSchema,
   type LanguageCode,
   readTeamLanguages,
   translateRequestSchema,
@@ -38,6 +40,7 @@ import {
   TASK_DRAFT_PROMPT,
   TASK_DRAFT_TASK,
 } from "../ai/task-draft";
+import { NOTES_PROMPT, notesAnswerSchema, notesInput, notesTask, resolveNotes } from "../ai/notes";
 import { aiConfig, defaultBudgetMicros, teamBudgetMicros } from "../ai/config";
 import { allowed, requireCan } from "../auth/permissions";
 import { getDb } from "../db/client";
@@ -186,13 +189,12 @@ ai.patch("/", requireCan("manage_ai"), async (c) => {
  * New task form: the team's people (or only themselves, for a guest), the projects they may make a task in, and the
  * team's skills. Nothing is saved: the draft opens in the form, and saving it runs the usual checks.
  */
-ai.post("/task-draft", requireCan("use_ai"), async (c) => {
-  const auth = c.var.auth;
+/**
+ * What a draft may choose from: projects this person can see and could make a task in for themselves, the team's
+ * people (only themselves for someone who may not see the team's list, fixed decision 7) and the team's skills.
+ */
+async function draftChoices(db: Db, auth: AuthContext) {
   const { member, team } = auth;
-  const { sentence } = await parseJson(c, taskDraftRequestSchema);
-  const db = getDb(c.env);
-  const now = Date.now();
-
   const visibleIds = await auth.allowedProjectIds();
   const projectRows =
     visibleIds.length === 0
@@ -214,7 +216,6 @@ ai.post("/task-draft", requireCan("use_ai"), async (c) => {
       makeable.push(project);
     }
   }
-  // Guests don't see the team's list of people (fixed decision 7), so theirs holds only themselves.
   const people = (await allowed(auth, "see_availability"))
     ? await db
         .select({ id: members.id, name: members.name })
@@ -227,13 +228,22 @@ ai.post("/task-draft", requireCan("use_ai"), async (c) => {
     .from(skills)
     .where(eq(skills.teamId, team.id))
     .orderBy(asc(skills.name));
-
   const choices: DraftChoices = {
     writerId: member.id,
     people,
     projects: makeable,
     skills: skillRows,
   };
+  return { choices, visible: projectRows };
+}
+
+ai.post("/task-draft", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { member, team } = auth;
+  const { sentence } = await parseJson(c, taskDraftRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const { choices } = await draftChoices(db, auth);
   const { data, refs } = draftInput(sentence, choices, team.timezone, now);
   const result = await askAi(
     c.env,
@@ -251,6 +261,53 @@ ai.post("/task-draft", requireCan("use_ai"), async (c) => {
   return c.json<TaskDraftResponse>({
     draft: resolveDraft(result.value, sentence, refs, choices, team.timezone, now),
   });
+});
+
+/**
+ * Step 4.04: notes to proposed tasks and decisions. Saves nothing: the notes aren't stored or logged, and what the
+ * person keeps is created afterwards through the normal task and decision routes, with their checks.
+ */
+ai.post("/notes", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { member, team } = auth;
+  const { notes } = await parseJson(c, notesRequestSchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const { choices, visible } = await draftChoices(db, auth);
+  // Decisions are asked for only from someone who may record one somewhere (step 3.04).
+  const decisionProjects = new Set<string>();
+  for (const project of visible) {
+    if (await allowed(auth, "record_decision", { projectId: project.id })) {
+      decisionProjects.add(project.id);
+    }
+  }
+  const mayRecord =
+    decisionProjects.size > 0 || (await allowed(auth, "record_decision", { projectId: null }));
+  const { data, refs } = notesInput(notes, choices, team.timezone, now);
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: member.id, team },
+    {
+      feature: "notes_to_tasks",
+      prompt: NOTES_PROMPT,
+      data,
+      task: notesTask(mayRecord),
+      schema: notesAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return c.json<NotesResponse>(
+    resolveNotes(
+      result.value,
+      notes,
+      refs,
+      choices,
+      mayRecord ? decisionProjects : null,
+      team.timezone,
+      now,
+    ),
+  );
 });
 
 /** Step 4.03: the text of a task or a guide this person may read, as one markdown document. Otherwise 404. */

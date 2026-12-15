@@ -64,7 +64,7 @@ export interface DraftChoices {
   skills: readonly { id: string; name: string }[];
 }
 
-interface Refs {
+export interface Refs {
   people: Map<string, { id: string; name: string }>;
   projects: Map<string, { id: string; name: string }>;
   skills: Map<string, { id: string; name: string }>;
@@ -74,7 +74,7 @@ const refsOf = <T>(prefix: string, rows: readonly T[]) =>
   new Map(rows.map((row, index) => [`${prefix}${index + 1}`, row]));
 
 /** Names never carry line breaks into a list, so one entry can't pose as several. */
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The sections the model reads, and the refs to read its answer back with. */
 export function draftInput(
@@ -118,7 +118,7 @@ export function draftInput(
 }
 
 /** Words of two letters or more, in any script, lower case. */
-const wordsOf = (text: string) =>
+export const wordsOf = (text: string) =>
   new Set(
     text
       .toLocaleLowerCase()
@@ -127,7 +127,7 @@ const wordsOf = (text: string) =>
   );
 
 /** Whether the sentence names this person or project: one of its words, of three letters or more, is there. */
-function named(sentenceWords: Set<string>, name: string) {
+export function named(sentenceWords: Set<string>, name: string) {
   return [...wordsOf(name)].some((word) => word.length >= 3 && sentenceWords.has(word));
 }
 
@@ -166,13 +166,15 @@ export function resolveDraft(
   choices: DraftChoices,
   timeZone: string,
   now: number,
+  /** Where a person or project must be named. The sentence itself, or for step 4.04 the whole notes. */
+  namesIn: string = sentence,
 ): TaskDraft {
   const unsure = new Set<TaskDraftField>(
     answer.unsure.filter((field): field is TaskDraftField =>
       ["assignee", "project", "due", "priority", "skills"].includes(field),
     ),
   );
-  const sentenceWords = wordsOf(sentence);
+  const sentenceWords = wordsOf(namesIn);
   if (looksLikeOrders(sentence)) {
     return {
       title: oneLine(answer.title).slice(0, 200) || oneLine(sentence).slice(0, 200),
