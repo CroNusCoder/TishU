@@ -64,6 +64,8 @@ export default defineConfig({
           PADDLE_CLIENT_TOKEN: "test_0123456789abcdef0123456789a",
           PADDLE_PRICE_TEAM: "pri_01jteamplan0000000000000000",
           BILLING_PAY_ORIGIN: "https://pay.tishu.test",
+          // Step 5.07: the operator console, for two addresses (one written in mixed case on purpose).
+          OPERATOR_EMAILS: "operator@tishu.test, Second.Op@tishu.test",
         },
       },
     })),

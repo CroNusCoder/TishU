@@ -127,6 +127,15 @@ const MESSAGES: Record<string, string> = {
   team_name_mismatch: "That isn't the team's name. Type it exactly to confirm.",
   billing_still_active:
     "Your team still has a paid plan. Cancel it from Plan and usage first, so you aren't charged after the team is gone.",
+  // Step 5.07: the operator console.
+  team_suspended:
+    "This team is paused by the people who run TishU, so nothing can be changed for now. You can still look at everything and download your data.",
+  operator_billing_active:
+    "This team pays through its subscription, so its plan follows the payments. Change it at the payment provider instead.",
+  operator_until_past: "That day has already ended for this team. Pick a later day.",
+  operator_already_suspended: "This team is already suspended.",
+  operator_not_suspended: "This team isn't suspended.",
+  operator_already_approved: "This signup was approved already.",
   erase_needs_removal:
     "Remove this person from the team first. Only someone who has left can be erased.",
   erase_name_mismatch: "That isn't their name. Type it exactly to confirm.",

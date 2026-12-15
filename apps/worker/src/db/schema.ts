@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { HEALTH_LEVELS, type TeamSetup } from "@tishu/shared";
+import { EMAIL_KINDS, HEALTH_LEVELS, type TeamSetup } from "@tishu/shared";
 import {
   type AnySQLiteColumn,
   index,
@@ -110,6 +110,11 @@ export const teams = sqliteTable(
     deletionRequestedAt: integer("deletion_requested_at"),
     deletionDueAt: integer("deletion_due_at"),
     deletionRequestedBy: text("deletion_requested_by"),
+    /**
+     * Step 5.07: the operator suspended the team. Everyone can still sign in, read and export, but nothing changes until
+     * the operator restores it. Why, and who, is in `operator_audit`, never here, so it stays out of the team's export.
+     */
+    suspendedAt: integer("suspended_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1279,7 +1284,7 @@ export const emailLog = sqliteTable(
     teamId: text("team_id").references(() => teams.id, { onDelete: "set null" }),
     memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
     toHash: text("to_hash").notNull(),
-    kind: text("kind", { enum: ["invite", "summary", "weekly_review", "sign_in_code"] }).notNull(),
+    kind: text("kind", { enum: EMAIL_KINDS }).notNull(),
     status: text("status", {
       enum: ["sent", "failed", "suppressed", "limited", "bounced", "complained"],
     }).notNull(),
@@ -1456,3 +1461,46 @@ export const deletedTeams = sqliteTable("deleted_teams", {
   rowsRemoved: integer("rows_removed").notNull().default(0),
   filesRemoved: integer("files_removed").notNull().default(0),
 });
+
+/**
+ * Step 5.07: a signed-in operator, from the `OPERATOR_EMAILS` secret. Its own short session, apart from any team's:
+ * the cookie reaches only /api/operator, the token is stored as a SHA-256 hash, and it ends after an hour.
+ */
+export const operatorSessions = sqliteTable(
+  "operator_sessions",
+  {
+    id: id(),
+    /** The operator's verified Google address, lowercased. */
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("operator_sessions_token_hash_idx").on(t.tokenHash),
+    index("operator_sessions_expires_idx").on(t.expiresAt),
+  ],
+);
+
+/**
+ * Step 5.07: everything an operator did, from signing in on. Kept apart from a team's `audit_log` (which also gets a
+ * line for an action on that team) because some actions have no team, and because this record outlives the team.
+ * `subject_team_id` is deliberately not `team_id`: these rows are the operator's, not part of a team's export or
+ * deletion. They hold ids and numbers, never a team's content.
+ */
+export const operatorAudit = sqliteTable(
+  "operator_audit",
+  {
+    id: id(),
+    operatorEmail: text("operator_email").notNull(),
+    action: text("action").notNull(),
+    subjectTeamId: text("subject_team_id"),
+    target: text("target"),
+    detail: text("detail", { mode: "json" }).$type<Record<string, unknown>>(),
+    at: integer("at").notNull(),
+  },
+  (t) => [
+    index("operator_audit_at_idx").on(t.at),
+    index("operator_audit_team_idx").on(t.subjectTeamId, t.at),
+  ],
+);

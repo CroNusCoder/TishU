@@ -58,6 +58,9 @@ import { setup } from "./routes/setup";
 import { teamRoutes } from "./routes/teams";
 import { exportRoutes, memberErase, teamDeletion } from "./routes/data";
 import { deletionGuard } from "./data/guard";
+import { suspensionGuard } from "./lib/suspension";
+import { countRequest } from "./operator/requests";
+import { operator } from "./routes/operator";
 import { handleMcp } from "./connector/mcp";
 import {
   authorizationServerMetadata,
@@ -157,14 +160,24 @@ const isPublic = (path: string) =>
   isEmailPublic(path) ||
   isBillingPublic(path) ||
   path.startsWith("/api/public/");
+// Step 5.07: the operator console has its own session and its own checks (operator/session.ts), and no team.
+const isOperator = (path: string) => path === "/api/operator" || path.startsWith("/api/operator/");
+// Routes that run without a team session.
+const noTeamSession = (path: string) => isOAuth(path) || isPublic(path) || isOperator(path);
 app.use("/api/*", (c, next) =>
-  isOAuth(c.req.path) ? next() : isPublic(c.req.path) ? limitPublic(c, next) : requireAuth(c, next),
+  isOAuth(c.req.path) || isOperator(c.req.path)
+    ? next()
+    : isPublic(c.req.path)
+      ? limitPublic(c, next)
+      : requireAuth(c, next),
 );
-app.use("/api/*", (c, next) => (isPublic(c.req.path) ? next() : limitBySession(c, next)));
+app.use("/api/*", (c, next) => (noTeamSession(c.req.path) ? next() : limitBySession(c, next)));
+// Step 5.07: one data point per signed-in request, for the operator's request counts.
+app.use("/api/*", (c, next) => (noTeamSession(c.req.path) ? next() : countRequest(c, next)));
 // Step 5.06: a team waiting to be deleted is closed to everyone but its owner.
-app.use("/api/*", (c, next) =>
-  isOAuth(c.req.path) || isPublic(c.req.path) ? next() : deletionGuard(c, next),
-);
+app.use("/api/*", (c, next) => (noTeamSession(c.req.path) ? next() : deletionGuard(c, next)));
+// Step 5.07: a team the operator suspended is read-only.
+app.use("/api/*", (c, next) => (noTeamSession(c.req.path) ? next() : suspensionGuard(c, next)));
 // Step 3.08: after a successful signed-in write, the team's live room tells every open tab to look again.
 app.use("/api/*", announceChanges);
 
@@ -219,6 +232,7 @@ app.route("/api/reviews", weeklyReviewRoutes);
 app.route("/api/captures", captureRoutes);
 app.route("/api/palette", palette);
 app.route("/api/views", viewRoutes);
+app.route("/api/operator", operator);
 
 // Step 3.01: discovery documents and the MCP endpoint. Outside /api, so the session middleware never sees them.
 const discovery = (body: object) => (c: Context) => {

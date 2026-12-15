@@ -3,6 +3,21 @@ import { ulid } from "ulid";
 import { insert, literal } from "./bootstrap";
 
 /**
+ * When a granted plan ends: through the whole of `untilDay` on the team's clock, or never. "past" when that day has
+ * already ended. The script below and the operator console (step 5.07) both use it.
+ */
+export function grantedPlanUntil(
+  team: { timezone: string },
+  plan: PlanId,
+  untilDay: string | null,
+  now: number,
+): number | null | "past" {
+  if (plan === "free" || untilDay === null) return null;
+  const until = zonedDaySpan(untilDay, team.timezone).end + 1;
+  return until <= now ? "past" : until;
+}
+
+/**
  * Step 5.04: the operator grants a plan by hand, with `pnpm admin:grant-plan`. A paid plan can run to the end of a day
  * in the team's own time zone, or with no end. Granting "free" takes the team back to the free plan. Nothing is
  * deleted either way: a team over its new limits keeps everything and only can't add more.
@@ -13,11 +28,8 @@ export function grantPlanStatements(
   untilDay: string | null,
   now: number,
 ) {
-  // The plan holds through the whole of that day on the team's clock.
-  const until =
-    plan === "free" || untilDay === null ? null : zonedDaySpan(untilDay, team.timezone).end + 1;
-  if (until !== null && until <= now)
-    throw new Error("--until must be a day that hasn't ended yet");
+  const until = grantedPlanUntil(team, plan, untilDay, now);
+  if (until === "past") throw new Error("--until must be a day that hasn't ended yet");
   return [
     `UPDATE teams SET plan = ${literal(plan)}, plan_until = ${literal(until)}, changed_at = ${now} WHERE id = ${literal(team.id)};`,
     insert("audit_log", {

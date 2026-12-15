@@ -52,6 +52,8 @@ export type AuthContext = {
     /** Step 5.06: set while the owner's request to delete the team waits out its 30 days. */
     deletionRequestedAt: number | null;
     deletionDueAt: number | null;
+    /** Step 5.07: set while the operator has the team suspended. It is read-only meanwhile. */
+    suspendedAt: number | null;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

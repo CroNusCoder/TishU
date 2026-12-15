@@ -59,6 +59,19 @@ export function inviteEmail(input: {
   };
 }
 
+/** Step 5.07: a waitlist signup was approved, so this address can now create a team. */
+export function waitlistApprovedEmail(input: { appOrigin: string; email: string }): Message {
+  return {
+    subject: "You can set up your team on TishU",
+    blocks: [
+      "Thanks for waiting. You can now create your team on TishU.",
+      `Sign in as ${input.email} to start. Another address won't be let in yet.`,
+      { link: `${input.appOrigin}/signin`, label: "Open TishU" },
+      "If you didn't ask to join TishU, you can ignore this email.",
+    ],
+  };
+}
+
 /** The daily summary: the same few lines as the notification, with a link to Home. */
 export function summaryEmail(input: {
   teamName: string;

@@ -7,7 +7,7 @@ import type { AppEnv } from "../types";
 
 const READ_METHODS = ["GET", "HEAD", "OPTIONS"];
 // Signing out here, or everywhere, is how someone protects their account, so it never waits.
-const STILL_ALLOWED = ["/api/logout/all"];
+const STILL_ALLOWED = ["/api/logout/all", "/api/operator/signout"];
 
 export const isReadOnly = (env: Env) => (env as Env & { READ_ONLY?: string }).READ_ONLY === "1";
 

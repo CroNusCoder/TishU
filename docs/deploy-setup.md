@@ -108,6 +108,9 @@ Set each one per environment with `pnpm exec wrangler secret put <NAME> --env st
 | `FILES_SIGNING_KEY`    | 2.06        | Signs file links. Any random text of 32+ characters: `openssl rand -base64 32` |
 | `MICROSOFT_CLIENT_ID`  | 5.03        | Optional. The Entra app registration's Application (client) ID (below)         |
 | `MICROSOFT_CLIENT_SECRET` | 5.03     | Optional. A client secret from the same registration                           |
+| `OPERATOR_EMAILS`      | 5.07        | The Google addresses that may use `/operator`, separated by commas              |
+| `ANALYTICS_ACCOUNT_ID` | 5.07        | Optional, for request counts in the operator console (section 5c)               |
+| `ANALYTICS_API_TOKEN`  | 5.07        | Optional, the same (section 5c)                                                 |
 
 There are no pairing codes any more (step 1.07), so `CODE_PEPPER` is no longer used. If you set it earlier you can
 delete it with `pnpm exec wrangler secret delete CODE_PEPPER --env <staging|production>`. Later steps add their own secrets; each step's "You do first"
@@ -190,6 +193,34 @@ npx wrangler secret put PADDLE_WEBHOOK_SECRET --env production
 
 Then on staging: Upgrade, pay with Paddle's test card, and check the page shows the Team plan.
 
+## 5c. The operator console (step 5.07)
+
+`/operator` is TishU's own console. Only the Google addresses in `OPERATOR_EMAILS` can sign in to it; anyone else gets
+"couldn't sign in", and every operator address answers 404.
+
+```powershell
+npx wrangler secret put OPERATOR_EMAILS --env staging
+npx wrangler secret put OPERATOR_EMAILS --env production
+```
+
+Request counts are optional. Each signed-in request is counted in Workers Analytics Engine (the `REQUEST_COUNTS`
+dataset in `wrangler.jsonc`, free to write). To show them in the console:
+
+1. In the Cloudflare dashboard, open **Workers & Pages → Analytics Engine** and turn it on for the account.
+2. Copy the **Account ID** from the account's overview page.
+3. **My Profile → API Tokens → Create Token → Custom token** with one permission, **Account → Account Analytics →
+   Read**, for this account only.
+4. Set both, on each environment:
+
+```powershell
+npx wrangler secret put ANALYTICS_ACCOUNT_ID --env staging
+npx wrangler secret put ANALYTICS_API_TOKEN --env staging
+npx wrangler secret put ANALYTICS_ACCOUNT_ID --env production
+npx wrangler secret put ANALYTICS_API_TOKEN --env production
+```
+
+Without them the console shows a dash for requests, and everything else works.
+
 ## 6. Logs
 
 Workers Logs are on for every environment (`observability` in `wrangler.jsonc`). To read them: **Workers & Pages**
@@ -222,3 +253,4 @@ anything a person wrote: emails are masked, long token-like strings are removed,
 - [ ] Set the Worker secrets for staging and production (step 5)
 - [ ] Check the first deploy accepts the rate-limiting binding (step 1)
 - [ ] Set up Paddle, the pay hosts and the billing settings (step 5b)
+- [ ] Set `OPERATOR_EMAILS`, and optionally the request-count secrets (step 5c)

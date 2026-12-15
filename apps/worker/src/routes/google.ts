@@ -1,5 +1,5 @@
 import { deviceLabel } from "../lib/device-label";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
@@ -8,6 +8,7 @@ import {
   CALLBACK_PATH,
   decodeFlow,
   encodeFlow,
+  type Flow,
   exchangeCode,
   FAKE_ISSUER,
   fakeCodeFor,
@@ -24,7 +25,10 @@ import {
 import { finishSignIn, signInPage } from "../auth/finish";
 import { signInWithIdentity } from "../auth/signin";
 import { giveBackAttempts, takeAttempt, type ThrottleRule } from "../auth/throttle";
-import { getDb } from "../db/client";
+import { type Db, getDb } from "../db/client";
+import { isOperatorEmail, maskEmail, operatorConsoleOn } from "../operator/config";
+import { writeOperatorAudit } from "../operator/audit";
+import { startOperatorSession } from "../operator/session";
 import { log } from "../lib/log";
 import { runtimeFor } from "../notify";
 import type { AppEnv } from "../types";
@@ -51,11 +55,15 @@ google.get("/start", async (c) => {
   const config = googleConfig(c.env);
   if (!config) return c.redirect(signInPage({ error: "unavailable" }), 302);
 
-  const flow = {
+  // Step 5.07: the operator console signs in here too, for a session of its own. Only where operators are set up.
+  const forOperator = c.req.query("for") === "operator";
+  if (forOperator && !operatorConsoleOn(c.env)) return c.json({ error: "not_found" }, 404);
+  const flow: Flow = {
     state: randomValue(),
     verifier: randomValue(),
     nonce: randomValue(),
-    returnTo: safeReturnTo(c.req.query("returnTo")),
+    returnTo: forOperator ? null : safeReturnTo(c.req.query("returnTo")),
+    ...(forOperator ? { purpose: "operator" as const } : {}),
   };
   setCookie(c, FLOW_COOKIE, encodeFlow(flow), {
     httpOnly: true,
@@ -110,6 +118,10 @@ google.get("/callback", async (c) => {
       fake: config.fake,
     });
 
+    if (flow.purpose === "operator") {
+      return c.redirect(await finishOperatorSignIn(c, db, identity.email, rule, now), 302);
+    }
+
     const result = await signInWithIdentity(
       runtimeFor(c),
       { provider: "google", subject: identity.sub, ...identity },
@@ -128,6 +140,34 @@ google.get("/callback", async (c) => {
     );
   }
 });
+
+/**
+ * Step 5.07: a verified Google account signing in to the operator console. An address that isn't an operator gets the
+ * same "couldn't sign in" as any failure, keeps its attempt counted, and never gets a team session from this flow.
+ */
+async function finishOperatorSignIn(
+  c: Context<AppEnv>,
+  db: Db,
+  email: string,
+  rule: ThrottleRule,
+  now: number,
+) {
+  if (!isOperatorEmail(c.env, email)) {
+    log.warn("Operator sign-in refused", { reason: "not_operator" });
+    // The sign-in page's own "couldn't sign in" code, the same one a failed Google sign-in gets above.
+    const reason = "failed";
+    return signInPage({ error: reason });
+  }
+  await giveBackAttempts(db, [rule], now);
+  const session = await startOperatorSession(c, db, email, now);
+  await writeOperatorAudit(
+    db,
+    { operatorEmail: session.email, action: "operator.signed_in", target: session.id },
+    now,
+  );
+  log.info("Operator signed in", { operator: maskEmail(session.email) });
+  return "/operator";
+}
 
 /**
  * The local stand-in for Google's account chooser: a developer's machine and the end-to-end tests sign in here with

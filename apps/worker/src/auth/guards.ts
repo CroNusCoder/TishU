@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { apiError } from "../lib/http";
 import type { AppEnv } from "../types";
+import { OPERATOR_COOKIE } from "../operator/session";
 import { SESSION_COOKIE } from "./sessions";
 
 // The Vite dev server proxies to the Worker from a different origin. Only ever trusted when ENVIRONMENT is local.
@@ -19,7 +20,11 @@ export const isFileUpload = (method: string, path: string) =>
  */
 export function originAllowed(c: Context<AppEnv>) {
   const origin = c.req.header("origin");
-  if (origin === undefined) return getCookie(c, SESSION_COOKIE) === undefined;
+  if (origin === undefined) {
+    return (
+      getCookie(c, SESSION_COOKIE) === undefined && getCookie(c, OPERATOR_COOKIE) === undefined
+    );
+  }
   return (
     origin === new URL(c.req.url).origin ||
     (c.env.ENVIRONMENT === "local" && LOCAL_DEV_ORIGINS.includes(origin))
