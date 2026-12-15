@@ -232,6 +232,13 @@
       "when": 1797294896982,
       "tag": "0032_broad_quentin_quire",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797296753086,
+      "tag": "0033_cultured_blindfold",
+      "breakpoints": true
     }
   ]
 }

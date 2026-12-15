@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SUBMISSION_LINKS, SUBMISSION_NOTE_MAX, submissionLinkSchema } from "./review";
 import { taskPrioritySchema } from "./tasks";
 
 /**
@@ -76,6 +77,8 @@ export const aiStatusResponseSchema = z.object({
   reason: z.enum(["off", "team_off", "budget"]).nullable(),
   /** Step 4.03: the languages the team reads, offered by Translate. */
   languages: z.array(z.string()).default([]),
+  /** Step 4.05: whether people may check their own work with a pre-review before handing it in. */
+  preReviewOwn: z.boolean().default(false),
 });
 export type AiStatusResponse = z.infer<typeof aiStatusResponseSchema>;
 
@@ -119,6 +122,8 @@ export const aiOverviewResponseSchema = z.object({
   canManage: z.boolean(),
   /** Step 4.03: the languages the team reads. */
   languages: z.array(z.string()),
+  /** Step 4.05: people may see a pre-review of their own work before handing it in. */
+  preReviewOwn: z.boolean(),
 });
 export type AiOverviewResponse = z.infer<typeof aiOverviewResponseSchema>;
 
@@ -138,6 +143,8 @@ export const updateAiRequestSchema = z
       .optional(),
     /** Step 4.03: the languages the team reads, offered by Translate. */
     languages: z.lazy(() => teamLanguagesSchema).optional(),
+    /** Step 4.05: people may check their own work with a pre-review before handing it in. */
+    preReviewOwn: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, "Nothing to change");
@@ -303,3 +310,51 @@ export const notesResponseSchema = z.object({
   decisions: z.array(noteDecisionSchema),
 });
 export type NotesResponse = z.infer<typeof notesResponseSchema>;
+
+// Step 4.05: a pre-review of handed-in work, for the reviewer. Advice only: it has no verdict of its own on the work,
+// never changes a task's status, and is shown only to whoever may review (or, when the team allows it, to the person
+// handing in, before they send).
+
+export const PRE_REVIEW_VERDICTS = ["addressed", "not_mentioned", "unclear"] as const;
+export const preReviewVerdictSchema = z.enum(PRE_REVIEW_VERDICTS);
+export type PreReviewVerdict = z.infer<typeof preReviewVerdictSchema>;
+/** Most points checked: checklist items first, then the points of "what done looks like". */
+export const MAX_PRE_REVIEW_POINTS = 30;
+export const MAX_PRE_REVIEW_QUESTIONS = 5;
+
+export const preReviewPointSchema = z.object({
+  source: z.enum(["checklist", "done_example"]),
+  point: z.string(),
+  verdict: preReviewVerdictSchema,
+  /** The words of the hand-in note the verdict relied on, found there; null when there are none. */
+  evidence: z.string().nullable(),
+});
+export type PreReviewPoint = z.infer<typeof preReviewPointSchema>;
+
+export const preReviewSchema = z.object({
+  points: z.array(preReviewPointSchema),
+  questions: z.array(z.string()),
+});
+export type PreReview = z.infer<typeof preReviewSchema>;
+
+/** `POST /api/ai/pre-review`: the reviewer's pre-review of the latest hand-in, made once and kept. */
+export const preReviewRequestSchema = z.object({ taskId: z.string().min(1).max(64) }).strict();
+export const preReviewResponseSchema = z.object({
+  preReview: preReviewSchema,
+  /** Which hand-in it is about. */
+  round: z.number().int(),
+});
+export type PreReviewResponse = z.infer<typeof preReviewResponseSchema>;
+
+/** `POST /api/ai/pre-review/preview`: the person handing in checks their draft first. Nothing is kept. */
+export const preReviewPreviewRequestSchema = z
+  .object({
+    taskId: z.string().min(1).max(64),
+    note: z.string().trim().max(SUBMISSION_NOTE_MAX).default(""),
+    links: z.array(submissionLinkSchema).max(MAX_SUBMISSION_LINKS).default([]),
+  })
+  .strict()
+  .refine((body) => body.note.length > 0 || body.links.length > 0);
+export type PreReviewPreviewRequest = z.input<typeof preReviewPreviewRequestSchema>;
+export const preReviewPreviewResponseSchema = z.object({ preReview: preReviewSchema });
+export type PreReviewPreviewResponse = z.infer<typeof preReviewPreviewResponseSchema>;

@@ -71,7 +71,7 @@ File: `docs/phases/phase-4-ai.md`
 - [x] 4.02 · Tasks from a sentence
 - [x] 4.03 · Explain simply, and translate
 - [x] 4.04 · Notes to tasks
-- [ ] 4.05 · Pre-review of submitted work
+- [x] 4.05 · Pre-review of submitted work
 - [ ] 4.06 · Ask on a task
 - [ ] 4.07 · Risk radar
 - [ ] 4.08 · Drafted weekly and investor updates

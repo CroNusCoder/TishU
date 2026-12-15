@@ -1,5 +1,7 @@
 import {
   aiStatusResponseSchema,
+  preReviewPreviewResponseSchema,
+  preReviewResponseSchema,
   queryKeys,
   type TaskDraft,
   type TaskDraftField,
@@ -25,6 +27,18 @@ export function useAiAvailable(enabled = true) {
 /** Step 4.02: a draft task from one sentence. Nothing is saved; the draft fills the New task form. */
 export const fetchTaskDraft = async (sentence: string) =>
   (await api.post(taskDraftResponseSchema, "/api/ai/task-draft", { sentence })).draft;
+
+/** Step 4.05: the reviewer's pre-review of the latest hand-in. Made once per hand-in on the server and kept. */
+export const fetchPreReview = (taskId: string) =>
+  api.post(preReviewResponseSchema, "/api/ai/pre-review", { taskId });
+
+/** Step 4.05: the person handing in checks their draft first, when the team allows it. Nothing is kept. */
+export const fetchPreReviewPreview = async (body: {
+  taskId: string;
+  note: string;
+  links: string[];
+}) =>
+  (await api.post(preReviewPreviewResponseSchema, "/api/ai/pre-review/preview", body)).preReview;
 
 /** What a draft changes in the New task form. `undefined` leaves a field as it was. */
 export interface DraftChanges {

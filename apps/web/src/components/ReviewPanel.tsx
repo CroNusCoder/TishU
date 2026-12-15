@@ -8,11 +8,13 @@ import {
   submitTaskResponseSchema,
   type TaskDetail as Task,
 } from "@tishu/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { FileLink } from "@/components/FileLink";
 import { Markdown } from "@/components/Markdown";
+import { PreReviewBody, PreReviewSection } from "@/components/PreReview";
 import { Avatar } from "@/components/TaskBits";
+import { aiStatusQuery, fetchPreReviewPreview, useAiAvailable } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useMe, useTeamTimeZone } from "@/lib/me";
 import { formatRoundTime, readLinks } from "@/lib/review";
@@ -134,6 +136,30 @@ function SubmitForm({ task }: { task: Task }) {
     onSettled: () => invalidateTask(queryClient, task.id),
   });
 
+  const status = useQuery(aiStatusQuery).data;
+  const mayCheck = status?.available === true && status.preReviewOwn;
+  const check = useMutation({
+    mutationFn: fetchPreReviewPreview,
+    gcTime: 0,
+  });
+  const onCheck = () => {
+    const links = readLinks(linksText);
+    if (links.bad.length > 0) {
+      setProblem(`Links must start with https://. Check: ${links.bad[0]}`);
+      return;
+    }
+    if (!note.trim() && links.good.length === 0) {
+      setProblem("Write what you did first, so there's something to check.");
+      return;
+    }
+    setProblem(null);
+    check.mutate({
+      taskId: task.id,
+      note: note.trim(),
+      links: links.good.slice(0, MAX_SUBMISSION_LINKS),
+    });
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const links = readLinks(linksText);
@@ -215,10 +241,38 @@ function SubmitForm({ task }: { task: Task }) {
           text={problem ?? errorText(submit.error)}
         />
       )}
-      <div>
+      {check.data && (
+        <section
+          aria-label="Check before sending"
+          className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
+        >
+          <p className="text-sm text-muted-foreground">
+            AI advice on your note, the way your reviewer would see it. Links and files weren't
+            opened. Nothing was sent.
+          </p>
+          <PreReviewBody preReview={check.data} />
+        </section>
+      )}
+      {check.isError && (
+        <ErrorNote
+          error={check.error}
+          fallback="Couldn't check it right now. You can hand in anyway."
+        />
+      )}
+      <div className="flex flex-wrap gap-2.5">
         <button type="submit" disabled={submit.isPending} className={primaryButton}>
           Hand in for review
         </button>
+        {mayCheck && (
+          <button
+            type="button"
+            onClick={onCheck}
+            disabled={check.isPending}
+            className={quietButton}
+          >
+            {check.isPending ? "Checking…" : "Check before sending"}
+          </button>
+        )}
       </div>
     </form>
   );
@@ -289,8 +343,10 @@ function ReviewForm({ task }: { task: Task }) {
 export function ReviewPanel({ task }: { task: Task }) {
   const timeZone = useTeamTimeZone();
   const { review } = task;
+  const aiAvailable = useAiAvailable(review.canReview);
   if (!review.needed && review.history.length === 0) return null;
   const waiting = task.status === "submitted" && !review.canReview;
+  const latestRound = review.history.at(-1)?.round ?? 0;
 
   return (
     <section id="review" aria-labelledby="review-title" className="flex scroll-mt-4 flex-col gap-3">
@@ -313,6 +369,9 @@ export function ReviewPanel({ task }: { task: Task }) {
         <p className="text-base text-muted-foreground">
           Waiting for {task.reviewerName ?? "a reviewer"} to review.
         </p>
+      )}
+      {review.canReview && aiAvailable && latestRound > 0 && (
+        <PreReviewSection taskId={task.id} round={latestRound} />
       )}
       {review.canReview && <ReviewForm task={task} />}
       {review.canSubmit && <SubmitForm task={task} />}

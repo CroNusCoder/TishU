@@ -66,6 +66,8 @@ export const teams = sqliteTable(
       .notNull()
       .$type<string[]>()
       .default(["en", "hi"]),
+    /** Step 4.05: people may check their own work with a pre-review before handing it in. Off by default. */
+    aiPreReviewOwn: integer("ai_pre_review_own", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("teams_slug_idx").on(t.slug)],
@@ -1090,4 +1092,24 @@ export const aiCache = sqliteTable(
     uniqueIndex("ai_cache_key_idx").on(t.teamId, t.feature, t.language, t.contentHash),
     index("ai_cache_created_idx").on(t.createdAt),
   ],
+);
+
+/**
+ * Step 4.05: the pre-review of one hand-in, made the first time a reviewer opens it and kept so it isn't paid for
+ * twice. Only reviewers read it. It goes with the hand-in.
+ */
+export const aiPreReviews = sqliteTable(
+  "ai_pre_reviews",
+  {
+    id: id(),
+    teamId: teamId(),
+    submissionId: text("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    /** The `PreReview` as JSON. */
+    answer: text("answer", { mode: "json" }).notNull().$type<unknown>(),
+    promptVersion: integer("prompt_version").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("ai_pre_reviews_submission_idx").on(t.submissionId)],
 );
