@@ -1,5 +1,9 @@
 import {
+  idSchema,
   operatorAuditQuerySchema,
+  operatorGalleryActionSchema,
+  operatorGalleryQuerySchema,
+  type OperatorGalleryItem,
   type OperatorAuditResponse,
   operatorGrantPlanRequestSchema,
   type OperatorMe,
@@ -20,7 +24,14 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
 import { grantedPlanUntil } from "../db/plan-grant";
-import { auditLog, operatorAudit, statusNote, teams, waitlist } from "../db/schema";
+import {
+  auditLog,
+  galleryTemplates,
+  operatorAudit,
+  statusNote,
+  teams,
+  waitlist,
+} from "../db/schema";
 import { waitlistApprovedEmail } from "../email/messages";
 import { mailerFor, sendEmail } from "../email/send";
 import { apiError, parseJson, parseQuery } from "../lib/http";
@@ -390,3 +401,88 @@ operator.get("/audit", async (c) => {
     nextCursor: rows.length > OPERATOR_PAGE_SIZE ? (page.at(-1)?.id ?? null) : null,
   });
 });
+
+/**
+ * Step 5.11: the gallery queue. The operator sees the public copy only: it was scrubbed when the team sent it, and it is
+ * what the world will read once approved. Nothing here reads the team's own templates or guides.
+ */
+operator.get("/gallery", async (c) => {
+  const query = parseQuery(c, operatorGalleryQuerySchema);
+  const rows = await getDb(c.env)
+    .select()
+    .from(galleryTemplates)
+    .where(eq(galleryTemplates.status, query.status ?? "pending"))
+    .orderBy(desc(galleryTemplates.createdAt))
+    .limit(100);
+  return c.json<{ items: OperatorGalleryItem[] }>({
+    items: rows.map((row) => ({
+      id: row.id,
+      publicId: row.publicId,
+      status: row.status,
+      copy: {
+        title: row.title,
+        category: row.category,
+        summary: row.summary,
+        kind: row.kind,
+        steps: row.steps,
+      },
+      uses: row.uses,
+      reports: row.reports,
+      createdAt: row.createdAt,
+      reviewedAt: row.reviewedAt,
+    })),
+  });
+});
+
+const GALLERY_MOVES = {
+  approve: { from: ["pending"], to: "approved", action: "gallery.approved" },
+  reject: { from: ["pending"], to: "rejected", action: "gallery.rejected" },
+  remove: { from: ["approved", "pending"], to: "removed", action: "gallery.removed" },
+} as const;
+
+for (const [verb, move] of Object.entries(GALLERY_MOVES)) {
+  operator.post(`/gallery/:id/${verb}`, async (c) => {
+    const body = await parseJson(c, operatorGalleryActionSchema);
+    const id = idSchema.safeParse(c.req.param("id"));
+    if (!id.success) throw apiError(404, "not_found");
+    const db = getDb(c.env);
+    const now = Date.now();
+    const [row] = await db
+      .select({
+        id: galleryTemplates.id,
+        teamId: galleryTemplates.teamId,
+        status: galleryTemplates.status,
+      })
+      .from(galleryTemplates)
+      .where(eq(galleryTemplates.id, id.data));
+    if (!row) throw apiError(404, "not_found");
+    if (!(move.from as readonly string[]).includes(row.status)) {
+      throw apiError(409, "operator_gallery_wrong_status");
+    }
+    await db.batch([
+      db
+        .update(galleryTemplates)
+        .set({ status: move.to, reviewedAt: now })
+        .where(and(eq(galleryTemplates.id, row.id), eq(galleryTemplates.status, row.status))),
+      db.insert(auditLog).values({
+        ...teamAuditRow(row.teamId, move.action, { reason: body.reason }, now),
+        targetKind: "gallery_template",
+        targetId: row.id,
+      }),
+      db.insert(operatorAudit).values(
+        operatorAuditRow(
+          {
+            operatorEmail: c.var.operator.email,
+            action: move.action,
+            teamId: row.teamId,
+            target: row.id,
+            detail: { reason: body.reason },
+          },
+          now,
+        ),
+      ),
+    ]);
+    log.info("Operator reviewed a gallery template", { operator: maskEmail(c.var.operator.email) });
+    return c.json({ ok: true });
+  });
+}

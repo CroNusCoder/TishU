@@ -54,3 +54,4 @@ export * from "./billing";
 export * from "./data-controls";
 export * from "./operator";
 export * from "./share-links";
+export * from "./gallery";

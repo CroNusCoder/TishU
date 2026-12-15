@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import {
   ALERT_NAMES,
   EMAIL_KINDS,
+  GALLERY_CATEGORIES,
+  GALLERY_STATUSES,
+  type GalleryStep,
   HEALTH_LEVELS,
   STATUS_LEVELS,
   type StreakAnchor,
@@ -1202,6 +1205,38 @@ export const shareLinks = sqliteTable(
   (t) => [
     uniqueIndex("share_links_token_idx").on(t.tokenHash),
     index("share_links_team_project_idx").on(t.teamId, t.projectId),
+  ],
+);
+
+/**
+ * Step 5.11: a template or playbook a team sent to the public gallery. The steps are a scrubbed copy made when it was
+ * sent (no people, projects, team or ids), so the team's later edits never leak. Listed only once an operator approves.
+ */
+export const galleryTemplates = sqliteTable(
+  "gallery_templates",
+  {
+    id: id(),
+    teamId: teamId(),
+    /** 16 random bytes: the public address. */
+    publicId: text("public_id").notNull(),
+    // No foreign key: the team's template can be archived or deleted and the public copy stays as it was sent.
+    sourceTemplateId: text("source_template_id"),
+    title: text("title").notNull(),
+    category: text("category", { enum: GALLERY_CATEGORIES }).notNull(),
+    summary: text("summary").notNull(),
+    kind: text("kind", { enum: ["template", "playbook"] }).notNull(),
+    steps: text("steps", { mode: "json" }).notNull().$type<GalleryStep[]>(),
+    status: text("status", { enum: GALLERY_STATUSES }).notNull().default("pending"),
+    submittedBy: text("submitted_by").references(() => members.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    reviewedAt: integer("reviewed_at"),
+    uses: integer("uses").notNull().default(0),
+    reports: integer("reports").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("gallery_templates_public_idx").on(t.publicId),
+    index("gallery_templates_status_idx").on(t.status, t.category),
+    index("gallery_templates_team_idx").on(t.teamId),
   ],
 );
 

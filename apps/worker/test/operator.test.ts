@@ -1,6 +1,7 @@
 import {
   OPERATOR_ACTIONS,
   operatorAuditResponseSchema,
+  operatorGalleryResponseSchema,
   operatorMeSchema,
   operatorTeamResponseSchema,
   operatorTeamsResponseSchema,
@@ -19,6 +20,7 @@ import {
   operatorAudit,
   operatorSessions,
   teams,
+  galleryTemplates,
   waitlist,
 } from "../src/db/schema";
 import { requestsLast7Days } from "../src/operator/requests";
@@ -86,10 +88,14 @@ describe("who gets in", () => {
   it("has the routes this test expects", () => {
     expect(OPERATOR_ROUTES.map(([m, p]) => `${m} ${p}`).sort()).toEqual([
       "GET /api/operator/audit",
+      "GET /api/operator/gallery",
       "GET /api/operator/me",
       "GET /api/operator/teams",
       "GET /api/operator/teams/:id",
       "GET /api/operator/waitlist",
+      "POST /api/operator/gallery/:id/approve",
+      "POST /api/operator/gallery/:id/reject",
+      "POST /api/operator/gallery/:id/remove",
       "POST /api/operator/signout",
       "POST /api/operator/status",
       "POST /api/operator/status/clear",
@@ -413,6 +419,10 @@ describe("numbers, not content", () => {
       operatorWaitlistResponseSchema.parse(v),
     );
     await keep(await op(cookie, "/audit"), (v) => operatorAuditResponseSchema.parse(v));
+    // The gallery queue shows only public copies a team chose to submit; this team submitted none.
+    await keep(await op(cookie, "/gallery?status=pending"), (v) =>
+      operatorGalleryResponseSchema.parse(v),
+    );
 
     const text = JSON.stringify(answers);
     expect(text).not.toContain(`Task ${MARK}`);
@@ -593,6 +603,27 @@ describe("the waitlist", () => {
 
 describe("the operator audit log", () => {
   /** One way to make each change, so every write route is shown to leave a line. */
+  /** A submitted public copy waiting in, or already through, the operator's queue. */
+  const galleryRow = async (status: "pending" | "approved") => {
+    const team = await makeTeam();
+    const id = ulid();
+    await db()
+      .insert(galleryTemplates)
+      .values({
+        id,
+        teamId: team.teamId,
+        publicId: id.padEnd(22, "x"),
+        title: "Week one",
+        category: "onboarding",
+        summary: "",
+        kind: "template",
+        steps: [],
+        status,
+        createdAt: Date.now(),
+      });
+    return id;
+  };
+
   const ACTION_FOR: Record<string, { action: string; run: (cookie: string) => Promise<Response> }> =
     {
       "POST /api/operator/signout": {
@@ -643,6 +674,25 @@ describe("the operator audit log", () => {
           );
           return op(cookie, `/waitlist/${id}/approve`, { body: {} });
         },
+      },
+      "POST /api/operator/gallery/:id/approve": {
+        action: "gallery.approved",
+        run: async (cookie) =>
+          op(cookie, `/gallery/${await galleryRow("pending")}/approve`, { body: {} }),
+      },
+      "POST /api/operator/gallery/:id/reject": {
+        action: "gallery.rejected",
+        run: async (cookie) =>
+          op(cookie, `/gallery/${await galleryRow("pending")}/reject`, {
+            body: { reason: "Audit" },
+          }),
+      },
+      "POST /api/operator/gallery/:id/remove": {
+        action: "gallery.removed",
+        run: async (cookie) =>
+          op(cookie, `/gallery/${await galleryRow("approved")}/remove`, {
+            body: { reason: "Audit" },
+          }),
       },
       "POST /api/operator/status": {
         action: "status.note_set",

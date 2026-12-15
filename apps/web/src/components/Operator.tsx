@@ -1,6 +1,8 @@
 import {
   ApiError,
   type OperatorAuditEntry,
+  type OperatorGalleryItem,
+  operatorGalleryResponseSchema,
   operatorAuditResponseSchema,
   type OperatorMe,
   operatorMeSchema,
@@ -25,6 +27,7 @@ import {
 import { useId, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ErrorNote";
+import { GallerySteps } from "@/components/Gallery";
 import { ListSkeleton } from "@/components/Skeleton";
 import { statusNoteKey, StatusNoteView, useStatusNote } from "@/components/StatusNote";
 import { api } from "@/lib/api";
@@ -50,6 +53,7 @@ const keys = {
   teams: (q: string) => ["operator", "teams", q] as const,
   waitlist: (status: string) => ["operator", "waitlist", status] as const,
   audit: ["operator", "audit"] as const,
+  gallery: (status: string) => ["operator", "gallery", status] as const,
 };
 
 /** The operator's session, or null when there isn't one (the API's 404). */
@@ -62,10 +66,11 @@ async function fetchMe(): Promise<OperatorMe | null> {
   }
 }
 
-type Tab = "teams" | "waitlist" | "status" | "audit";
+type Tab = "teams" | "waitlist" | "gallery" | "status" | "audit";
 const TABS: { id: Tab; label: string }[] = [
   { id: "teams", label: "Teams" },
   { id: "waitlist", label: "Waitlist" },
+  { id: "gallery", label: "Gallery" },
   { id: "status", label: "Status" },
   { id: "audit", label: "Log" },
 ];
@@ -108,6 +113,7 @@ export function OperatorPage() {
             <div role="tabpanel">
               {tab === "teams" && <TeamsTab />}
               {tab === "waitlist" && <WaitlistTab />}
+              {tab === "gallery" && <GalleryTab />}
               {tab === "status" && <StatusTab />}
               {tab === "audit" && <AuditTab />}
             </div>
@@ -528,6 +534,146 @@ function WaitlistCard({ entry }: { entry: OperatorWaitlistEntry }) {
         >
           Approve
         </button>
+      )}
+    </article>
+  );
+}
+
+// Step 5.11: templates teams sent to the public gallery. Operators see only the public copy, the same text anyone would
+// see once it's approved, never the team's own template. Nothing is listed until it's approved here.
+type GalleryStatusFilter = "pending" | "approved";
+
+function GalleryTab() {
+  const [status, setStatus] = useState<GalleryStatusFilter>("pending");
+  const items = useQuery({
+    queryKey: keys.gallery(status),
+    queryFn: () => api.get(operatorGalleryResponseSchema, `/api/operator/gallery?status=${status}`),
+  });
+  return (
+    <section className="flex flex-col gap-3" aria-label="Gallery">
+      <div className="flex gap-2">
+        {(["pending", "approved"] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={status === s}
+            className={status === s ? primary : secondary}
+            onClick={() => setStatus(s)}
+          >
+            {s === "pending" ? "Waiting" : "Listed"}
+          </button>
+        ))}
+      </div>
+      {items.isPending && <ListSkeleton />}
+      {items.isError && (
+        <ErrorNote
+          error={items.error}
+          fallback="We couldn't load the gallery."
+          className="text-base"
+        />
+      )}
+      {items.isSuccess && items.data.items.length === 0 && (
+        <p className="text-base text-muted-foreground">Nothing here.</p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {items.data?.items.map((item) => (
+          <li key={item.id}>
+            <GalleryCard item={item} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function GalleryCard({ item }: { item: OperatorGalleryItem }) {
+  const queryClient = useQueryClient();
+  const reasonId = useId();
+  const [reason, setReason] = useState("");
+  const move = useMutation({
+    mutationFn: (to: "approve" | "reject" | "remove") =>
+      api.post(
+        z.object({ ok: z.literal(true) }),
+        `/api/operator/gallery/${encodeURIComponent(item.id)}/${to}`,
+        { reason: reason.trim() },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["operator", "gallery"] });
+      void queryClient.invalidateQueries({ queryKey: keys.audit });
+    },
+  });
+  return (
+    <article className={card} data-testid="operator-gallery-item">
+      <p className="text-base font-semibold break-words">{item.copy.title}</p>
+      <p className="text-sm text-muted-foreground">
+        {item.copy.steps.length} steps · sent {formatDay(item.createdAt)}
+        {item.status === "approved" && ` · used ${item.uses} times`}
+        {item.reports > 0 && ` · reported ${item.reports} times`}
+      </p>
+      {item.copy.summary && (
+        <p className="text-base leading-normal break-words">{item.copy.summary}</p>
+      )}
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">
+          Read the public copy
+        </summary>
+        <GallerySteps copy={item.copy} />
+      </details>
+      {move.isSuccess ? (
+        <p role="status" className="text-base text-ok">
+          Done.
+        </p>
+      ) : (
+        <>
+          <label htmlFor={reasonId} className={label}>
+            Reason, for the log
+          </label>
+          <input
+            id={reasonId}
+            className={input}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            {item.status === "pending" && (
+              <>
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={move.isPending}
+                  onClick={() => move.mutate("approve")}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={move.isPending}
+                  onClick={() => move.mutate("reject")}
+                >
+                  Turn down
+                </button>
+              </>
+            )}
+            {item.status === "approved" && (
+              <button
+                type="button"
+                className={danger}
+                disabled={move.isPending}
+                onClick={() => move.mutate("remove")}
+              >
+                Remove from the gallery
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {move.isError && (
+        <ErrorNote
+          error={move.error}
+          fallback="That didn't work. Try again."
+          className="text-base"
+        />
       )}
     </article>
   );

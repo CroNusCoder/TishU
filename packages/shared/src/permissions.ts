@@ -66,6 +66,7 @@ export const ACTIONS = [
   "erase_member",
   "export_own_data",
   "manage_share_links",
+  "submit_to_gallery",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -295,6 +296,8 @@ export const PERMISSIONS: Record<Action, Record<Role, Rule>> = {
   // Step 5.10: a read-only link to a branch, for people outside the team. Owners and admins anywhere; a lead for their
   // own branches. Revoking follows the same rule.
   manage_share_links: { owner: yes, admin: yes, lead: inOwnBranch, member: no, guest: no },
+  // Step 5.11: sending a template to the public gallery speaks for the whole team.
+  submit_to_gallery: { owner: yes, admin: yes, lead: no, member: no, guest: no },
   // Step 5.01: the new team's setup checklist is for the people who set the team up.
   see_setup_checklist: { owner: yes, admin: yes, lead: no, member: no, guest: no },
 };

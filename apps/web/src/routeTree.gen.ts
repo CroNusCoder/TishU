@@ -27,6 +27,8 @@ import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppShippedRouteImport } from './routes/_app/shipped'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
+import { Route as GalleryIndexRouteImport } from './routes/gallery.index'
+import { Route as GalleryPublicIdRouteImport } from './routes/gallery.$publicId'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
 import { Route as STokenRouteImport } from './routes/s.$token'
@@ -159,6 +161,16 @@ const AppTeamRoute = AppTeamRouteImport.update({
   id: '/team',
   path: '/team',
   getParentRoute: () => AppRoute,
+} as any)
+const GalleryIndexRoute = GalleryIndexRouteImport.update({
+  id: '/gallery/',
+  path: '/gallery/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GalleryPublicIdRoute = GalleryPublicIdRouteImport.update({
+  id: '/gallery/$publicId',
+  path: '/gallery/$publicId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
@@ -394,11 +406,13 @@ export interface FileRoutesByFullPath {
   '/send': typeof AppSendRoute
   '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
+  '/gallery/$publicId': typeof GalleryPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
+  '/gallery/': typeof GalleryIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/projects': typeof AppAdminProjectsRoute
   '/admin/usage': typeof AppAdminUsageRoute
@@ -455,12 +469,14 @@ export interface FileRoutesByTo {
   '/send': typeof AppSendRoute
   '/shipped': typeof AppShippedRoute
   '/team': typeof AppTeamRoute
+  '/gallery/$publicId': typeof GalleryPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/': typeof AppIndexRoute
+  '/gallery': typeof GalleryIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/projects': typeof AppAdminProjectsRoute
   '/admin/usage': typeof AppAdminUsageRoute
@@ -519,12 +535,14 @@ export interface FileRoutesById {
   '/_app/send': typeof AppSendRoute
   '/_app/shipped': typeof AppShippedRoute
   '/_app/team': typeof AppTeamRoute
+  '/gallery/$publicId': typeof GalleryPublicIdRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/p/$handle': typeof PHandleRoute
   '/s/$token': typeof STokenRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/verify/$publicId': typeof VerifyPublicIdRoute
   '/_app/': typeof AppIndexRoute
+  '/gallery/': typeof GalleryIndexRoute
   '/_app/admin_/ai': typeof AppAdminAiRoute
   '/_app/admin_/projects': typeof AppAdminProjectsRoute
   '/_app/admin_/usage': typeof AppAdminUsageRoute
@@ -584,11 +602,13 @@ export interface FileRouteTypes {
     | '/send'
     | '/shipped'
     | '/team'
+    | '/gallery/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
     | '/unsubscribe/$token'
     | '/verify/$publicId'
+    | '/gallery/'
     | '/admin/ai'
     | '/admin/projects'
     | '/admin/usage'
@@ -645,12 +665,14 @@ export interface FileRouteTypes {
     | '/send'
     | '/shipped'
     | '/team'
+    | '/gallery/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
     | '/unsubscribe/$token'
     | '/verify/$publicId'
     | '/'
+    | '/gallery'
     | '/admin/ai'
     | '/admin/projects'
     | '/admin/usage'
@@ -708,12 +730,14 @@ export interface FileRouteTypes {
     | '/_app/send'
     | '/_app/shipped'
     | '/_app/team'
+    | '/gallery/$publicId'
     | '/oauth/authorize'
     | '/p/$handle'
     | '/s/$token'
     | '/unsubscribe/$token'
     | '/verify/$publicId'
     | '/_app/'
+    | '/gallery/'
     | '/_app/admin_/ai'
     | '/_app/admin_/projects'
     | '/_app/admin_/usage'
@@ -762,11 +786,13 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
   WhatWeStoreRoute: typeof WhatWeStoreRoute
+  GalleryPublicIdRoute: typeof GalleryPublicIdRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PHandleRoute: typeof PHandleRoute
   STokenRoute: typeof STokenRoute
   UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   VerifyPublicIdRoute: typeof VerifyPublicIdRoute
+  GalleryIndexRoute: typeof GalleryIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -896,6 +922,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/team'
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/gallery/': {
+      id: '/gallery/'
+      path: '/gallery'
+      fullPath: '/gallery/'
+      preLoaderRoute: typeof GalleryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gallery/$publicId': {
+      id: '/gallery/$publicId'
+      path: '/gallery/$publicId'
+      fullPath: '/gallery/$publicId'
+      preLoaderRoute: typeof GalleryPublicIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/oauth/authorize': {
       id: '/oauth/authorize'
@@ -1315,11 +1355,13 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
   WhatWeStoreRoute: WhatWeStoreRoute,
+  GalleryPublicIdRoute: GalleryPublicIdRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PHandleRoute: PHandleRoute,
   STokenRoute: STokenRoute,
   UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   VerifyPublicIdRoute: VerifyPublicIdRoute,
+  GalleryIndexRoute: GalleryIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

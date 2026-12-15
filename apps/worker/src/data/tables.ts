@@ -80,6 +80,7 @@ export const TEAM_TABLES: TeamTable[] = [
     omit: ["token_hash", "passcode_salt", "passcode_hash"],
     personal: ["created_by"],
   },
+  { table: schema.galleryTemplates, personal: ["submitted_by"] },
   { table: schema.aiUsage, personal: ["member_id"] },
   { table: schema.aiCache, personal: [] },
   { table: schema.aiPreReviews, personal: [] },

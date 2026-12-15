@@ -24,6 +24,7 @@ import { actorOf, useMe, useTeamTimeZone } from "@/lib/me";
 import { invalidateTask } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { GallerySubmissions, ShareToGallery } from "@/components/Gallery";
 
 export const templatesQuery = {
   queryKey: queryKeys.templates,
@@ -229,6 +230,7 @@ export function Templates() {
   const picked = templates.find((t) => t.id === pickedId) ?? templates[0];
   const actor = actorOf(me);
   const isAdmin = actor !== null && can(actor, "manage_templates");
+  const mayShare = actor !== null && can(actor, "submit_to_gallery");
 
   const archive = useMutation({
     mutationFn: (id: string) => api.post(okResponseSchema, `/api/templates/${id}/archive`),
@@ -323,6 +325,11 @@ export function Templates() {
         {archive.isError && (
           <ErrorNote error={archive.error} fallback="Couldn't archive that. Try again." />
         )}
+        {picked && mayShare && <ShareToGallery key={`gallery-${picked.id}`} template={picked} />}
+        <GallerySubmissions />
+        <Link to="/gallery" className="flex min-h-11 w-fit items-center text-sm font-semibold">
+          Browse the template gallery
+        </Link>
       </div>
     </div>
   );
