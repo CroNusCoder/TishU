@@ -117,6 +117,8 @@ describe("schema", () => {
     expect(withoutTeam.sort()).toEqual([
       "connector_tokens",
       "cron_runs",
+      // Step 5.02: kept by address hash, across teams; one bounce stops email to that address everywhere.
+      "email_suppressions",
       "join_attempts",
       "oauth_clients",
       "setup_grants",

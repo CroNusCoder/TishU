@@ -20,6 +20,7 @@ import {
   type LanguageCode,
   languageCodeSchema,
   languageLabel,
+  zoneLabel,
 } from "@tishu/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -33,7 +34,7 @@ import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { LeaveTeam, YourTeams } from "@/components/TeamSwitcher";
 import { aiStatusQuery } from "@/lib/ai";
 import { api } from "@/lib/api";
-import { managesSomeProject, useCan, useMe } from "@/lib/me";
+import { managesSomeProject, useCan, useMe, useTeamTimeZone } from "@/lib/me";
 import { ErrorNote } from "@/components/ErrorNote";
 import { cn } from "@/lib/utils";
 
@@ -396,6 +397,8 @@ function ReadingLanguage({
 function PreferencesCard() {
   const queryClient = useQueryClient();
   const preferences = useMe()?.preferences;
+  const timeZone = useTeamTimeZone();
+  const [openedAt] = useState(() => Date.now());
   const update = useMutation({
     mutationFn: (change: UpdatePreferencesRequest) =>
       api.patch(okResponseSchema, "/api/me/preferences", change),
@@ -443,8 +446,26 @@ function PreferencesCard() {
           className={box}
         />
       </label>
+      <label className={toggleRow}>
+        Email me the daily summary
+        <input
+          type="checkbox"
+          checked={preferences.emailSummary}
+          onChange={(e) => update.mutate({ emailSummary: e.target.checked })}
+          className={box}
+        />
+      </label>
+      <label className={toggleRow}>
+        Email me when the weekly review is ready
+        <input
+          type="checkbox"
+          checked={preferences.emailReview}
+          onChange={(e) => update.mutate({ emailReview: e.target.checked })}
+          className={box}
+        />
+      </label>
       <div className={`${toggleRow} flex-wrap py-2`}>
-        <span id="quiet-hours">Quiet hours (IST)</span>
+        <span id="quiet-hours">Quiet hours ({zoneLabel(timeZone, openedAt)})</span>
         <span role="group" aria-labelledby="quiet-hours" className="flex items-center gap-2">
           <input
             type="time"

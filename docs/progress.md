@@ -80,7 +80,7 @@ File: `docs/phases/phase-4-ai.md`
 File: `docs/phases/phase-5-product.md`
 
 - [x] 5.01 · Self-serve teams and the team switcher
-- [ ] 5.02 · Email: invites and digests
+- [x] 5.02 · Email: invites and digests
 - [ ] 5.03 · More ways to sign in
 - [ ] 5.04 · Plans, limits and usage
 - [ ] 5.05 · Billing

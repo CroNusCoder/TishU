@@ -9,6 +9,9 @@ const vapidPublic = vapid.publicKey
   .toString("base64url");
 const vapidPrivate = vapid.privateKey.export({ format: "jwk" }).d ?? "";
 
+/** Step 5.02: the webhook signing secret, shaped like Resend's. test/email.test.ts reads it from the env. */
+const EMAIL_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
+
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => ({
@@ -38,6 +41,13 @@ export default defineConfig({
           AI_BASE_URL: "https://anthropic.test",
           // Step 5.01: the stricter setting staging and production start with. test/teams.test.ts covers "open" too.
           TEAM_CREATION: "waitlist",
+          // Step 5.02: email on, against a stand-in address that test/email.test.ts answers with a mocked fetch.
+          EMAIL_PROVIDER: "resend",
+          EMAIL_API_KEY: "re_test_not_real",
+          EMAIL_API_URL: "https://resend.test",
+          EMAIL_FROM: "TishU <hello@tishu.test>",
+          APP_ORIGIN: "https://app.tishu.test",
+          EMAIL_WEBHOOK_SECRET: EMAIL_WEBHOOK_SECRET,
         },
       },
     })),

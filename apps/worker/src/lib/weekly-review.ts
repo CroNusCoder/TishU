@@ -381,7 +381,7 @@ export async function compileFacts(
 
 /**
  * Compiles last week's review for one team, once. Nothing happens if it exists already, or if the team was made after
- * the week ended. Returns whether a draft was made.
+ * the week ended. Returns the new draft's id, or null when none was made.
  */
 export async function compileWeeklyReview(
   db: Db,
@@ -394,12 +394,12 @@ export async function compileWeeklyReview(
     .select({ id: weeklyReviews.id })
     .from(weeklyReviews)
     .where(and(eq(weeklyReviews.teamId, team.id), eq(weeklyReviews.weekStart, week.weekStart)));
-  if (existing) return false;
+  if (existing) return null;
   const [row] = await db
     .select({ createdAt: teams.createdAt })
     .from(teams)
     .where(eq(teams.id, team.id));
-  if (!row || row.createdAt > week.end) return false;
+  if (!row || row.createdAt > week.end) return null;
   const facts = await compileFacts(
     db,
     team.id,
@@ -418,5 +418,5 @@ export async function compileWeeklyReview(
     })
     .onConflictDoNothing()
     .returning({ id: weeklyReviews.id });
-  return inserted.length > 0;
+  return inserted[0]?.id ?? null;
 }

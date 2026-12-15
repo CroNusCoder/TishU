@@ -64,6 +64,14 @@ const MESSAGES: Record<string, string> = {
   too_many_teams: "You've created as many teams as one person can. Ask us if you need more.",
   sole_owner: "You're this team's only owner. Make someone else the owner before you leave.",
   not_eligible: "Only someone who is active in this team, and not a guest, can become its owner.",
+  // Step 5.02: email.
+  email_off: "Email isn't set up here yet. Copy the invite and send it yourself.",
+  not_invited: "They've already signed in, so there's no invite to send.",
+  no_email: "Add their Google address first.",
+  invite_too_soon: "An invite went to them a few minutes ago. Give it a little while to arrive.",
+  email_failed:
+    "The email service didn't take it. Try again in a few minutes, or copy the invite instead.",
+  bad_signature: "That request wasn't signed by the email service.",
   method: "That action isn't allowed here.",
   not_found: "We couldn't find that.",
   not_revoked: "That person still has access, so there's nothing to restore.",

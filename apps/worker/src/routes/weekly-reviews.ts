@@ -17,6 +17,8 @@ import { actorFor, requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import { auditLog, members, projects, teams, weeklyReviews } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
+import { emailReview } from "../email/review";
+import { mailerFor } from "../email/send";
 import { auditSource, type AppEnv, type AuthContext } from "../types";
 
 // Step 3.02: the weekly review. Published ones for the team, drafts for owners and admins; every fact limited to the
@@ -250,5 +252,8 @@ weeklyReviewRoutes.post("/:id/publish", requireCan("manage_weekly_review"), asyn
     targetId: row.id,
     at: now,
   });
+  // Step 5.02: the rest of the team hears it's out, if they asked for review emails.
+  const mailer = mailerFor(c.env);
+  if (mailer) await emailReview(db, mailer, auth.team, row.id, "published", now);
   return c.json<WeeklyReviewDetail>(await detailFor(db, auth, actor, saved));
 });

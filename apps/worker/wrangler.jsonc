@@ -34,6 +34,14 @@
     // Step 5.01: who may create a team. "open": anyone signed in; "waitlist": approved waitlist addresses only.
     // Open on a developer's machine so the end-to-end tests can make teams; staging and production start waitlist-only.
     "TEAM_CREATION": "open",
+    // Step 5.02: email. Off here: EMAIL_PROVIDER is empty. Staging and production send through Resend once the founder
+    // sets EMAIL_PROVIDER, EMAIL_FROM and APP_ORIGIN here and the EMAIL_API_KEY and EMAIL_WEBHOOK_SECRET secrets
+    // (docs/plans/5.02.md). The limits are emails per day: per team, and for the whole app.
+    "EMAIL_PROVIDER": "",
+    "EMAIL_FROM": "",
+    "APP_ORIGIN": "",
+    "EMAIL_TEAM_DAILY_LIMIT": "200",
+    "EMAIL_DAILY_LIMIT": "100",
   },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
@@ -87,6 +95,11 @@
         "AI_TEAM_MONTHLY_BUDGET_USD": "5",
         "AI_SMART_FALLBACKS": "default",
         "TEAM_CREATION": "waitlist",
+        "EMAIL_PROVIDER": "",
+        "EMAIL_FROM": "",
+        "APP_ORIGIN": "",
+        "EMAIL_TEAM_DAILY_LIMIT": "200",
+        "EMAIL_DAILY_LIMIT": "100",
       },
       "d1_databases": [
         {
@@ -145,6 +158,11 @@
         "AI_TEAM_MONTHLY_BUDGET_USD": "5",
         "AI_SMART_FALLBACKS": "default",
         "TEAM_CREATION": "waitlist",
+        "EMAIL_PROVIDER": "",
+        "EMAIL_FROM": "",
+        "APP_ORIGIN": "",
+        "EMAIL_TEAM_DAILY_LIMIT": "200",
+        "EMAIL_DAILY_LIMIT": "100",
       },
       "d1_databases": [
         {

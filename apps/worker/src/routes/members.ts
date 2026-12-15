@@ -10,16 +10,19 @@ import {
   type ListMembersResponse,
   type MemberResponse,
   type MemberSummary,
+  INVITE_RESEND_GAP_MS,
+  type ResendInviteResponse,
   type Role,
   zonedDaySpan,
 } from "@tishu/shared";
-import { and, asc, count, eq, gt, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { requireCan } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import {
   auditLog,
+  emailLog,
   members as membersTable,
   projectAccess,
   projects,
@@ -39,6 +42,8 @@ import {
   tellReceivers,
 } from "../lib/handover";
 import { runtimeFor } from "../notify";
+import { inviteEmail } from "../email/messages";
+import { type Mailer, mailerFor, sendEmail } from "../email/send";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
 
@@ -206,8 +211,37 @@ members.get("/", async (c) => {
     youId: member.id,
     yourRole: member.role,
     members: summaries,
+    emailOn: mailerFor(c.env) !== null,
   });
 });
+
+/** Step 5.02: the invite email to one member. Returns whether it went. */
+async function emailInvite(
+  db: Db,
+  mailer: Mailer,
+  team: { id: string; name: string },
+  target: { id: string; email: string },
+  now: number,
+) {
+  const status = await sendEmail(
+    db,
+    mailer.config,
+    mailer.sender,
+    {
+      teamId: team.id,
+      memberId: target.id,
+      to: target.email,
+      kind: "invite",
+      message: inviteEmail({
+        teamName: team.name,
+        appOrigin: mailer.config.appOrigin,
+        email: target.email,
+      }),
+    },
+    now,
+  );
+  return status === "sent";
+}
 
 members.get("/options", async (c) => {
   const { team } = c.var.auth;
@@ -273,7 +307,58 @@ members.post("/", async (c) => {
     touchTeam(db, team.id, now),
   ]);
 
-  return c.json<MemberResponse>({ member: await getSummary(db, team.id, memberId, now) }, 201);
+  // Step 5.02: the invite goes by email when email is set up. It never fails the add: the copyable invite is still there.
+  const mailer = mailerFor(c.env);
+  const emailed = mailer
+    ? await emailInvite(db, mailer, team, { id: memberId, email: body.email }, now)
+    : undefined;
+  return c.json<MemberResponse>(
+    {
+      member: await getSummary(db, team.id, memberId, now),
+      ...(emailed !== undefined && { emailed }),
+    },
+    201,
+  );
+});
+
+/** Step 5.02: "Resend invite", for someone added who hasn't signed in yet. */
+members.post("/:id/invite", async (c) => {
+  const { member: actor, team } = c.var.auth;
+  const db = getDb(c.env);
+  const now = Date.now();
+  const target = await findTeamMember(db, team.id, c.req.param("id"));
+  if (target.id === actor.id) throw apiError(409, "not_yourself");
+  if (!canManageRole(actor.role, target.role)) throw apiError(403, "forbidden");
+  if (target.status !== "invited" || target.userId !== null) throw apiError(409, "not_invited");
+  if (!target.email) throw apiError(409, "no_email");
+  const mailer = mailerFor(c.env);
+  if (!mailer) throw apiError(409, "email_off");
+
+  const [recent] = await db
+    .select({ at: emailLog.createdAt })
+    .from(emailLog)
+    .where(
+      and(
+        eq(emailLog.memberId, target.id),
+        eq(emailLog.kind, "invite"),
+        eq(emailLog.status, "sent"),
+        gte(emailLog.createdAt, now - INVITE_RESEND_GAP_MS),
+      ),
+    )
+    .orderBy(desc(emailLog.createdAt))
+    .limit(1);
+  if (recent) throw apiError(429, "invite_too_soon");
+
+  if (!(await emailInvite(db, mailer, team, { id: target.id, email: target.email }, now))) {
+    throw apiError(503, "email_failed");
+  }
+  await audit(
+    db,
+    { teamId: team.id, actorId: actor.id, target: target.id },
+    "member.invite_sent",
+    now,
+  );
+  return c.json<ResendInviteResponse>({ ok: true });
 });
 
 members.patch("/:id", async (c) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatZonedDay,
   addDays,
   dueBucketIn,
   formatDueIn,
@@ -359,5 +360,13 @@ describe("thisMonthIn", () => {
     const march = thisMonthIn("America/New_York", at("2026-03-20T12:00:00Z"));
     expect(march.start).toBe(at("2026-03-01T05:00:00Z"));
     expect(march.end).toBe(at("2026-04-01T03:59:59.999Z"));
+  });
+});
+
+describe("a plain day in the team's timezone (step 5.02)", () => {
+  it("reads the same instant as different days either side of the world", () => {
+    const instant = Date.UTC(2027, 0, 31, 20, 0);
+    expect(formatZonedDay(instant, "Asia/Kolkata")).toBe("1 Feb 2027");
+    expect(formatZonedDay(instant, "America/New_York")).toBe("31 Jan 2027");
   });
 });

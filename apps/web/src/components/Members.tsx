@@ -3,7 +3,7 @@ import {
   ApiError,
   canManageRole,
   formatZonedDateTime,
-  formatIstDay,
+  formatZonedDay,
   inviteMessage,
   listMembersResponseSchema,
   memberOptionsResponseSchema,
@@ -13,6 +13,7 @@ import {
   type Role,
   ROLE_LABELS,
   ROLES,
+  resendInviteResponseSchema,
   teamHealthResponseSchema,
   zonedDay,
 } from "@tishu/shared";
@@ -87,6 +88,8 @@ function MemberRow({
   onEdit,
   onReset,
   onRestore,
+  onResend,
+  timeZone,
 }: {
   member: MemberSummary;
   isYou: boolean;
@@ -94,9 +97,15 @@ function MemberRow({
   onEdit: () => void;
   onReset: () => void;
   onRestore: () => void;
+  /** Step 5.02: there only when email is set up. */
+  onResend?: () => void;
+  timeZone: string;
 }) {
   const status = statusOf(member);
-  const sub = [member.email, member.endsOn ? `Ends ${formatIstDay(member.endsOn)}` : null]
+  const sub = [
+    member.email,
+    member.endsOn ? `Ends ${formatZonedDay(member.endsOn, timeZone)}` : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -135,6 +144,15 @@ function MemberRow({
         )}
         {!isYou && canManage && (
           <>
+            {onResend && member.status === "invited" && !member.linked && member.email && (
+              <button
+                type="button"
+                onClick={onResend}
+                className={cn(smallButton, "ml-1.5 text-foreground")}
+              >
+                Resend invite
+              </button>
+            )}
             {member.linked && member.status !== "revoked" && (
               <button
                 type="button"
@@ -277,7 +295,7 @@ function AddMemberForm({
 }: {
   projects: { id: string; name: string }[];
   allowedRoles: readonly Role[];
-  onCreated: (member: MemberSummary) => void;
+  onCreated: (member: MemberSummary, emailed: boolean | undefined) => void;
 }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
@@ -302,7 +320,7 @@ function AddMemberForm({
         endsOn: endsOn || null,
         playbookId: playbook?.id ?? null,
       }),
-    onSuccess: (result) => onCreated(result.member),
+    onSuccess: (result) => onCreated(result.member, result.emailed),
   });
 
   return (
@@ -496,10 +514,12 @@ function EditMemberForm({
 
 function InviteView({
   member,
+  emailed,
   teamName,
   onDone,
 }: {
   member: MemberSummary;
+  emailed: boolean | undefined;
   teamName: string;
   onDone: () => void;
 }) {
@@ -515,6 +535,20 @@ function InviteView({
           {ROLE_LABELS[member.role]} · {projectsText(member)}
         </div>
       </div>
+      {emailed !== undefined && (
+        <p
+          role="status"
+          data-testid="invite-emailed"
+          className={cn(
+            "rounded-lg px-3.5 py-2.5 text-sm font-semibold",
+            emailed ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn",
+          )}
+        >
+          {emailed
+            ? `We emailed the invite to ${member.email ?? "them"}. You can also send this message yourself.`
+            : "The invite email didn't go. Send this message yourself."}
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Message to send</span>
         <div
@@ -550,7 +584,7 @@ const HOW_IT_WORKS = [
 
 type Panel =
   | { kind: "add"; key: number }
-  | { kind: "invite"; member: MemberSummary }
+  | { kind: "invite"; member: MemberSummary; emailed: boolean | undefined }
   | {
       kind: "edit";
       member: MemberSummary;
@@ -580,14 +614,28 @@ export function Members() {
   const yourRole = list.data?.yourRole ?? "admin";
   const allowedRoles = ROLES.filter((role) => canManageRole(yourRole, role));
 
+  const [actionNote, setActionNote] = useState<string | null>(null);
   const action = useMutation({
     mutationFn: ({ id, kind }: { id: string; kind: "restore" | "reset-sign-in" }) =>
       api.post(memberResponseSchema, `/api/members/${id}/${kind}`),
     onSuccess: () => {
       setActionError(null);
+      setActionNote(null);
       return refresh();
     },
     onError: (error) => setActionError(errorText(error, "That didn't work. Try again.")),
+  });
+  const resend = useMutation({
+    mutationFn: (member: MemberSummary) =>
+      api.post(resendInviteResponseSchema, `/api/members/${member.id}/invite`, {}),
+    onSuccess: (_result, member) => {
+      setActionError(null);
+      setActionNote(`Invite emailed to ${member.email ?? member.name}.`);
+    },
+    onError: (error) => {
+      setActionNote(null);
+      setActionError(errorText(error, "The invite email didn't go. Try again later."));
+    },
   });
 
   return (
@@ -629,6 +677,11 @@ export function Members() {
             admins. Make a second person you trust an owner.
           </div>
         )}
+        {actionNote && (
+          <p role="status" data-testid="action-note" className="text-sm text-ok">
+            {actionNote}
+          </p>
+        )}
         {actionError && (
           <p role="alert" className="text-sm text-danger">
             {actionError}
@@ -667,6 +720,8 @@ export function Members() {
                     }
                   }}
                   onRestore={() => action.mutate({ id: member.id, kind: "restore" })}
+                  timeZone={timeZone}
+                  onResend={list.data.emailOn ? () => resend.mutate(member) : undefined}
                 />
               ))}
             </tbody>
@@ -692,6 +747,7 @@ export function Members() {
         {panel.kind === "invite" && (
           <InviteView
             member={panel.member}
+            emailed={panel.emailed}
             teamName={options.data?.teamName ?? ""}
             onDone={newForm}
           />
@@ -715,8 +771,8 @@ export function Members() {
             key={panel.key}
             projects={options.data?.projects ?? []}
             allowedRoles={allowedRoles}
-            onCreated={(member) => {
-              setPanel({ kind: "invite", member });
+            onCreated={(member, emailed) => {
+              setPanel({ kind: "invite", member, emailed });
               void refresh();
             }}
           />

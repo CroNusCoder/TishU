@@ -40,6 +40,18 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "public",
     rule: "the setup grant; waitlist gate; per-account and per-address creation limits in D1; Zod body",
   },
+  "GET /api/email/unsubscribe/:token": {
+    access: "public",
+    rule: "the 128-bit-plus token from one email, stored hashed; says only which email it stops",
+  },
+  "POST /api/email/unsubscribe/:token": {
+    access: "public",
+    rule: "the token; turns off only that email for that member; no Origin or JSON check (RFC 8058 one-click)",
+  },
+  "POST /api/email/webhook": {
+    access: "public",
+    rule: "Svix HMAC-SHA256 signature, 5-minute window; acts only on bounce and complaint, by address hash",
+  },
   "POST /api/waitlist": {
     access: "public",
     rule: "honeypot; 5 an hour per address and 200 an hour in all, in D1; same answer for new, repeat and bot",
@@ -206,6 +218,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "POST /api/members/:id/handover": {
     access: "session",
     rule: 'can("manage_members", targetRole); every pick checked against what they hold and who may take it',
+  },
+  "POST /api/members/:id/invite": {
+    access: "session",
+    rule: 'can("manage_members", targetRole); invited only; one per 10 minutes; email limits',
   },
   "POST /api/members/:id/reset-sign-in": {
     access: "session",

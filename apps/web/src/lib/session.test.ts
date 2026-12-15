@@ -19,6 +19,7 @@ describe("signedOutRedirect", () => {
       "/p/asha",
       "/verify/01J0000000",
       "/oauth/authorize",
+      "/unsubscribe/abcdefghijklmnopqrstuv",
     ]) {
       expect(signedOutRedirect({ pathname, href: pathname })).toBeNull();
     }
