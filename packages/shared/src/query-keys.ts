@@ -74,6 +74,9 @@ export const queryKeys = {
   captures: ["captures"] as const,
   palette: (query: string) => ["palette", query] as const,
   views: ["views"] as const,
+  /** Step 5.10: share links, the team's or one branch's. */
+  shareLinks: (projectId?: string) =>
+    (projectId === undefined ? ["share-links"] : ["share-links", projectId]) as readonly string[],
   tasksWithSkill: (scope: "mine" | "everyone", skillId: string) =>
     ["tasks", scope, "skill", skillId] as const,
 } as const;

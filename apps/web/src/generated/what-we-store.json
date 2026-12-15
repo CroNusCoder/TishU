@@ -492,6 +492,28 @@
     },
     {
       "group": "Your team's work",
+      "table": "share_links",
+      "what": "Read-only links to a branch for people outside the team: which branch, when each ends, whether it shows names, how often it was opened. The address and passcode are kept only as one-way hashes.",
+      "kept": "With the team. A revoked or expired link stops working at once and is deleted with the team.",
+      "fields": [
+        "project_id",
+        "token_hash",
+        "label",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "passcode_salt",
+        "passcode_hash",
+        "show_names",
+        "revoked_at",
+        "views",
+        "last_viewed_at",
+        "failed_tries",
+        "locked_until"
+      ]
+    },
+    {
+      "group": "Your team's work",
       "table": "shipped_reactions",
       "what": "Who cheered which piece of shipped work.",
       "kept": "Until the team is deleted, or until it is removed by hand.",

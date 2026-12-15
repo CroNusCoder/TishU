@@ -504,6 +504,18 @@ const CASES: Case[] = [
   }),
   ...all("see_shipped", { owner: T, admin: T, lead: T, member: T, guest: F }, "the shipped wall"),
   ...all(
+    "manage_share_links",
+    { owner: T, admin: T, lead: T, member: F, guest: F },
+    "share links for my own branch",
+    { projectId: MINE },
+  ),
+  ...all(
+    "manage_share_links",
+    { owner: T, admin: T, lead: F, member: F, guest: F },
+    "share links elsewhere",
+    { projectId: ELSEWHERE },
+  ),
+  ...all(
     "see_map_overlays",
     { owner: T, admin: T, lead: T, member: T, guest: F },
     "the map overlays",

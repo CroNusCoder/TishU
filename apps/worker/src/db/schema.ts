@@ -1173,6 +1173,39 @@ export const savedViews = sqliteTable(
 );
 
 /**
+ * Step 5.10: a read-only link to one branch for people outside the team. Only a SHA-256 of the token is kept, so the
+ * address is shown once, when it's made. The passcode is salted and hashed the same way; wrong tries are counted here
+ * (never in KV) and lock the link for a while. A view is counted on the row.
+ */
+export const shareLinks = sqliteTable(
+  "share_links",
+  {
+    id: id(),
+    teamId: teamId(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    label: text("label").notNull().default(""),
+    createdBy: text("created_by").references(() => members.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    expiresAt: integer("expires_at").notNull(),
+    passcodeSalt: text("passcode_salt"),
+    passcodeHash: text("passcode_hash"),
+    showNames: integer("show_names", { mode: "boolean" }).notNull().default(false),
+    revokedAt: integer("revoked_at"),
+    views: integer("views").notNull().default(0),
+    lastViewedAt: integer("last_viewed_at"),
+    failedTries: integer("failed_tries").notNull().default(0),
+    lockedUntil: integer("locked_until"),
+  },
+  (t) => [
+    uniqueIndex("share_links_token_idx").on(t.tokenHash),
+    index("share_links_team_project_idx").on(t.teamId, t.projectId),
+  ],
+);
+
+/**
  * Step 4.01: one row per call to the AI API, kept for budgets and the AI page. It never holds a prompt, an answer or
  * any text a person wrote: only who, which feature, which model, the token counts, the estimated cost and how it ended.
  */
