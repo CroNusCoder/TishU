@@ -49,6 +49,9 @@ export type AuthContext = {
     /** Step 5.05: for the owner's failed-payment banner. */
     billingStatus: string | null;
     billingGraceUntil: number | null;
+    /** Step 5.06: set while the owner's request to delete the team waits out its 30 days. */
+    deletionRequestedAt: number | null;
+    deletionDueAt: number | null;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

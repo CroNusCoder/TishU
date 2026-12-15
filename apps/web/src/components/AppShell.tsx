@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { PastDueBanner } from "@/components/Billing";
 import { CaptureProvider, useCapture } from "@/components/Capture";
+import { DeletionNotice } from "@/components/DataControls";
 import { homeQuery } from "@/components/Home";
 import { Kbd, ShortcutsProvider, useShortcuts } from "@/components/Shortcuts";
 import { SidebarTeams } from "@/components/TeamSwitcher";
@@ -244,8 +245,11 @@ function BottomTabs() {
 }
 
 export function AppShell() {
+  const me = useMe();
   // Quick Send has this shell too and works signed out, so there may be nobody to poll for.
-  useChangePolling(useMe() !== null);
+  useChangePolling(me !== null && !me.deletion);
+  // Step 5.06: a team waiting to be deleted is closed; the notice says why and gives the owner the way back.
+  if (me?.deletion) return <DeletionNotice />;
   return (
     <CaptureProvider>
       <ShortcutsProvider>

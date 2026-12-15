@@ -103,6 +103,13 @@ export const teams = sqliteTable(
     billingGraceUntil: integer("billing_grace_until"),
     /** When the newest event applied to the team happened at the provider, so an older one arriving late is ignored. */
     billingEventAt: integer("billing_event_at"),
+    /**
+     * Step 5.06: the owner asked to delete the team. Until `deletion_due_at` (30 days later) it can be brought back;
+     * then the cron removes every row and file. Only the owner can use the team meanwhile.
+     */
+    deletionRequestedAt: integer("deletion_requested_at"),
+    deletionDueAt: integer("deletion_due_at"),
+    deletionRequestedBy: text("deletion_requested_by"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -171,6 +178,8 @@ export const members = sqliteTable(
     handoverUpdatedAt: integer("handover_updated_at"),
     /** Step 4.03: the language they'd rather read guides in, from the team's list. Null: as written. */
     preferredLanguage: text("preferred_language"),
+    /** Step 5.06: when their personal details were removed at their request. Their name reads "Former member". */
+    erasedAt: integer("erased_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1367,3 +1376,83 @@ export const billingEvents = sqliteTable(
     index("billing_events_team_idx").on(t.teamId, t.occurredAt),
   ],
 );
+
+/**
+ * Step 5.06: a zip of a team's data (kind "team", asked for by the owner) or of one member's (kind "personal"). Built
+ * in pieces, by the cron and while the page is open, into one R2 object; downloaded through a short-lived link on the
+ * files hostname, then deleted after `EXPORT_KEEP_DAYS`.
+ */
+export const dataExports = sqliteTable(
+  "data_exports",
+  {
+    id: id(),
+    teamId: teamId(),
+    kind: text("kind", { enum: ["team", "personal"] }).notNull(),
+    /** Who asked. For a personal export, also whose data it holds. */
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["building", "ready", "failed", "expired"] }).notNull(),
+    /** Where the build has got to (data/export.ts). Internal; never sent to the browser or put in an export. */
+    state: text("state", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+    progress: integer("progress").notNull().default(0),
+    bytes: integer("bytes"),
+    /** The R2 multipart upload the zip is written into. Internal. */
+    uploadId: text("upload_id"),
+    /** Only one piece runs at a time: whoever sets this first, until it passes. */
+    leaseUntil: integer("lease_until"),
+    error: text("error"),
+    createdAt: createdAt(),
+    readyAt: integer("ready_at"),
+    expiresAt: integer("expires_at"),
+  },
+  (t) => [
+    index("data_exports_team_idx").on(t.teamId, t.createdAt),
+    index("data_exports_status_idx").on(t.status),
+  ],
+);
+
+/** The finished entries of an export's zip, for its central directory. Gone with the export. */
+export const dataExportEntries = sqliteTable(
+  "data_export_entries",
+  {
+    exportId: text("export_id")
+      .notNull()
+      .references(() => dataExports.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    path: text("path").notNull(),
+    /** Where its local header starts in the zip, its CRC-32 and its size in bytes. */
+    offset: integer("offset").notNull(),
+    crc: integer("crc").notNull(),
+    size: integer("size").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.exportId, t.seq] })],
+);
+
+/** The parts of an export's zip already uploaded to R2, for completing the upload. */
+export const dataExportParts = sqliteTable(
+  "data_export_parts",
+  {
+    exportId: text("export_id")
+      .notNull()
+      .references(() => dataExports.id, { onDelete: "cascade" }),
+    partNumber: integer("part_number").notNull(),
+    etag: text("etag").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.exportId, t.partNumber] })],
+);
+
+/**
+ * Step 5.06: a deleted team, recorded without its content: no name, nothing anyone wrote. `id` is the team's former
+ * id. While `status` is "purging", `state` says how far the removal has got.
+ */
+export const deletedTeams = sqliteTable("deleted_teams", {
+  id: id(),
+  requestedAt: integer("requested_at").notNull(),
+  startedAt: integer("started_at").notNull(),
+  finishedAt: integer("finished_at"),
+  status: text("status", { enum: ["purging", "done"] }).notNull(),
+  state: text("state", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+  rowsRemoved: integer("rows_removed").notNull().default(0),
+  filesRemoved: integer("files_removed").notNull().default(0),
+});

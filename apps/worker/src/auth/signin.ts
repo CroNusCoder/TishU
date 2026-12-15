@@ -96,7 +96,14 @@ export async function signInWithIdentity(
     .select({ member: members, team: teams })
     .from(members)
     .innerJoin(teams, eq(members.teamId, teams.id))
-    .where(and(eq(members.userId, userId), eq(members.status, "active")))
+    .where(
+      and(
+        eq(members.userId, userId),
+        eq(members.status, "active"),
+        // Step 5.06: a team past its 30 days after a deletion request is being removed; nobody opens it.
+        or(isNull(teams.deletionDueAt), gt(teams.deletionDueAt, now)),
+      ),
+    )
     .orderBy(asc(members.createdAt), asc(members.id));
   const liveAnyWay = rows.filter((row) => isLive(row.member, now));
   const live = liveAnyWay.filter((row) => allows(row.team, identity.provider));

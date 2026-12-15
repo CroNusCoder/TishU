@@ -37,6 +37,8 @@ export type Runtime = {
   live?: LiveRooms;
   /** Step 5.02: set only for the cron, and only where email is set up. Summaries and review emails go through it. */
   mailer?: Mailer;
+  /** Step 5.06: set only for the cron. Builds exports and removes deleted teams, which need the files bucket. */
+  storage?: { DB: D1Database; FILES: R2Bucket };
 };
 
 export const runtimeFor = (c: {

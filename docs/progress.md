@@ -84,7 +84,7 @@ File: `docs/phases/phase-5-product.md`
 - [x] 5.03 · More ways to sign in
 - [x] 5.04 · Plans, limits and usage
 - [x] 5.05 · Billing
-- [ ] 5.06 · Data controls and legal pages
+- [x] 5.06 · Data controls and legal pages
 - [ ] 5.07 · Operator console
 - [ ] 5.08 · Monitoring and alerts
 - [ ] 5.09 · Scale check

@@ -42,17 +42,31 @@ export function filesSetup(env: LinkEnv) {
   return { origin: env.FILES_ORIGIN.replace(/\/$/, ""), secret: env.FILES_SIGNING_KEY };
 }
 
-export async function signFileLink(env: LinkEnv, fileId: string, now: number) {
+/**
+ * What a link opens. A task file signs `<id>.<expiry>`, as it has since step 2.06; an export (step 5.06) signs
+ * `x.<id>.<expiry>`, so a signature made for one can never open the other.
+ */
+type LinkKind = "file" | "export";
+const PATHS: Record<LinkKind, string> = { file: "f", export: "x" };
+const message = (kind: LinkKind, id: string, expiresAt: number) =>
+  kind === "file" ? `${id}.${expiresAt}` : `x.${id}.${expiresAt}`;
+
+export async function signFileLink(
+  env: LinkEnv,
+  fileId: string,
+  now: number,
+  kind: LinkKind = "file",
+) {
   const setup = filesSetup(env);
   if (!setup) return null;
   const expiresAt = now + FILE_LINK_TTL_MS;
   const signature = await crypto.subtle.sign(
     "HMAC",
     await key(setup.secret, "sign"),
-    encoder.encode(`${fileId}.${expiresAt}`),
+    encoder.encode(message(kind, fileId, expiresAt)),
   );
   return {
-    url: `${setup.origin}/f/${fileId}?e=${expiresAt}&s=${toBase64Url(signature)}`,
+    url: `${setup.origin}/${PATHS[kind]}/${fileId}?e=${expiresAt}&s=${toBase64Url(signature)}`,
     expiresAt,
   };
 }
@@ -64,6 +78,7 @@ export async function verifyFileLink(
   expires: string | undefined,
   signature: string | undefined,
   now: number,
+  kind: LinkKind = "file",
 ) {
   const setup = filesSetup(env);
   if (!setup || !expires || !signature || !/^\d{1,15}$/.test(expires)) return false;
@@ -76,7 +91,7 @@ export async function verifyFileLink(
     "HMAC",
     await key(setup.secret, "verify"),
     bytes,
-    encoder.encode(`${fileId}.${expiresAt}`),
+    encoder.encode(message(kind, fileId, expiresAt)),
   );
 }
 

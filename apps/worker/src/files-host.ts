@@ -1,8 +1,9 @@
 import { IMAGE_TYPES, idSchema } from "@tishu/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "./db/client";
-import { attachments, captureFiles } from "./db/schema";
+import { attachments, captureFiles, dataExports, teams } from "./db/schema";
+import { zipKey } from "./data/export";
 import { disposition } from "./lib/disposition";
 import { verifyFileLink } from "./files-link";
 import { describeError } from "./lib/http";
@@ -80,6 +81,52 @@ filesHost.get("/f/:id", async (c) => {
       "content-type": attachment.type,
       "content-length": String(object.size),
       "content-disposition": disposition(isImage ? "inline" : "attachment", attachment.filename),
+    },
+  });
+});
+
+/** Step 5.06: a finished export, for whoever asked for it (the API checked that before signing). */
+filesHost.get("/x/:id", async (c) => {
+  const id = idSchema.safeParse(c.req.param("id"));
+  if (!id.success) return notFound();
+  const now = Date.now();
+  const valid = await verifyFileLink(
+    c.env,
+    id.data,
+    c.req.query("e"),
+    c.req.query("s"),
+    now,
+    "export",
+  );
+  if (!valid) {
+    return new Response("This link has expired. Download the export again from TishU.", {
+      status: 403,
+      headers: { ...LOCKED_DOWN, "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+  const [row] = await getDb(c.env)
+    .select({ teamId: dataExports.teamId, kind: dataExports.kind, slug: teams.slug })
+    .from(dataExports)
+    .innerJoin(teams, eq(teams.id, dataExports.teamId))
+    .where(
+      and(
+        eq(dataExports.id, id.data),
+        eq(dataExports.status, "ready"),
+        gt(dataExports.expiresAt, now),
+      ),
+    );
+  if (!row) return notFound();
+  const object = await c.env.FILES.get(zipKey(row.teamId, id.data));
+  if (!object) return notFound();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const name =
+    row.kind === "team" ? `tishu-${row.slug ?? "team"}-${day}.zip` : `tishu-my-data-${day}.zip`;
+  return new Response(object.body, {
+    headers: {
+      ...LOCKED_DOWN,
+      "content-type": "application/zip",
+      "content-length": String(object.size),
+      "content-disposition": disposition("attachment", name),
     },
   });
 });

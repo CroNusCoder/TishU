@@ -123,6 +123,11 @@ describe("schema", () => {
     expect(withoutTeam.sort()).toEqual([
       "connector_tokens",
       "cron_runs",
+      // Step 5.06: the pieces of an export belong to the export, which has the team.
+      "data_export_entries",
+      "data_export_parts",
+      // Step 5.06: the record that a team was removed outlives the team; its id is the old team id, with no content.
+      "deleted_teams",
       // Step 5.03: a sign-in code is for an address, before anyone knows who or which team.
       "email_codes",
       // Step 5.02: kept by address hash, across teams; one bounce stops email to that address everywhere.

@@ -288,6 +288,13 @@
       "when": 1797306031278,
       "tag": "0040_wakeful_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797307121208,
+      "tag": "0041_cute_wallflower",
+      "breakpoints": true
     }
   ]
 }

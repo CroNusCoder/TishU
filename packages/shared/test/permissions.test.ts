@@ -575,6 +575,22 @@ const CASES: Case[] = [
     "pay for a plan and manage billing",
   ),
   ...all(
+    "export_team",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "export the whole team",
+  ),
+  ...all("delete_team", { owner: T, admin: F, lead: F, member: F, guest: F }, "delete the team"),
+  ...all(
+    "erase_member",
+    { owner: T, admin: F, lead: F, member: F, guest: F },
+    "remove a former member's personal details",
+  ),
+  ...all(
+    "export_own_data",
+    { owner: T, admin: T, lead: T, member: T, guest: T },
+    "download my own data",
+  ),
+  ...all(
     "see_setup_checklist",
     { owner: T, admin: T, lead: F, member: F, guest: F },
     "see the new team's setup checklist",
@@ -621,7 +637,8 @@ describe("can()", () => {
       membersCanWriteGuides: true,
       membersCanEditPrompts: true,
     });
-    const changes = ACTIONS.filter((a) => a !== "see_project");
+    // Step 5.06: a guest may download the data kept about them; that reads, it changes nothing.
+    const changes = ACTIONS.filter((a) => a !== "see_project" && a !== "export_own_data");
     for (const action of changes) {
       expect(
         can(guest, action, { projectId: MINE, assigneeId: ME, createdBy: ME, part: "status" }),

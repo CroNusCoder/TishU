@@ -117,6 +117,21 @@ const MESSAGES: Record<string, string> = {
   billing_no_customer: "Your team hasn't paid for a plan yet, so there's nothing to manage.",
   billing_provider_error:
     "The payment service didn't answer properly. Nothing was charged. Try again in a minute.",
+  // Step 5.06: exports and deleting.
+  export_in_progress: "An export is already being made. It will be ready to download soon.",
+  export_limit: "That's 3 exports in a day, the most allowed. Try again tomorrow.",
+  export_not_ready:
+    "That export isn't ready to download. It may still be building, or it has expired.",
+  team_deleting:
+    "This team is being deleted, so nothing can be changed. Only the owner can undo it, from Team data.",
+  team_name_mismatch: "That isn't the team's name. Type it exactly to confirm.",
+  billing_still_active:
+    "Your team still has a paid plan. Cancel it from Plan and usage first, so you aren't charged after the team is gone.",
+  erase_needs_removal:
+    "Remove this person from the team first. Only someone who has left can be erased.",
+  erase_name_mismatch: "That isn't their name. Type it exactly to confirm.",
+  member_erased:
+    "This person's details were erased, so they can't be brought back. Add them again as new.",
   // Claude connector consent (step 3.01).
   oauth_client: "That app isn't known to TishU. Start connecting again from Claude.",
   oauth_redirect: "That app asked to send you somewhere TishU doesn't allow, so it was stopped.",

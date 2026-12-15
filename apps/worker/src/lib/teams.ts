@@ -77,6 +77,8 @@ export async function liveTeamsOf(db: Db, userId: string, now: number) {
         eq(members.userId, userId),
         eq(members.status, "active"),
         or(isNull(members.endsOn), gt(members.endsOn, now)),
+        // Step 5.06: a team whose 30 days after a deletion request are over is being removed.
+        or(isNull(teams.deletionDueAt), gt(teams.deletionDueAt, now)),
       ),
     )
     .orderBy(asc(members.createdAt), asc(members.id));
