@@ -32,12 +32,45 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "GET /api/auth/google/fake": { access: "public", rule: "local only; 404 anywhere else" },
   "GET /api/auth/google/fake/approve": { access: "public", rule: "local only; 404 anywhere else" },
   "POST /api/auth/signout": { access: "public", rule: "deletes only the session it was sent with" },
+  "GET /api/setup": {
+    access: "public",
+    rule: "the setup grant from a Google sign-in with no team (hashed, 30 minutes); only that account's own state",
+  },
+  "POST /api/setup/team": {
+    access: "public",
+    rule: "the setup grant; waitlist gate; per-account and per-address creation limits in D1; Zod body",
+  },
   "POST /api/waitlist": {
     access: "public",
     rule: "honeypot; 5 an hour per address and 200 an hour in all, in D1; same answer for new, repeat and bot",
   },
 
   "GET /api/me": { access: "session", rule: "own member" },
+  "GET /api/teams": {
+    access: "session",
+    rule: "own account's live memberships; not through the connector",
+  },
+  "POST /api/teams": {
+    access: "session",
+    rule: "own account; waitlist gate; per-account and per-address creation limits; moves this session only",
+  },
+  "POST /api/teams/switch": {
+    access: "session",
+    rule: "only to a team where this account has a live membership, else 404; this session only",
+  },
+  "POST /api/teams/leave": {
+    access: "session",
+    rule: "own membership; the only owner can't leave",
+  },
+  "POST /api/teams/transfer": {
+    access: "session",
+    rule: 'can("transfer_ownership"), else 404; target active in this team and not a guest',
+  },
+  "GET /api/teams/checklist": { access: "session", rule: 'can("see_setup_checklist"), else 404' },
+  "POST /api/teams/checklist/dismiss": {
+    access: "session",
+    rule: 'can("see_setup_checklist"), else 404',
+  },
   "PATCH /api/me/preferences": { access: "session", rule: "own member" },
   "POST /api/logout/all": { access: "session", rule: "own sessions" },
   "GET /api/devices": { access: "session", rule: "own sessions" },

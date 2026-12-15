@@ -16,6 +16,7 @@ import { and, asc, eq, gte, inArray, isNull, like, lt, lte, notInArray, sql } fr
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "./auth/access";
 import { clearOldAttempts } from "./auth/throttle";
+import { clearOldSetupGrants } from "./auth/setup-grant";
 import { type Db, getDb } from "./db/client";
 import {
   aiCache,
@@ -497,6 +498,7 @@ async function runDaily(db: Db, now: number) {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   if (last && day(last.at) === day(now)) return;
   await clearOldAttempts(db, now);
+  await clearOldSetupGrants(db, now);
   // Step 3.01: expired codes and tokens, and registered apps nobody approved.
   await sweepConnector(db, now);
   // Step 4.03: cached AI answers made more than six months ago.

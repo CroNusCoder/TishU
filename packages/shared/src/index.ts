@@ -43,6 +43,7 @@ export * from "./views";
 export * from "./ai";
 export * from "./risk";
 export * from "./updates";
+export * from "./teams";
 
 import { z } from "zod";
 

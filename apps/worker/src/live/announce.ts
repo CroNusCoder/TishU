@@ -37,8 +37,9 @@ const PERSONAL = new Set([
   "captures",
   "views",
 ]);
-// Writes that can sign someone out: removing a device, signing out everywhere, revoking, ending or unlinking a member.
-const SIGN_OUTS = new Set(["members", "devices", "logout"]);
+// Writes that can sign someone out: removing a device, signing out everywhere, revoking, ending or unlinking a member,
+// and (step 5.01) switching or leaving a team.
+const SIGN_OUTS = new Set(["members", "devices", "logout", "teams"]);
 const KINDS: ReadonlySet<string> = new Set(LIVE_KINDS);
 
 /**

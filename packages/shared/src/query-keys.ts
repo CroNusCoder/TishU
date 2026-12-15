@@ -42,6 +42,9 @@ export const queryKeys = {
   updates: ["updates"] as const,
   update: (id: string) => ["updates", "one", id] as const,
   updateFacts: (month: string) => ["updates", "facts", month] as const,
+  myTeams: ["teams", "mine"] as const,
+  setupChecklist: ["teams", "checklist"] as const,
+  setupState: ["setup"] as const,
   goals: (quarter: string) => ["goals", quarter] as const,
   goal: (id: string) => ["goals", "one", id] as const,
   decisions: (filter: { projectId?: string; taskId?: string } = {}) =>

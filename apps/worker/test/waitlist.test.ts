@@ -26,6 +26,7 @@ describe("waitlist (step 1.18)", () => {
         email: "ana@example.com",
         teamSize: "2-5",
         note: "We run a lab",
+        approvedAt: null,
         createdAt: expect.any(Number),
       },
     ]);

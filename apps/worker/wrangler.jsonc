@@ -31,6 +31,9 @@
     "AI_PRICE_SMART": "4/20",
     "AI_TEAM_MONTHLY_BUDGET_USD": "5",
     "AI_SMART_FALLBACKS": "default",
+    // Step 5.01: who may create a team. "open": anyone signed in; "waitlist": approved waitlist addresses only.
+    // Open on a developer's machine so the end-to-end tests can make teams; staging and production start waitlist-only.
+    "TEAM_CREATION": "open",
   },
   // Local development. These IDs are placeholders: local storage only needs them to be consistent.
   "d1_databases": [
@@ -83,6 +86,7 @@
         "AI_PRICE_SMART": "4/20",
         "AI_TEAM_MONTHLY_BUDGET_USD": "5",
         "AI_SMART_FALLBACKS": "default",
+        "TEAM_CREATION": "waitlist",
       },
       "d1_databases": [
         {
@@ -140,6 +144,7 @@
         "AI_PRICE_SMART": "4/20",
         "AI_TEAM_MONTHLY_BUDGET_USD": "5",
         "AI_SMART_FALLBACKS": "default",
+        "TEAM_CREATION": "waitlist",
       },
       "d1_databases": [
         {

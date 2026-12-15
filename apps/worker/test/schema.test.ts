@@ -112,12 +112,14 @@ describe("schema", () => {
       if (!results.some((c) => c.name === "team_id")) withoutTeam.push(table);
     }
     // A user is a person, who can belong to several teams. An OAuth client (step 3.01) is an app such as Claude, which
-    // any team may connect; a connector token belongs to a grant, and the grant has the team.
+    // any team may connect; a connector token belongs to a grant, and the grant has the team. A setup grant (step
+    // 5.01) is for an account that has no team yet.
     expect(withoutTeam.sort()).toEqual([
       "connector_tokens",
       "cron_runs",
       "join_attempts",
       "oauth_clients",
+      "setup_grants",
       "users",
       "waitlist",
     ]);

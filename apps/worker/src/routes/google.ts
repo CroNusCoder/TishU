@@ -23,6 +23,7 @@ import {
 } from "../auth/google";
 import { signInWithGoogle } from "../auth/signin";
 import { setSessionCookie } from "../auth/sessions";
+import { issueSetupGrant, setSetupCookie } from "../auth/setup-grant";
 import { giveBackAttempts, takeAttempt, type ThrottleRule } from "../auth/throttle";
 import { getDb } from "../db/client";
 import { log } from "../lib/log";
@@ -122,6 +123,10 @@ google.get("/callback", async (c) => {
     );
     if (result.kind === "not_invited") {
       log.info("Google sign-in: not invited");
+      // Step 5.01: no team yet, but a verified account. The grant lets the sign-in screen offer to create a team.
+      // A real sign-in, so the attempt is given back like any success.
+      await giveBackAttempts(db, [rule], now);
+      setSetupCookie(c, await issueSetupGrant(db, result.userId, now));
       return c.redirect(signInPage({ error: "not_invited", account: result.email }), 302);
     }
 

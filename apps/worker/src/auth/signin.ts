@@ -22,7 +22,7 @@ export type SignInResult =
       /** True when this sign-in linked at least one invitation: they see the welcome screen. */
       joined: boolean;
     }
-  | { kind: "not_invited"; email: string };
+  | { kind: "not_invited"; email: string; userId: string };
 
 const isLive = (member: Member, now: number) =>
   member.status === "active" && (member.endsOn === null || member.endsOn > now);
@@ -75,7 +75,7 @@ export async function signInWithGoogle(
     .where(and(eq(members.userId, userId), eq(members.status, "active")))
     .orderBy(asc(members.createdAt), asc(members.id));
   const live = rows.filter((row) => isLive(row.member, now));
-  if (live.length === 0) return { kind: "not_invited", email: identity.email };
+  if (live.length === 0) return { kind: "not_invited", email: identity.email, userId };
 
   // Step 2.09: a playbook picked when they were added starts on their first sign-in. A failure here never blocks
   // signing in; the playbook stays waiting for the next one.
@@ -97,7 +97,7 @@ export async function signInWithGoogle(
     .from(users)
     .where(eq(users.id, userId));
   const chosen = live.find((row) => row.team.id === user?.currentTeamId) ?? live[0];
-  if (!chosen) return { kind: "not_invited", email: identity.email };
+  if (!chosen) return { kind: "not_invited", email: identity.email, userId };
 
   const session = await newSession(
     { userId, teamId: chosen.team.id, memberId: chosen.member.id },
