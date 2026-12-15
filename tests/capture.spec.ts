@@ -63,7 +63,8 @@ test.describe("quick capture", () => {
 
     await expect(page.getByLabel("Task", { exact: true })).toHaveValue(title);
     await expect(page.getByText("Its picture moves to this task")).toBeVisible();
-    await page.getByLabel("Project", { exact: true }).selectOption({ label: "Coding Lab" });
+    // The select's name includes the project it shows, so it matches on the start of its label.
+    await page.getByRole("combobox", { name: /^Project/ }).selectOption({ label: "Coding Lab" });
     await page.getByRole("button", { name: "Assign task" }).click();
 
     await page.waitForURL(/\/tasks\/[0-9A-Z]{26}$/);
