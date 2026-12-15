@@ -358,3 +358,68 @@ export const preReviewPreviewRequestSchema = z
 export type PreReviewPreviewRequest = z.input<typeof preReviewPreviewRequestSchema>;
 export const preReviewPreviewResponseSchema = z.object({ preReview: preReviewSchema });
 export type PreReviewPreviewResponse = z.infer<typeof preReviewPreviewResponseSchema>;
+
+// Step 4.06: ask on a task. The answer comes only from the task, its checklist, its guides and its prompt; when they
+// don't hold it, the answer says so and the person can ask the reviewer instead.
+
+export const ASK_QUESTION_MAX = 500;
+export const ANSWERED_FROM = ["guide", "task", "not_found"] as const;
+export const answeredFromSchema = z.enum(ANSWERED_FROM);
+export type AnsweredFrom = z.infer<typeof answeredFromSchema>;
+/** Past questions shown on a task, newest first. */
+export const MAX_TASK_QUESTIONS = 50;
+
+export const askTaskRequestSchema = z
+  .object({
+    taskId: z.string().min(1).max(64),
+    question: z.string().trim().min(1).max(ASK_QUESTION_MAX),
+  })
+  .strict();
+export type AskTaskRequest = z.input<typeof askTaskRequestSchema>;
+
+export const taskQuestionsQuerySchema = z.object({ taskId: z.string().min(1).max(64) });
+export const guideGapsQuerySchema = z.object({ guideId: z.string().min(1).max(64) });
+
+export const taskQuestionSchema = z.object({
+  id: z.string(),
+  memberId: z.string(),
+  memberName: z.string(),
+  question: z.string(),
+  /** Null when the material didn't hold the answer. */
+  answer: z.string().nullable(),
+  answeredFrom: answeredFromSchema,
+  /** The words of the guide or task the answer relied on, found there. */
+  quote: z.string().nullable(),
+  guideId: z.string().nullable(),
+  guideTitle: z.string().nullable(),
+  at: z.number(),
+});
+export type TaskQuestion = z.infer<typeof taskQuestionSchema>;
+
+/** Who "Ask <name>" mentions: the task's reviewer, else whoever made it. Null when that's the asker. */
+export const askWhoSchema = z.object({ id: z.string(), name: z.string() }).nullable();
+
+export const askTaskResponseSchema = z.object({
+  question: taskQuestionSchema,
+  askWho: askWhoSchema,
+});
+export type AskTaskResponse = z.infer<typeof askTaskResponseSchema>;
+
+export const taskQuestionsResponseSchema = z.object({
+  questions: z.array(taskQuestionSchema),
+  askWho: askWhoSchema,
+});
+export type TaskQuestionsResponse = z.infer<typeof taskQuestionsResponseSchema>;
+
+/** A guide's questions with no answer, for whoever may fix the guide. Only those on tasks the viewer can see. */
+export const guideGapSchema = z.object({
+  id: z.string(),
+  taskId: z.string(),
+  taskTitle: z.string(),
+  memberName: z.string(),
+  question: z.string(),
+  at: z.number(),
+});
+export type GuideGap = z.infer<typeof guideGapSchema>;
+export const guideGapsResponseSchema = z.object({ gaps: z.array(guideGapSchema) });
+export type GuideGapsResponse = z.infer<typeof guideGapsResponseSchema>;

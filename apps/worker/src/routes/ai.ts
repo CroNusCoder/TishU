@@ -5,6 +5,14 @@ import {
   type AiTarget,
   explainRequestSchema,
   type NotesResponse,
+  askTaskRequestSchema,
+  type AskTaskResponse,
+  guideGapsQuerySchema,
+  type GuideGapsResponse,
+  MAX_TASK_QUESTIONS,
+  type TaskQuestion,
+  taskQuestionsQuerySchema,
+  type TaskQuestionsResponse,
   type PreReview,
   type PreReviewResponse,
   preReviewPreviewRequestSchema,
@@ -46,6 +54,7 @@ import {
   TASK_DRAFT_PROMPT,
   TASK_DRAFT_TASK,
 } from "../ai/task-draft";
+import { ASK_PROMPT, ASK_TASK, askAnswerSchema, askInput, resolveAsk } from "../ai/ask";
 import {
   PRE_REVIEW_PROMPT,
   PRE_REVIEW_TASK,
@@ -66,13 +75,18 @@ import {
   attachments,
   auditLog,
   checklistItems,
+  guides as guidesTable,
   members,
   projects,
+  promptVersions,
+  taskQuestionGuides,
+  taskQuestions,
+  tasks as tasksTable,
   skills,
   submissions,
   teams,
 } from "../db/schema";
-import { apiError, parseJson } from "../lib/http";
+import { apiError, parseJson, parseQuery } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
 import type { Db } from "../db/client";
 import { findReadableGuide } from "./guides";
@@ -553,4 +567,181 @@ ai.post("/pre-review/preview", requireCan("use_ai"), async (c) => {
     files: 0,
   });
   return c.json<PreReviewPreviewResponse>({ preReview });
+});
+
+/** Who "Ask <name>" mentions: the reviewer, else whoever made the task; nobody when that's the asker themselves. */
+async function askWhoFor(
+  db: Db,
+  auth: AuthContext,
+  task: { reviewerId: string | null; createdBy: string },
+): Promise<TaskQuestionsResponse["askWho"]> {
+  const id = task.reviewerId ?? task.createdBy;
+  if (id === auth.member.id) return null;
+  const [person] = await db
+    .select({ id: members.id, name: members.name })
+    .from(members)
+    .where(and(eq(members.id, id), eq(members.teamId, auth.team.id)));
+  return person ?? null;
+}
+
+const questionColumns = {
+  id: taskQuestions.id,
+  memberId: taskQuestions.memberId,
+  memberName: members.name,
+  question: taskQuestions.question,
+  answer: taskQuestions.answer,
+  answeredFrom: taskQuestions.answeredFrom,
+  quote: taskQuestions.quote,
+  guideId: taskQuestions.guideId,
+  guideTitle: guidesTable.title,
+  at: taskQuestions.at,
+};
+
+/**
+ * Step 4.06: a question about a task, answered only from the task, its checklist, its guides and its prompt. The
+ * question and answer are kept on the task, where anyone who can see the task can read them.
+ */
+ai.post("/ask", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { taskId, question } = await parseJson(c, askTaskRequestSchema);
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, taskId);
+  const [items, promptRows, guides] = await Promise.all([
+    db
+      .select({ label: checklistItems.label })
+      .from(checklistItems)
+      .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, auth.team.id)))
+      .orderBy(asc(checklistItems.sort), asc(checklistItems.id)),
+    task.promptVersionId
+      ? db
+          .select({ body: promptVersions.body })
+          .from(promptVersions)
+          .where(
+            and(
+              eq(promptVersions.id, task.promptVersionId),
+              eq(promptVersions.teamId, auth.team.id),
+            ),
+          )
+      : Promise.resolve([]),
+    resolveTaskGuides(db, auth, task),
+  ]);
+  const material = {
+    task: {
+      title: task.title,
+      details: task.details,
+      doneExample: task.doneExampleMd,
+      checklist: items.map((item) => item.label),
+    },
+    guides: guides.map((guide) => ({ id: guide.id, title: guide.title, body: guide.body })),
+    prompt: promptRows[0]?.body ?? null,
+  };
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature: "ask_task",
+      prompt: ASK_PROMPT,
+      data: askInput(material, question),
+      task: ASK_TASK,
+      schema: askAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  const resolved = resolveAsk(result.value, material);
+
+  const now = Date.now();
+  const id = ulid(now);
+  await db.batch([
+    db.insert(taskQuestions).values({
+      id,
+      teamId: auth.team.id,
+      taskId: task.id,
+      memberId: auth.member.id,
+      question,
+      answer: resolved.answer,
+      answeredFrom: resolved.answeredFrom,
+      quote: resolved.quote,
+      guideId: resolved.guideId,
+      at: now,
+    }),
+    ...guides.map((guide) =>
+      db
+        .insert(taskQuestionGuides)
+        .values({ teamId: auth.team.id, questionId: id, guideId: guide.id }),
+    ),
+  ]);
+  const saved: TaskQuestion = {
+    id,
+    memberId: auth.member.id,
+    memberName: auth.member.name,
+    question,
+    ...resolved,
+    guideTitle: guides.find((guide) => guide.id === resolved.guideId)?.title ?? null,
+    at: now,
+  };
+  return c.json<AskTaskResponse>({ question: saved, askWho: await askWhoFor(db, auth, task) });
+});
+
+/** Step 4.06: the questions asked on a task, newest first, for anyone who can see the task. */
+ai.get("/questions", async (c) => {
+  const auth = c.var.auth;
+  const { taskId } = parseQuery(c, taskQuestionsQuerySchema);
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, taskId);
+  const rows = await db
+    .select(questionColumns)
+    .from(taskQuestions)
+    .innerJoin(members, eq(members.id, taskQuestions.memberId))
+    .leftJoin(
+      guidesTable,
+      and(eq(guidesTable.id, taskQuestions.guideId), eq(guidesTable.teamId, auth.team.id)),
+    )
+    .where(and(eq(taskQuestions.taskId, task.id), eq(taskQuestions.teamId, auth.team.id)))
+    .orderBy(desc(taskQuestions.at), desc(taskQuestions.id))
+    .limit(MAX_TASK_QUESTIONS);
+  return c.json<TaskQuestionsResponse>({
+    questions: rows,
+    askWho: await askWhoFor(db, auth, task),
+  });
+});
+
+/**
+ * Step 4.06: the questions a guide couldn't answer, newest first, for owners, admins and leads, so the guide can be
+ * fixed. Only questions on tasks the viewer can see, so the list never shows a task they couldn't open.
+ */
+ai.get("/guide-gaps", requireCan("see_guide_gaps"), async (c) => {
+  const auth = c.var.auth;
+  const { guideId } = parseQuery(c, guideGapsQuerySchema);
+  const db = getDb(c.env);
+  const guide = await findReadableGuide(db, auth, guideId);
+  const visible = await auth.allowedProjectIds();
+  if (visible.length === 0) return c.json<GuideGapsResponse>({ gaps: [] });
+  const gaps = await db
+    .select({
+      id: taskQuestions.id,
+      taskId: tasksTable.id,
+      taskTitle: tasksTable.title,
+      memberName: members.name,
+      question: taskQuestions.question,
+      at: taskQuestions.at,
+    })
+    .from(taskQuestionGuides)
+    .innerJoin(taskQuestions, eq(taskQuestions.id, taskQuestionGuides.questionId))
+    .innerJoin(tasksTable, eq(tasksTable.id, taskQuestions.taskId))
+    .innerJoin(members, eq(members.id, taskQuestions.memberId))
+    .where(
+      and(
+        eq(taskQuestionGuides.guideId, guide.id),
+        eq(taskQuestionGuides.teamId, auth.team.id),
+        eq(taskQuestions.teamId, auth.team.id),
+        eq(taskQuestions.answeredFrom, "not_found"),
+        eq(tasksTable.teamId, auth.team.id),
+        isNull(tasksTable.archivedAt),
+        inArray(tasksTable.projectId, visible),
+      ),
+    )
+    .orderBy(desc(taskQuestions.at), desc(taskQuestions.id))
+    .limit(MAX_TASK_QUESTIONS);
+  return c.json<GuideGapsResponse>({ gaps });
 });
