@@ -136,8 +136,11 @@ test.describe("command palette and shortcuts", () => {
   }) => {
     const { context, page } = await memberPage(browser);
     try {
+      // Signed in, the app may still be loading its home screen: the shortcut works once it's there.
+      await page.getByRole("heading", { name: "Due soon" }).waitFor();
       await page.keyboard.press("Control+k");
       const palette = page.getByRole("dialog", { name: "Command palette" });
+      await expect(palette.getByRole("combobox")).toBeFocused();
       await page.keyboard.type("contest");
       // Their own search row is there once results are in; nothing from Contest portal, which isn't theirs.
       await expect(palette.getByRole("option", { name: /Search everything for/ })).toBeVisible();
