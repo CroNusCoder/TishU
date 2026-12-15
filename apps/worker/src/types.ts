@@ -34,6 +34,8 @@ export type AuthContext = {
     aiMonthlyBudgetMicros: number | null;
     /** Step 4.03: read with `readTeamLanguages`. */
     aiLanguages: unknown;
+    /** Step 4.05: whoever hands in work may see a pre-review of it before sending. */
+    aiPreReviewOwn: boolean;
     changedAt: number;
   };
   /** Projects this member may see. Queried on first use, then remembered for the request. */

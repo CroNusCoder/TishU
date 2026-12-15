@@ -109,6 +109,21 @@ function Controls({ data }: { data: AiOverviewResponse }) {
             className="size-[22px] accent-primary"
           />
         </label>
+        <label className={`${row} py-2.5`}>
+          <span className="flex flex-col">
+            Check before handing in
+            <span className="text-sm text-muted-foreground">
+              Whoever hands in work can see the AI's pre-review of it first. Reviewers always can.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={data.preReviewOwn}
+            disabled={!data.canManage || update.isPending}
+            onChange={(e) => update.mutate({ preReviewOwn: e.target.checked })}
+            className="size-[22px] flex-none accent-primary"
+          />
+        </label>
         <div className={`${row} flex-wrap py-2.5`}>
           <label htmlFor="ai-budget" className="flex flex-col">
             Monthly budget

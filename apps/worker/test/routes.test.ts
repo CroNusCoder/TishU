@@ -79,6 +79,14 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("use_ai"); same lists as task-draft; decisions only for someone who may record one; saves nothing',
   },
+  "POST /api/ai/pre-review": {
+    access: "session",
+    rule: 'can("use_ai"); task visible, waiting for review and mayReview, else 404; kept per hand-in; never moves the task',
+  },
+  "POST /api/ai/pre-review/preview": {
+    access: "session",
+    rule: "team setting on and maySubmit (the person doing it), else 404; saves nothing; never moves the task",
+  },
   "POST /api/ai/task-draft": {
     access: "session",
     rule: 'can("use_ai"); lists only what this person could pick in New task; saves nothing',

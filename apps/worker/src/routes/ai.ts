@@ -5,6 +5,12 @@ import {
   type AiTarget,
   explainRequestSchema,
   type NotesResponse,
+  type PreReview,
+  type PreReviewResponse,
+  preReviewPreviewRequestSchema,
+  type PreReviewPreviewResponse,
+  preReviewRequestSchema,
+  preReviewSchema,
   notesRequestSchema,
   type LanguageCode,
   readTeamLanguages,
@@ -40,24 +46,38 @@ import {
   TASK_DRAFT_PROMPT,
   TASK_DRAFT_TASK,
 } from "../ai/task-draft";
+import {
+  PRE_REVIEW_PROMPT,
+  PRE_REVIEW_TASK,
+  type HandIn,
+  pointsOf,
+  preReviewAnswerSchema,
+  preReviewInput,
+  resolvePreReview,
+} from "../ai/pre-review";
 import { NOTES_PROMPT, notesAnswerSchema, notesInput, notesTask, resolveNotes } from "../ai/notes";
 import { aiConfig, defaultBudgetMicros, teamBudgetMicros } from "../ai/config";
-import { allowed, requireCan } from "../auth/permissions";
+import { actorFor, allowed, requireCan } from "../auth/permissions";
 import { getDb } from "../db/client";
 import {
   aiCache,
+  aiPreReviews,
   aiUsage,
+  attachments,
   auditLog,
   checklistItems,
   members,
   projects,
   skills,
+  submissions,
   teams,
 } from "../db/schema";
 import { apiError, parseJson } from "../lib/http";
 import type { AppEnv, AuthContext } from "../types";
 import type { Db } from "../db/client";
 import { findReadableGuide } from "./guides";
+import { resolveTaskGuides } from "../lib/guides";
+import { mayReview, maySubmit } from "../lib/review";
 import { findVisibleTask } from "./tasks";
 
 /** Step 4.01: the team's AI switch, budget and this month's use. */
@@ -67,7 +87,12 @@ export const ai = new Hono<AppEnv>();
 ai.get("/status", async (c) => {
   const auth = c.var.auth;
   if (!(await allowed(auth, "use_ai"))) {
-    return c.json<AiStatusResponse>({ available: false, reason: "off", languages: [] });
+    return c.json<AiStatusResponse>({
+      available: false,
+      reason: "off",
+      languages: [],
+      preReviewOwn: false,
+    });
   }
   const reason = await aiBlockedReason(
     getDb(c.env),
@@ -80,6 +105,7 @@ ai.get("/status", async (c) => {
     available: reason === null,
     reason: reason === "daily_limit" ? null : reason,
     languages: readTeamLanguages(auth.team.aiLanguages),
+    preReviewOwn: auth.team.aiPreReviewOwn,
   });
 });
 
@@ -145,6 +171,7 @@ ai.get("/", requireCan("see_ai_usage"), async (c) => {
     })),
     canManage: await allowed(auth, "manage_ai"),
     languages: readTeamLanguages(current.aiLanguages),
+    preReviewOwn: current.aiPreReviewOwn,
   });
 });
 
@@ -169,6 +196,7 @@ ai.patch("/", requireCan("manage_ai"), async (c) => {
         ...(body.enabled === undefined ? {} : { aiEnabled: body.enabled }),
         ...(budgetMicros === undefined ? {} : { aiMonthlyBudgetMicros: budgetMicros }),
         ...(body.languages === undefined ? {} : { aiLanguages: body.languages }),
+        ...(body.preReviewOwn === undefined ? {} : { aiPreReviewOwn: body.preReviewOwn }),
         changedAt: now,
       })
       .where(eq(teams.id, current.id)),
@@ -400,4 +428,129 @@ ai.post("/translate", requireCan("use_ai"), async (c) => {
     throw apiError(400, "language_not_offered");
   }
   return c.json<AiRewriteResponse>(await rewrite(c, target, "translate", language));
+});
+
+/**
+ * Step 4.05: what a pre-review is checked against, for a task this person can see: the checklist, "what done looks
+ * like", the task's text and its guides.
+ */
+async function preReviewOf(
+  c: { env: AppEnv["Bindings"]; var: { auth: AuthContext } },
+  db: Db,
+  task: Awaited<ReturnType<typeof findVisibleTask>>,
+  handIn: HandIn,
+): Promise<PreReview> {
+  const auth = c.var.auth;
+  const items = await db
+    .select({ label: checklistItems.label })
+    .from(checklistItems)
+    .where(and(eq(checklistItems.taskId, task.id), eq(checklistItems.teamId, auth.team.id)))
+    .orderBy(asc(checklistItems.sort), asc(checklistItems.id));
+  const points = pointsOf(
+    items.map((item) => item.label),
+    task.doneExampleMd,
+  );
+  const guides = await resolveTaskGuides(db, auth, task);
+  const result = await askAi(
+    c.env,
+    db,
+    { memberId: auth.member.id, team: auth.team },
+    {
+      feature: "pre_review",
+      prompt: PRE_REVIEW_PROMPT,
+      data: preReviewInput(task, points, guides, handIn),
+      task: PRE_REVIEW_TASK,
+      schema: preReviewAnswerSchema,
+    },
+  );
+  if (!result.ok) throw aiUnavailableError(result.reason);
+  return resolvePreReview(result.value, points, handIn.note);
+}
+
+/**
+ * Step 4.05: the pre-review of the latest hand-in, for whoever may review it. Made once per hand-in and kept, so
+ * opening the task again costs nothing. It never changes the task: approving and sending back stay the reviewer's.
+ * Anyone else, including the person who handed it in, gets 404.
+ */
+ai.post("/pre-review", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const { taskId } = await parseJson(c, preReviewRequestSchema);
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, taskId);
+  if (task.status !== "submitted" || !mayReview(await actorFor(auth), task)) {
+    throw apiError(404, "not_found");
+  }
+  const [latest] = await db
+    .select({
+      id: submissions.id,
+      round: submissions.round,
+      note: submissions.noteMd,
+      links: submissions.links,
+    })
+    .from(submissions)
+    .where(and(eq(submissions.taskId, task.id), eq(submissions.teamId, auth.team.id)))
+    .orderBy(desc(submissions.round))
+    .limit(1);
+  if (!latest) throw apiError(404, "not_found");
+  // As with 4.03's cache: a kept answer costs nothing, so the budget doesn't hide it, but the switches do.
+  if (!aiConfig(c.env)) throw aiUnavailableError("off");
+  if (!auth.team.aiEnabled) throw aiUnavailableError("team_off");
+
+  const [kept] = await db
+    .select({ answer: aiPreReviews.answer, promptVersion: aiPreReviews.promptVersion })
+    .from(aiPreReviews)
+    .where(and(eq(aiPreReviews.submissionId, latest.id), eq(aiPreReviews.teamId, auth.team.id)));
+  const keptAnswer = kept ? preReviewSchema.safeParse(kept.answer) : null;
+  if (keptAnswer?.success && kept?.promptVersion === PRE_REVIEW_PROMPT.version) {
+    return c.json<PreReviewResponse>({ preReview: keptAnswer.data, round: latest.round });
+  }
+
+  const [files] = await db
+    .select({ n: count() })
+    .from(attachments)
+    .where(and(eq(attachments.submissionId, latest.id), eq(attachments.teamId, auth.team.id)));
+  const preReview = await preReviewOf(c, db, task, {
+    note: latest.note,
+    links: Array.isArray(latest.links) ? latest.links : [],
+    files: files?.n ?? 0,
+  });
+  if (kept) {
+    await db
+      .update(aiPreReviews)
+      .set({ answer: preReview, promptVersion: PRE_REVIEW_PROMPT.version, createdAt: Date.now() })
+      .where(and(eq(aiPreReviews.submissionId, latest.id), eq(aiPreReviews.teamId, auth.team.id)));
+  } else {
+    await db
+      .insert(aiPreReviews)
+      .values({
+        id: ulid(),
+        teamId: auth.team.id,
+        submissionId: latest.id,
+        answer: preReview,
+        promptVersion: PRE_REVIEW_PROMPT.version,
+        createdAt: Date.now(),
+      })
+      .onConflictDoNothing();
+  }
+  return c.json<PreReviewResponse>({ preReview, round: latest.round });
+});
+
+/**
+ * Step 4.05: the person doing the task checks their hand-in before sending it, when the team allows it. The draft
+ * note isn't stored or logged, and nothing about the task changes. 404 for anyone who couldn't hand the task in.
+ */
+ai.post("/pre-review/preview", requireCan("use_ai"), async (c) => {
+  const auth = c.var.auth;
+  const body = await parseJson(c, preReviewPreviewRequestSchema);
+  const db = getDb(c.env);
+  const task = await findVisibleTask(db, auth, body.taskId);
+  if (!auth.team.aiPreReviewOwn || !maySubmit(await actorFor(auth), task)) {
+    throw apiError(404, "not_found");
+  }
+  const preReview = await preReviewOf(c, db, task, {
+    note: body.note,
+    links: body.links,
+    files: 0,
+  });
+  return c.json<PreReviewPreviewResponse>({ preReview });
 });

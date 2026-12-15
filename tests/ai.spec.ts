@@ -19,6 +19,7 @@ async function memberPage(browser: Browser) {
 const SAMPLE = {
   deploymentReady: true,
   teamEnabled: true,
+  preReviewOwn: false,
   budgetMicros: 3_000_000,
   effectiveBudgetMicros: 3_000_000,
   maxBudgetMicros: 5_000_000,
