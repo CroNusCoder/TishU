@@ -51,7 +51,7 @@
     {
       "group": "Your account",
       "table": "members",
-      "what": "You in one team: your name and email there, role, end date, notification choices, portfolio switch and handover note.",
+      "what": "You in one team: your name and email there, role, end date, notification choices, portfolio switch and handover note, plus running counts kept so pages load fast: where your check-in streak stood, and today's count of your finished and late tasks.",
       "kept": "With the team. When an owner removes a former member's data, the name becomes Former member and the rest is cleared.",
       "fields": [
         "user_id",
@@ -75,6 +75,8 @@
         "handover_updated_at",
         "preferred_language",
         "erased_at",
+        "streak_anchor",
+        "late_record",
         "created_at"
       ]
     },

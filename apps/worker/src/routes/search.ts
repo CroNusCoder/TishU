@@ -24,6 +24,7 @@ import {
 } from "../db/schema";
 import { readableOnly } from "../lib/guides";
 import { apiError, parseQuery } from "../lib/http";
+import { filterIn, sameTeam } from "../lib/query-hints";
 import { selectTaskSummaries } from "../lib/task-summaries";
 import { checkinSearchText } from "../search";
 import type { AppEnv } from "../types";
@@ -130,7 +131,7 @@ search.get("/", async (c) => {
         : selectTaskSummaries(db, {
             teamId: team.id,
             projectIds: allowed,
-            where: inIds(tasks.id, taskIds),
+            ids: taskIds,
           }),
       promptIds.length === 0
         ? []
@@ -184,8 +185,8 @@ search.get("/", async (c) => {
             .innerJoin(projects, eq(projects.id, checkins.projectId))
             .where(
               and(
-                eq(checkins.teamId, team.id),
-                inIds(checkins.projectId, allowed),
+                sameTeam(checkins.teamId, team.id),
+                filterIn(checkins.projectId, allowed),
                 inIds(checkins.id, checkinIds),
               ),
             ),
@@ -206,9 +207,9 @@ search.get("/", async (c) => {
             .innerJoin(members, eq(members.id, comments.authorId))
             .where(
               and(
-                eq(comments.teamId, team.id),
+                sameTeam(comments.teamId, team.id),
                 isNull(tasks.archivedAt),
-                inIds(tasks.projectId, allowed),
+                filterIn(tasks.projectId, allowed),
                 inIds(comments.id, commentIds),
               ),
             ),
@@ -226,9 +227,9 @@ search.get("/", async (c) => {
             .innerJoin(tasks, eq(tasks.id, attachments.taskId))
             .where(
               and(
-                eq(attachments.teamId, team.id),
+                sameTeam(attachments.teamId, team.id),
                 isNull(tasks.archivedAt),
-                inIds(tasks.projectId, allowed),
+                filterIn(tasks.projectId, allowed),
                 inIds(attachments.id, fileIds),
               ),
             ),

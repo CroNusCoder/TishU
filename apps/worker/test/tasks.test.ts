@@ -4,6 +4,9 @@ import {
   endOfIstDay,
   istDay,
   startOfIstDay,
+  DONE_PAGE_SIZE,
+  type ListTasksResponse,
+  RECENT_DONE_DAYS,
   type TaskDetail,
 } from "@tishu/shared";
 import { and, asc, eq } from "drizzle-orm";
@@ -12,6 +15,7 @@ import { auditLog, mentions, tasks, teams } from "../src/db/schema";
 import { as, db, makeTeam } from "./helpers";
 
 type Team = Awaited<ReturnType<typeof makeTeam>>;
+const DAY = 86_400_000;
 type Summary = { id: string; title: string; status: string; checklistDone: number };
 
 afterEach(() => {
@@ -167,6 +171,55 @@ describe("listing tasks", () => {
     expect((await list(team.adminId)).map((t) => t.title)).not.toContain("Other team");
     expect((await as(team.internId, `/api/tasks?projectId=${team.projectB}`)).status).toBe(404);
     expect((await as(team.adminId, `/api/tasks?projectId=${other.projectA}`)).status).toBe(404);
+  });
+
+  it("shows done tasks from the last 14 days, then pages older ones without skipping any finished together", async () => {
+    const team = await makeTeam();
+    const now = Date.now();
+    const open = await create(team.adminId, { projectId: team.projectA, title: "Open" });
+    const recent = await create(team.adminId, { projectId: team.projectA, title: "Recent" });
+    const older: string[] = [];
+    for (let i = 0; i < DONE_PAGE_SIZE + 10; i += 1) {
+      older.push(await create(team.adminId, { projectId: team.projectA, title: `Older ${i}` }));
+    }
+    await db()
+      .update(tasks)
+      .set({ status: "done", doneAt: now - DAY })
+      .where(eq(tasks.id, recent));
+    // Twenty closed in one go at the same moment, the rest a day apart, all over 14 days ago.
+    for (const [i, id] of older.entries()) {
+      const doneAt = i < 20 ? now - 30 * DAY : now - (40 + i) * DAY;
+      await db().update(tasks).set({ status: "done", doneAt }).where(eq(tasks.id, id));
+    }
+
+    const read = async (query: string) => {
+      const res = await as(team.adminId, `/api/tasks${query}`);
+      expect(res.status, query).toBe(200);
+      return (await res.json()) as ListTasksResponse;
+    };
+    const first = await read("");
+    expect(first.tasks.map((t) => t.id)).toEqual([open, recent]);
+    expect(first.olderDoneBefore).toBeGreaterThanOrEqual(now - RECENT_DONE_DAYS * DAY);
+    expect(first.olderDoneBefore).toBeLessThanOrEqual(Date.now() - RECENT_DONE_DAYS * DAY);
+    expect(first.olderDoneBeforeId).toBeNull();
+
+    const seen: string[] = [];
+    let cursor: string | null = `?doneBefore=${first.olderDoneBefore}`;
+    let pages = 0;
+    while (cursor !== null) {
+      const page: ListTasksResponse = await read(cursor);
+      expect(page.tasks.length).toBeLessThanOrEqual(DONE_PAGE_SIZE);
+      seen.push(...page.tasks.map((t) => t.id));
+      pages += 1;
+      cursor =
+        page.olderDoneBefore === null
+          ? null
+          : `?doneBefore=${page.olderDoneBefore}&doneBeforeId=${page.olderDoneBeforeId}`;
+    }
+    expect(pages).toBe(2);
+    expect(seen.sort()).toEqual([...older].sort());
+    // Only done tasks come in a page, and asking for another status there finds nothing.
+    expect((await read(`?doneBefore=${now}&status=doing`)).tasks).toEqual([]);
   });
 
   it("leaves out archived tasks", async () => {

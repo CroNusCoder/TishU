@@ -29,7 +29,7 @@ export async function loadPromptResults(
     WITH used AS (
       SELECT t.id AS task_id, v.id AS version_id, v.prompt_id
       FROM tasks t JOIN prompt_versions v ON v.id = t.prompt_version_id AND v.team_id = t.team_id
-      WHERE t.team_id = ${teamId} AND t.archived_at IS NULL
+      WHERE t.team_id = ${teamId} AND t.prompt_version_id IS NOT NULL AND t.archived_at IS NULL
         AND t.project_id IN (SELECT value FROM json_each(${JSON.stringify(allowedProjectIds)}))
         AND ${filter}
     ),

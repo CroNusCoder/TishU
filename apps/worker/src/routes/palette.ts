@@ -11,7 +11,7 @@ import { inIds } from "../auth/access";
 import { allowed } from "../auth/permissions";
 import { takeAttempt, type ThrottleRule } from "../auth/throttle";
 import { getDb } from "../db/client";
-import { guides, members, projects, tasks } from "../db/schema";
+import { guides, members, projects } from "../db/schema";
 import { readableOnly } from "../lib/guides";
 import { apiError, parseQuery } from "../lib/http";
 import { selectTaskSummaries } from "../lib/task-summaries";
@@ -102,7 +102,7 @@ palette.get("/", async (c) => {
       : selectTaskSummaries(db, {
           teamId: team.id,
           projectIds: allowedIds,
-          where: inIds(tasks.id, taskIds),
+          ids: taskIds,
         }),
     guideIds.length === 0
       ? []

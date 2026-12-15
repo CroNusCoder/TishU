@@ -11,6 +11,7 @@ import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { loadPeopleWhoCanSee } from "../auth/access";
 import type { Db } from "../db/client";
+import { OPEN_SQL, openIn } from "./open-tasks";
 import { auditLog, members, projects, tasks, teams } from "../db/schema";
 import { notify, type Runtime } from "../notify";
 import { rewriteReminders } from "../reminders";
@@ -20,7 +21,7 @@ import { rewriteReminders } from "../reminders";
 type Member = typeof members.$inferSelect;
 
 /** Statuses of work still in someone's hands: anything not done. */
-const OPEN = sql`${tasks.status} <> 'done'`;
+const OPEN = openIn(tasks.status);
 
 const taskColumns = {
   id: tasks.id,
@@ -112,8 +113,8 @@ export async function memberProjectIds(db: Db, teamId: string, memberId: string)
   const rows = await db.all<{ id: string }>(sql`
     SELECT project_id AS id FROM project_access WHERE team_id = ${teamId} AND member_id = ${memberId}
     UNION
-    SELECT project_id FROM tasks
-    WHERE team_id = ${teamId} AND assignee_id = ${memberId} AND status <> 'done' AND archived_at IS NULL
+    SELECT project_id FROM tasks INDEXED BY tasks_team_assignee_status_idx
+    WHERE team_id = ${teamId} AND assignee_id = ${memberId} AND ${OPEN_SQL} AND archived_at IS NULL
     UNION
     SELECT id FROM projects WHERE team_id = ${teamId} AND owner_member_id = ${memberId}`);
   return rows.map((row) => row.id);

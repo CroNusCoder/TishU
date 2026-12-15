@@ -72,7 +72,8 @@ export async function eraseMember(env: Env, teamId: string, memberId: string, no
     ).bind(teamId, memberId),
     env.DB.prepare(
       `UPDATE members SET name = ?3, email = NULL, user_id = NULL, quiet_hours = NULL, preferred_language = NULL,
-        portfolio_handle = NULL, portfolio_on = 0, portfolio_indexable = 0, erased_at = ?4
+        portfolio_handle = NULL, portfolio_on = 0, portfolio_indexable = 0, streak_anchor = NULL,
+        late_record = NULL, erased_at = ?4
        WHERE team_id = ?1 AND id = ?2`,
     ).bind(teamId, memberId, FORMER_MEMBER_NAME, now),
   ]);

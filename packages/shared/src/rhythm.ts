@@ -62,6 +62,13 @@ export type Streak = z.infer<typeof streakSchema>;
 type DayRange = { fromDay: string; toDay: string };
 
 /**
+ * Step 5.09: a streak worked out before, kept so the next count can stop there instead of reading a year of check-ins.
+ * `day` is a day with a check-in, and `days`/`capped` are the streak as it stood on that day.
+ */
+export const streakAnchorSchema = streakSchema.extend({ day: z.string() });
+export type StreakAnchor = z.infer<typeof streakAnchorSchema>;
+
+/**
  * A person's check-in streak on `today`, a team day as `YYYY-MM-DD`. Counting back from today:
  * - a working day they weren't away: a check-in adds one, a missing one ends the streak;
  * - today without a check-in yet ends nothing, because the day isn't over;
@@ -75,6 +82,7 @@ export function checkinStreak({
   checkinDays,
   away,
   lookback = STREAK_LOOKBACK_DAYS,
+  anchor,
 }: {
   today: string;
   workingDays: readonly number[];
@@ -82,12 +90,17 @@ export function checkinStreak({
   away: readonly DayRange[];
   /** How many days back the check-ins given go. Reaching it returns `capped`. */
   lookback?: number;
+  /** Reaching this day (with its check-in) adds the streak that stood there, and stops. */
+  anchor?: StreakAnchor | null;
 }): Streak {
   const working = new Set(workingDays);
   let days = 0;
   let day = today;
   let sinceLast = 0;
   for (let looked = 0; looked < lookback; looked += 1) {
+    if (anchor && day === anchor.day && day !== today && checkinDays.has(day)) {
+      return { days: days + anchor.days, capped: anchor.capped };
+    }
     const counts =
       working.has(weekdayOf(day)) && !away.some((r) => r.fromDay <= day && day <= r.toDay);
     if (checkinDays.has(day)) sinceLast = 0;

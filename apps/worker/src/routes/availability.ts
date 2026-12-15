@@ -12,6 +12,7 @@ import { actorFor, ensure } from "../auth/permissions";
 import { type Db, getDb } from "../db/client";
 import { auditLog, members, teams, unavailableDays } from "../db/schema";
 import { apiError, parseJson, parseQuery } from "../lib/http";
+import { clearStreakAnchors } from "../lib/streaks";
 import type { AppEnv } from "../types";
 
 /** How many current and future entries one person may have, so a script can't fill the table. */
@@ -105,6 +106,8 @@ availability.post("/", async (c) => {
       createdBy: auth.member.id,
       createdAt: now,
     }),
+    // Away days change how their streak counts (step 5.09).
+    clearStreakAnchors(db, team.id, target.id),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
     db.insert(auditLog).values({
       id: ulid(now),
@@ -134,6 +137,7 @@ availability.delete("/:id", async (c) => {
 
   await db.batch([
     db.delete(unavailableDays).where(eq(unavailableDays.id, row.id)),
+    clearStreakAnchors(db, team.id, row.memberId),
     db.update(teams).set({ changedAt: now }).where(eq(teams.id, team.id)),
     db.insert(auditLog).values({
       id: ulid(now),

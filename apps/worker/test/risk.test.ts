@@ -1,9 +1,11 @@
 import { addDays, type RiskResponse, RISK_RULES, zonedDay } from "@tishu/shared";
+import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
 import {
   checkins,
   checklistItems,
+  members,
   reviews,
   submissions,
   tasks,
@@ -211,6 +213,57 @@ describe("GET /api/risk", () => {
       { kind: "overdue", days: 1, points: 45 },
       { kind: "late_before", late: 2, finished: 3, points: 13 },
     ]);
+  });
+
+  it("counts each person's late finishes once a day and keeps the count on the member", async () => {
+    const team = await makeTeam("Risk kept");
+    const now = Date.now();
+    for (const [ago, late] of [
+      [10, true],
+      [20, true],
+      [30, false],
+    ] as const) {
+      await addTask(team, {
+        title: `Old ${ago}`,
+        status: "done",
+        dueIn: -ago,
+        createdAgo: ago + 5,
+        doneAt: now - ago * DAY + (late ? DAY : -DAY),
+      });
+    }
+    await addTask(team, { title: "Again", dueIn: -1.1 });
+    const first = await radar(team.adminId);
+    expect(first.tasks[0]?.reasons).toContainEqual(
+      expect.objectContaining({ kind: "late_before", late: 2, finished: 3 }),
+    );
+    const [kept] = await db()
+      .select({ record: members.lateRecord })
+      .from(members)
+      .where(eq(members.id, team.internId));
+    expect(kept?.record).toEqual({ day: zonedDay(now, TZ), finished: 3, late: 2 });
+
+    // Another late finish today counts from tomorrow: the rest of the day reads the kept count.
+    await addTask(team, {
+      title: "Late twice",
+      status: "done",
+      dueIn: -3,
+      createdAgo: 5,
+      doneAt: now - DAY,
+    });
+    const second = await radar(team.adminId);
+    expect(second.tasks[0]?.reasons).toContainEqual(
+      expect.objectContaining({ late: 2, finished: 3 }),
+    );
+
+    // A count kept on an earlier day is counted again.
+    await db()
+      .update(members)
+      .set({ lateRecord: { day: addDays(zonedDay(now, TZ), -1), finished: 3, late: 2 } })
+      .where(eq(members.id, team.internId));
+    const third = await radar(team.adminId);
+    expect(third.tasks[0]?.reasons).toContainEqual(
+      expect.objectContaining({ late: 3, finished: 4 }),
+    );
   });
 
   it("shows at most ten, and counts the rest", async () => {

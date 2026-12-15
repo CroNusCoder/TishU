@@ -10,6 +10,11 @@ import { streakSchema } from "./rhythm";
 
 /** "doing" is In progress. Submitted and changes_requested are the review loop (step 1.13). */
 export const TASK_STATUSES = ["todo", "doing", "submitted", "changes_requested", "done"] as const;
+/**
+ * Step 5.09: every status but done. The worker asks for open work as `status IN (these)`, which SQLite can seek on, rather
+ * than `status <> 'done'`, which makes it walk every done task too.
+ */
+export const OPEN_TASK_STATUSES = ["todo", "doing", "submitted", "changes_requested"] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
@@ -93,8 +98,20 @@ export const listTasksQuerySchema = z
     dueBefore: z.coerce.number().int().positive().optional(),
     /** Step 3.10: only tasks tagged with this skill. */
     skillId: idSchema.optional(),
+    /**
+     * Step 5.09: a page of older done tasks, finished before this time, newest first. Without it the list holds the open
+     * tasks and the ones done in the last `RECENT_DONE_DAYS` days, and `olderDoneBefore` says where older ones start.
+     */
+    doneBefore: z.coerce.number().int().positive().optional(),
+    /** With `doneBefore`: also tasks finished at that very time whose id sorts before this one (the page's last). */
+    doneBeforeId: idSchema.optional(),
   })
   .strict();
+
+/** Step 5.09: how far back the task list shows done tasks before "Show older" (docs/scale.md). */
+export const RECENT_DONE_DAYS = 14;
+/** Step 5.09: done tasks per page of "Show older". */
+export const DONE_PAGE_SIZE = 50;
 
 export const taskSummarySchema = z.object({
   id: z.string(),
@@ -118,7 +135,16 @@ export const taskSummarySchema = z.object({
 });
 export type TaskSummary = z.infer<typeof taskSummarySchema>;
 
-export const listTasksResponseSchema = z.object({ tasks: z.array(taskSummarySchema) });
+export const listTasksResponseSchema = z.object({
+  tasks: z.array(taskSummarySchema),
+  /**
+   * Step 5.09: when there may be older done tasks than the list holds, the time to pass as `doneBefore` to read the next
+   * page of them. Null when there are none, or when the list asked for a range of deadlines (which holds them all).
+   */
+  olderDoneBefore: z.number().nullable().default(null),
+  /** Pass as `doneBeforeId` with `olderDoneBefore`, so tasks finished at the same moment are neither skipped nor repeated. */
+  olderDoneBeforeId: z.string().nullable().default(null),
+});
 export type ListTasksResponse = z.infer<typeof listTasksResponseSchema>;
 
 export const homeResponseSchema = z.object({

@@ -12,9 +12,11 @@ import {
   riskWindowEnd,
   zonedDay,
 } from "@tishu/shared";
-import { and, eq, gte, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { inIds } from "../auth/access";
 import type { Db } from "../db/client";
+import { isOpen } from "./open-tasks";
+import { sameTeam } from "./query-hints";
 import {
   checklistItems,
   checkins,
@@ -24,7 +26,6 @@ import {
   reviews,
   submissions,
   tasks,
-  teams,
   unavailableDays,
 } from "../db/schema";
 import type { AuthContext } from "../types";
@@ -35,7 +36,7 @@ import type { AuthContext } from "../types";
 /** Open tasks looked at, at most. A micro startup has far fewer due in a week; this keeps a request's CPU bounded. */
 const MAX_CANDIDATES = 300;
 
-type Team = Pick<AuthContext["team"], "id" | "timezone" | "workingDays">;
+type Team = Pick<AuthContext["team"], "id" | "timezone" | "workingDays" | "taskPrefix">;
 
 /** Every open task in these projects due within the window or already overdue, scored, strongest first. */
 export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: number) {
@@ -43,7 +44,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
   const candidates = await db
     .select({
       id: tasks.id,
-      key: sql<string>`coalesce(${teams.taskPrefix}, 'TSK') || '-' || coalesce(${tasks.number}, 0)`,
+      number: sql<number>`coalesce(${tasks.number}, 0)`.mapWith(Number),
       title: tasks.title,
       status: tasks.status,
       dueAt: tasks.dueAt,
@@ -52,24 +53,22 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
       projectId: tasks.projectId,
       projectName: projects.name,
       assigneeId: tasks.assigneeId,
-      assigneeName: members.name,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .innerJoin(teams, eq(teams.id, tasks.teamId))
-    .leftJoin(members, eq(members.id, tasks.assigneeId))
     .where(
       and(
         eq(tasks.teamId, team.id),
         isNull(tasks.archivedAt),
         isNull(projects.archivedAt),
         inIds(tasks.projectId, projectIds),
-        ne(tasks.status, "done"),
-        isNotNull(tasks.dueAt),
-        lte(tasks.dueAt, riskWindowEnd(now)),
+        isOpen(),
+        // Unary plus: SQLite seeks on the open statuses, not on every deadline the team ever had (step 5.09).
+        sql`+${tasks.dueAt} <= ${riskWindowEnd(now)}`,
       ),
     )
-    .orderBy(tasks.dueAt, tasks.id)
+    // Unary plus again: an index in deadline order would spare the sort but walk every deadline the team ever had.
+    .orderBy(sql`+${tasks.dueAt}`, tasks.id)
     .limit(MAX_CANDIDATES);
   if (candidates.length === 0) return [];
 
@@ -87,7 +86,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
         done: sql<number>`sum(case when ${checklistItems.done} then 1 else 0 end)`.mapWith(Number),
       })
       .from(checklistItems)
-      .where(and(eq(checklistItems.teamId, team.id), inIds(checklistItems.taskId, taskIds)))
+      .where(and(sameTeam(checklistItems.teamId, team.id), inIds(checklistItems.taskId, taskIds)))
       .groupBy(checklistItems.taskId),
     db
       .select({
@@ -95,7 +94,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
         last: sql<number>`max(${comments.createdAt})`.mapWith(Number),
       })
       .from(comments)
-      .where(and(eq(comments.teamId, team.id), inIds(comments.taskId, taskIds)))
+      .where(and(sameTeam(comments.teamId, team.id), inIds(comments.taskId, taskIds)))
       .groupBy(comments.taskId),
     db
       .select({
@@ -103,7 +102,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
         last: sql<number>`max(${submissions.createdAt})`.mapWith(Number),
       })
       .from(submissions)
-      .where(and(eq(submissions.teamId, team.id), inIds(submissions.taskId, taskIds)))
+      .where(and(sameTeam(submissions.teamId, team.id), inIds(submissions.taskId, taskIds)))
       .groupBy(submissions.taskId),
     db
       .select({ taskId: submissions.taskId, rounds: sql<number>`count(*)`.mapWith(Number) })
@@ -111,7 +110,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
       .innerJoin(submissions, eq(submissions.id, reviews.submissionId))
       .where(
         and(
-          eq(reviews.teamId, team.id),
+          sameTeam(reviews.teamId, team.id),
           eq(reviews.decision, "changes_requested"),
           inIds(submissions.taskId, taskIds),
         ),
@@ -133,28 +132,7 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
               inIds(unavailableDays.memberId, assigneeIds),
             ),
           ),
-    // Only tasks that were finished count: an open overdue task is already scored on its own.
-    assigneeIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select({
-            memberId: tasks.assigneeId,
-            finished: sql<number>`count(*)`.mapWith(Number),
-            late: sql<number>`sum(case when ${tasks.doneAt} > ${tasks.dueAt} then 1 else 0 end)`.mapWith(
-              Number,
-            ),
-          })
-          .from(tasks)
-          .where(
-            and(
-              eq(tasks.teamId, team.id),
-              eq(tasks.status, "done"),
-              isNotNull(tasks.dueAt),
-              gte(tasks.doneAt, lateLookbackStart(now)),
-              inIds(tasks.assigneeId, assigneeIds),
-            ),
-          )
-          .groupBy(tasks.assigneeId),
+    lateRecords(db, team.id, assigneeIds, today, now),
     // Blocked as the map has it (step 1.15): a flagged check-in from today or yesterday that nobody has cleared.
     db
       .select({ projectId: checkins.projectId, count: sql<number>`count(*)`.mapWith(Number) })
@@ -211,7 +189,14 @@ export async function scoreRisks(db: Db, team: Team, projectIds: string[], now: 
         blocked: blockedOf.get(task.projectId) ?? 0,
         sentBack: sentBackOf.get(task.id)?.rounds ?? 0,
       };
-      return { task: { ...task, dueAt, status }, ...riskOf(facts, now) };
+      const scoredTask = {
+        ...task,
+        dueAt,
+        status,
+        key: `${team.taskPrefix ?? "TSK"}-${task.number}`,
+        assigneeName: past?.name ?? null,
+      };
+      return { task: scoredTask, ...riskOf(facts, now) };
     })
     .sort((a, b) =>
       compareRisk(
@@ -246,4 +231,80 @@ export async function riskRadar(db: Db, team: Team, projectIds: string[], now: n
     total: scored.length,
   };
   return body;
+}
+
+type LateRecord = { day: string; finished: number; late: number };
+
+/**
+ * Step 5.09: each person's finished and late tasks over the lookback, counted once a day and kept on their member row.
+ * Counting it on every view read every task they finished in three months. A task finished today counts from tomorrow.
+ */
+async function lateRecords(
+  db: Db,
+  teamId: string,
+  memberIds: string[],
+  today: string,
+  now: number,
+) {
+  if (memberIds.length === 0) return [];
+  const kept = await db
+    .select({ id: members.id, name: members.name, record: members.lateRecord })
+    .from(members)
+    .where(and(inIds(members.id, memberIds), sameTeam(members.teamId, teamId)));
+  const out: { memberId: string; name: string; finished: number; late: number }[] = [];
+  const stale: string[] = [];
+  const nameOf = new Map(kept.map((row) => [row.id, row.name]));
+  for (const row of kept) {
+    if (row.record?.day === today) {
+      out.push({
+        memberId: row.id,
+        name: row.name,
+        finished: row.record.finished,
+        late: row.record.late,
+      });
+    } else stale.push(row.id);
+  }
+  if (stale.length === 0) return out;
+
+  // Only tasks that were finished count: an open overdue task is already scored on its own.
+  const counted = await db
+    .select({
+      memberId: tasks.assigneeId,
+      finished: sql<number>`count(*)`.mapWith(Number),
+      late: sql<number>`sum(case when ${tasks.doneAt} > ${tasks.dueAt} then 1 else 0 end)`.mapWith(
+        Number,
+      ),
+    })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.teamId, teamId),
+        eq(tasks.status, "done"),
+        isNotNull(tasks.dueAt),
+        gte(tasks.doneAt, lateLookbackStart(now)),
+        inIds(tasks.assigneeId, stale),
+      ),
+    )
+    .groupBy(tasks.assigneeId);
+  const byMember = new Map(counted.map((row) => [row.memberId, row]));
+  const updates = stale.map((memberId) => {
+    const record: LateRecord = {
+      day: today,
+      finished: byMember.get(memberId)?.finished ?? 0,
+      late: byMember.get(memberId)?.late ?? 0,
+    };
+    out.push({
+      memberId,
+      name: nameOf.get(memberId) ?? "",
+      finished: record.finished,
+      late: record.late,
+    });
+    return db
+      .update(members)
+      .set({ lateRecord: record })
+      .where(and(eq(members.id, memberId), eq(members.teamId, teamId)));
+  });
+  const [first, ...rest] = updates;
+  if (first) await db.batch([first, ...rest]);
+  return out;
 }
