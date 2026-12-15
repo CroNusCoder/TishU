@@ -1,10 +1,13 @@
 import {
+  type DraftSection,
   formatBlockedFor,
   formatGoalChange,
   formatWeekRange,
   formatZonedDateTime,
   formatZonedWeekdayDay,
   queryKeys,
+  sectionsToNotes,
+  type UpdateFact,
   type WeeklyReviewDetail,
   weeklyReviewDetailSchema,
   weeklyReviewsResponseSchema,
@@ -18,8 +21,11 @@ import { GoalBar, GoalStatusBadge } from "@/components/Goals";
 import { Markdown } from "@/components/Markdown";
 import { ListSkeleton } from "@/components/Skeleton";
 import { RiskRadar } from "@/components/RiskRadar";
+import { FactList, NumberSources } from "@/components/Updates";
 import { api } from "@/lib/api";
-import { useTeamTimeZone } from "@/lib/me";
+import { useAiAvailable } from "@/lib/ai";
+import { useCan, useTeamTimeZone } from "@/lib/me";
+import { fetchReviewSummary } from "@/lib/updates";
 
 // Step 3.02: the weekly review. No design file: built from the tokens and the Certificates screens.
 
@@ -51,6 +57,7 @@ function Draft() {
 
 export function WeeklyReviewsScreen() {
   const list = useQuery(weeklyReviewsQuery);
+  const canWriteUpdates = useCan("manage_updates");
   return (
     <div className="flex flex-col gap-5 px-5 pt-6 pb-6 md:gap-[22px] md:px-8 md:pt-7 md:pb-10">
       <h1 className="text-title font-bold tracking-[-0.02em]">Weekly review</h1>
@@ -60,6 +67,19 @@ export function WeeklyReviewsScreen() {
         {list.data?.canManage &&
           " You add notes and publish it; then everyone sees the parts they work on."}
       </p>
+      {/* Step 4.08: the monthly note for the team, a mentor or investors. */}
+      {canWriteUpdates && (
+        <Link
+          to="/updates"
+          data-testid="updates-link"
+          className="flex min-h-11 max-w-xl items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 text-base font-semibold text-foreground no-underline hover:bg-muted hover:text-foreground"
+        >
+          <span>Monthly updates</span>
+          <span className="text-sm font-normal text-muted-foreground">
+            For the team, a mentor or investors
+          </span>
+        </Link>
+      )}
       {/* Step 4.07: last week is behind you; this is what could slip in the one ahead. */}
       <RiskRadar className="max-w-xl" />
       {list.isPending && <ListSkeleton className="max-w-xl" />}
@@ -131,10 +151,74 @@ function Numbers({ review }: { review: WeeklyReviewDetail }) {
   );
 }
 
+/**
+ * Step 4.08: "Draft the summary". Three short paragraphs from the review's own facts, shown with where each number came
+ * from. Adding them only fills the notes box; saving and publishing stay the owner's.
+ */
+function SummaryDraft({
+  sections,
+  facts,
+  onAdd,
+  onDiscard,
+}: {
+  sections: DraftSection[];
+  facts: UpdateFact[];
+  onAdd: () => void;
+  onDiscard: () => void;
+}) {
+  const dropped = sections.reduce((sum, section) => sum + section.dropped, 0);
+  const text = sectionsToNotes(sections);
+  return (
+    <div
+      data-testid="review-summary"
+      className="flex flex-col gap-3 rounded-md border border-border bg-background p-3"
+    >
+      {text === "" ? (
+        <p className={muted}>There wasn't enough in this week to draft a summary from.</p>
+      ) : (
+        sections
+          .filter((section) => section.text !== "")
+          .map((section) => (
+            <p key={section.key} className="text-base text-foreground">
+              <span className="font-semibold">{section.heading}. </span>
+              {section.text}
+            </p>
+          ))
+      )}
+      {dropped > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {dropped === 1 ? "1 sentence was" : `${dropped} sentences were`} left out because{" "}
+          {dropped === 1 ? "its numbers weren't" : "their numbers weren't"} in the review.
+        </p>
+      )}
+      <NumberSources text={text} facts={facts} />
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-link">
+          All the facts it could use
+        </summary>
+        <FactList facts={facts} />
+      </details>
+      <div className="flex flex-wrap gap-2">
+        {text !== "" && (
+          <button type="button" className={primary} onClick={onAdd}>
+            Add to my notes
+          </button>
+        )}
+        <button type="button" className={secondary} onClick={onDiscard}>
+          Discard
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Notes({ review }: { review: WeeklyReviewDetail }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState(review.notesMd);
   const [publishing, setPublishing] = useState(false);
+  const editable = review.publishedAt === null && review.canManage;
+  const aiOn = useAiAvailable(editable);
+  const summary = useMutation({ mutationFn: () => fetchReviewSummary(review.id) });
   const refresh = (saved: WeeklyReviewDetail) => {
     client.setQueryData(queryKeys.weeklyReview(saved.id), saved);
     void client.invalidateQueries({ queryKey: queryKeys.weeklyReviews });
@@ -159,7 +243,7 @@ function Notes({ review }: { review: WeeklyReviewDetail }) {
     },
   });
 
-  if (review.publishedAt !== null || !review.canManage) {
+  if (!editable) {
     if (review.notesMd === "") return null;
     return (
       <Section title="Notes">
@@ -180,6 +264,38 @@ function Notes({ review }: { review: WeeklyReviewDetail }) {
           className="min-h-11 rounded-md border border-border bg-background p-2 text-base text-foreground"
         />
       </label>
+      {aiOn && !summary.data && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={secondary}
+            disabled={summary.isPending}
+            onClick={() => summary.mutate()}
+          >
+            {summary.isPending ? "Drafting…" : "Draft the summary"}
+          </button>
+          <span className="text-sm text-muted-foreground">
+            Shipped, slipped and next, from this review's numbers.
+          </span>
+        </div>
+      )}
+      {summary.isError && (
+        <ErrorNote error={summary.error} fallback="Couldn't draft the summary. Try again later." />
+      )}
+      {summary.data && (
+        <SummaryDraft
+          sections={summary.data.sections}
+          facts={summary.data.facts}
+          onAdd={() => {
+            const text = sectionsToNotes(summary.data.sections);
+            setDraft((current) =>
+              current.trim() === "" ? text : `${current.trimEnd()}\n\n${text}`,
+            );
+            summary.reset();
+          }}
+          onDiscard={() => summary.reset()}
+        />
+      )}
       {(save.isError || publish.isError) && (
         <ErrorNote error={save.error ?? publish.error} fallback="That didn't save. Try again." />
       )}

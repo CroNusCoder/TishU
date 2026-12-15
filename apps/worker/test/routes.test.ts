@@ -57,6 +57,30 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     rule: 'allowed projects where can("see_risk"); empty for members and guests',
   },
   "GET /api/notifications": { access: "session", rule: "own notifications" },
+  "GET /api/updates": {
+    access: "session",
+    rule: 'can("manage_updates"), else 404; this team only',
+  },
+  "POST /api/updates": {
+    access: "session",
+    rule: 'can("manage_updates"), else 404; facts compiled from this team only; no names',
+  },
+  "GET /api/updates/facts": {
+    access: "session",
+    rule: 'can("manage_updates"), else 404; this team\'s month only; no names',
+  },
+  "GET /api/updates/:id": {
+    access: "session",
+    rule: 'can("manage_updates"); this team\'s, else 404',
+  },
+  "PUT /api/updates/:id": {
+    access: "session",
+    rule: 'can("manage_updates"); this team\'s, else 404',
+  },
+  "DELETE /api/updates/:id": {
+    access: "session",
+    rule: 'can("manage_updates"); this team\'s, else 404',
+  },
   "GET /api/notifications/unread": { access: "session", rule: "own notifications" },
   "POST /api/notifications/read-all": { access: "session", rule: "own notifications" },
   "POST /api/notifications/:id/read": { access: "session", rule: "own notifications" },
@@ -103,6 +127,14 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     access: "session",
     rule: 'can("use_ai"); only tasks the radar shows this person (can("see_risk")); titles and reasons only; nothing kept',
   },
+  "POST /api/ai/review-summary": {
+    access: "session",
+    rule: 'can("use_ai") and can("manage_weekly_review"), else 404; an unpublished review of this team; counts, no names; saves nothing',
+  },
+  "POST /api/ai/monthly-update": {
+    access: "session",
+    rule: 'can("use_ai") and can("manage_updates"), else 404; this team\'s facts, no names; saves nothing',
+  },
   "GET /api/ai/guide-gaps": {
     access: "session",
     rule: 'can("see_guide_gaps"); guide readable, else 404; only questions on tasks this person can see',
@@ -119,6 +151,10 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
   "ALL /api/prompts/*": {
     access: "session",
     rule: 'can("see_team_library"): guests get an empty list and 404 for the rest',
+  },
+  "ALL /api/updates/*": {
+    access: "session",
+    rule: 'can("manage_updates") for every updates route, else 404',
   },
   "ALL /api/members/*": {
     access: "session",

@@ -30,7 +30,7 @@ const HOUR_MS = 60 * 60 * 1000;
 type Row = typeof weeklyReviews.$inferSelect;
 
 /** The review, or 404: another team's, a draft for someone who can't manage it, or no such id. */
-async function findReview(db: Db, auth: AuthContext, actor: Actor, rawId: string) {
+export async function findReview(db: Db, auth: AuthContext, actor: Actor, rawId: string) {
   const id = idSchema.safeParse(rawId);
   if (!id.success) throw apiError(404, "not_found");
   const [row] = await db
@@ -68,7 +68,7 @@ async function namesOf(db: Db, teamId: string, table: "projects" | "members", id
 }
 
 /** One review as this reader may see it. */
-async function detailFor(
+export async function detailFor(
   db: Db,
   auth: AuthContext,
   actor: Actor,
