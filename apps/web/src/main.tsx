@@ -12,16 +12,19 @@ import "@fontsource/jetbrains-mono/700.css";
 import "./index.css";
 import "@/lib/install";
 import { ErrorScreen, NotFound } from "@/components/ErrorScreens";
+import { signedOutRedirect } from "@/lib/session";
 import { registerServiceWorker } from "@/lib/update";
 import { routeTree } from "./routeTree.gen";
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error) => {
-      // The session ended, for example when an admin revoked it. The guard sends them to /signin.
+      // The session ended, for example when an admin revoked it: to sign-in, and back to this screen after.
       if (error instanceof ApiError && error.status === 401) {
         queryClient.clear();
-        void router.invalidate();
+        const search = signedOutRedirect(router.state.location);
+        if (search) void router.navigate({ to: "/signin", search, replace: true });
+        else void router.invalidate();
       }
     },
   }),
