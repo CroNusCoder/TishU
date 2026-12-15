@@ -11,6 +11,8 @@ import {
   OPERATOR_PAGE_SIZE,
   operatorWaitlistQuerySchema,
   type OperatorWaitlistResponse,
+  setStatusNoteBodySchema,
+  type StatusResponse,
   TEAM_SIZES,
 } from "@tishu/shared";
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
@@ -18,7 +20,7 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import { getDb } from "../db/client";
 import { grantedPlanUntil } from "../db/plan-grant";
-import { auditLog, operatorAudit, teams, waitlist } from "../db/schema";
+import { auditLog, operatorAudit, statusNote, teams, waitlist } from "../db/schema";
 import { waitlistApprovedEmail } from "../email/messages";
 import { mailerFor, sendEmail } from "../email/send";
 import { apiError, parseJson, parseQuery } from "../lib/http";
@@ -29,6 +31,7 @@ import { operatorAuditRow } from "../operator/audit";
 import { requestCountsOn } from "../operator/requests";
 import { endOperatorSession, type OperatorAppEnv, requireOperator } from "../operator/session";
 import { operatorTeam, operatorTeamPage } from "../operator/teams";
+import { STATUS_NOTE_ID } from "./status";
 
 /**
  * Step 5.07: the operator console's API. `requireOperator` (operator/session.ts) runs first, so everything here has an
@@ -307,6 +310,56 @@ operator.post("/waitlist/:id/approve", async (c) => {
       )) === "sent"
     : false;
   return c.json({ ok: true, emailed });
+});
+
+/**
+ * Step 5.08: the status note everyone sees as a banner ("we know about X"). Setting it replaces the one there; the
+ * note itself is the operator's own words, so the audit line keeps them.
+ */
+operator.post("/status", async (c) => {
+  const body = await parseJson(c, setStatusNoteBodySchema);
+  const db = getDb(c.env);
+  const now = Date.now();
+  const note = { message: body.message, level: body.level, updatedAt: now };
+  await db.batch([
+    db
+      .insert(statusNote)
+      .values({ id: STATUS_NOTE_ID, ...note })
+      .onConflictDoUpdate({ target: statusNote.id, set: note }),
+    db.insert(operatorAudit).values(
+      operatorAuditRow(
+        {
+          operatorEmail: c.var.operator.email,
+          action: "status.note_set",
+          detail: { message: body.message, level: body.level },
+        },
+        now,
+      ),
+    ),
+  ]);
+  return c.json<StatusResponse>({ note });
+});
+
+operator.post("/status/clear", async (c) => {
+  const db = getDb(c.env);
+  const now = Date.now();
+  const [current] = await db
+    .select({ id: statusNote.id })
+    .from(statusNote)
+    .where(eq(statusNote.id, STATUS_NOTE_ID));
+  if (!current) throw apiError(409, "operator_no_status_note");
+  await db.batch([
+    db.delete(statusNote).where(eq(statusNote.id, STATUS_NOTE_ID)),
+    db
+      .insert(operatorAudit)
+      .values(
+        operatorAuditRow(
+          { operatorEmail: c.var.operator.email, action: "status.note_cleared" },
+          now,
+        ),
+      ),
+  ]);
+  return c.json<StatusResponse>({ note: null });
 });
 
 operator.get("/audit", async (c) => {

@@ -201,7 +201,11 @@
           "migrations_dir": "migrations",
         },
       ],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "tishu-files-production" }],
+      // Step 5.08: BACKUPS is only listed, by the monitor, to see that the daily backup ran.
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "tishu-files-production" },
+        { "binding": "BACKUPS", "bucket_name": "tishu-backups" },
+      ],
       // Step 5.07: one data point per signed-in request, for the operator console's request counts. Reading them back
       // needs the ANALYTICS_ACCOUNT_ID and ANALYTICS_API_TOKEN secrets (docs/deploy-setup.md).
       "analytics_engine_datasets": [

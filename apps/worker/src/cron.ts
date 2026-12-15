@@ -49,6 +49,8 @@ import { snapshotMap } from "./lib/map-history";
 import { liveRooms } from "./live/announce";
 import { runPurgeJobs } from "./data/deletion";
 import { runExportJobs } from "./data/export";
+import { recordServerError } from "./monitor/counts";
+import { type MonitorInput, runMonitor } from "./monitor/run";
 
 /** A piece of export the cron builds: small, as the run shares its 10 ms with everything else. */
 const CRON_EXPORT_BYTES = 256 * 1024;
@@ -644,9 +646,38 @@ export async function lastCronRun(db: Db) {
   return row?.at ?? null;
 }
 
+/**
+ * Step 5.08: one scheduled run: the jobs, then the monitor. A failed run counts as a server error, and the monitor
+ * still runs after it, so a cron that keeps failing raises the errors alert.
+ */
+export async function runScheduled(
+  runtime: Runtime,
+  env: MonitorInput["env"],
+  now: number,
+  fetchFn?: typeof fetch,
+) {
+  const previousRun = await lastCronRun(runtime.db);
+  let failure: unknown = null;
+  try {
+    await runCron(runtime, now);
+  } catch (error) {
+    failure = error;
+    await recordServerError(runtime.db, now);
+  }
+  try {
+    await runMonitor(
+      { db: runtime.db, env, mailer: runtime.mailer ?? null, previousRun, fetchFn },
+      now,
+    );
+  } catch (error) {
+    log.error("Monitor run failed", { cause: describeError(error as Error) });
+  }
+  if (failure) throw failure;
+}
+
 export function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
   // Read-only (step 2.14): every job writes, so none runs. They start again on the first run after it is turned off;
-  // a summary or nudge whose time passed meanwhile is skipped for that day.
+  // a summary or nudge whose time passed meanwhile is skipped for that day. The health check says "paused".
   if (isReadOnly(env)) {
     log.info("Cron skipped: read-only");
     return;
@@ -662,12 +693,12 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
   };
   // Each run gets its own id, like a request, so its log lines can be found together.
   ctx.waitUntil(
-    withRequestId(`cron-${newRequestId()}`, () => runCron(runtime, controller.scheduledTime)).catch(
-      (error: Error) => {
-        // Logs the cause, not Drizzle's message, which holds query parameters. Rethrown so Workers Logs marks the run failed.
-        log.error("Cron run failed", { cause: describeError(error) });
-        throw error;
-      },
-    ),
+    withRequestId(`cron-${newRequestId()}`, () =>
+      runScheduled(runtime, env, controller.scheduledTime),
+    ).catch((error: Error) => {
+      // Logs the cause, not Drizzle's message, which holds query parameters. Rethrown so Workers Logs marks the run failed.
+      log.error("Cron run failed", { cause: describeError(error) });
+      throw error;
+    }),
   );
 }

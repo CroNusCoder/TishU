@@ -16,7 +16,14 @@ import { call, makeTeam, randomIp, signIn } from "./helpers";
 type Access = "public" | "session" | "operator";
 /** `oauth`: signed out but called by apps, so the connector's own per-address limit (OAUTH_LIMIT) applies instead. */
 const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> = {
-  "GET /api/health": { access: "public", rule: "nothing to protect: answers ok" },
+  "GET /api/health": {
+    access: "public",
+    rule: "step 5.08: database, storage and cron state only; reads one row, writes nothing",
+  },
+  "GET /api/status": {
+    access: "public",
+    rule: "step 5.08: the operator's status note, meant for everyone; no team data",
+  },
   "ALL /api/clip/:id": { access: "public", rule: "405 for other methods" },
   "PUT /api/clip/:id": {
     access: "public",
@@ -651,6 +658,14 @@ const ROUTES: Record<string, { access: Access; rule: string; limit?: "oauth" }> 
     rule: "409 once approved; audited",
   },
   "GET /api/operator/audit": { access: "operator", rule: "the operator log, newest first" },
+  "POST /api/operator/status": {
+    access: "operator",
+    rule: "step 5.08: Zod body, plain text up to 280 characters; audited",
+  },
+  "POST /api/operator/status/clear": {
+    access: "operator",
+    rule: "step 5.08: 409 when there's no note; audited",
+  },
 };
 
 /** Middleware entries, not routes. */

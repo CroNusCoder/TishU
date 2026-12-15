@@ -11,6 +11,9 @@ import {
   type OperatorWaitlistEntry,
   operatorWaitlistResponseSchema,
   type PlanId,
+  STATUS_NOTE_MAX,
+  type StatusLevel,
+  statusResponseSchema,
 } from "@tishu/shared";
 import {
   useInfiniteQuery,
@@ -23,6 +26,7 @@ import { useId, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ErrorNote";
 import { ListSkeleton } from "@/components/Skeleton";
+import { statusNoteKey, StatusNoteView, useStatusNote } from "@/components/StatusNote";
 import { api } from "@/lib/api";
 import { auditLine, formatDay, formatWhen, planLine, teamNumbers, untilDay } from "@/lib/operator";
 
@@ -58,10 +62,11 @@ async function fetchMe(): Promise<OperatorMe | null> {
   }
 }
 
-type Tab = "teams" | "waitlist" | "audit";
+type Tab = "teams" | "waitlist" | "status" | "audit";
 const TABS: { id: Tab; label: string }[] = [
   { id: "teams", label: "Teams" },
   { id: "waitlist", label: "Waitlist" },
+  { id: "status", label: "Status" },
   { id: "audit", label: "Log" },
 ];
 
@@ -86,7 +91,7 @@ export function OperatorPage() {
         {me.data && (
           <>
             <SessionBar me={me.data} />
-            <div role="tablist" aria-label="Console sections" className="flex gap-2">
+            <div role="tablist" aria-label="Console sections" className="flex flex-wrap gap-2">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -103,6 +108,7 @@ export function OperatorPage() {
             <div role="tabpanel">
               {tab === "teams" && <TeamsTab />}
               {tab === "waitlist" && <WaitlistTab />}
+              {tab === "status" && <StatusTab />}
               {tab === "audit" && <AuditTab />}
             </div>
           </>
@@ -524,6 +530,130 @@ function WaitlistCard({ entry }: { entry: OperatorWaitlistEntry }) {
         </button>
       )}
     </article>
+  );
+}
+
+// Step 5.08: the note every signed-in person sees at the top of the app, set by hand when something is wrong.
+function StatusTab() {
+  const queryClient = useQueryClient();
+  const current = useStatusNote();
+  const note = current.data?.note ?? null;
+  const [message, setMessage] = useState("");
+  const [level, setLevel] = useState<StatusLevel>("info");
+  const messageId = useId();
+  const levelId = useId();
+  const done = (data: { note: unknown }) => {
+    queryClient.setQueryData(statusNoteKey, data);
+    void queryClient.invalidateQueries({ queryKey: keys.audit });
+  };
+  const save = useMutation({
+    mutationFn: () =>
+      api.post(statusResponseSchema, "/api/operator/status", { message: message.trim(), level }),
+    onSuccess: (data) => {
+      done(data);
+      setMessage("");
+    },
+  });
+  const clear = useMutation({
+    mutationFn: () => api.post(statusResponseSchema, "/api/operator/status/clear", {}),
+    onSuccess: done,
+  });
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (message.trim()) save.mutate();
+  };
+
+  return (
+    <section className="flex flex-col gap-3" aria-label="Status note">
+      <div className={card}>
+        <h2 className="text-base font-semibold">Showing now</h2>
+        {current.isPending && <ListSkeleton />}
+        {current.isError && (
+          <ErrorNote
+            error={current.error}
+            fallback="We couldn't load the note."
+            className="text-base"
+          />
+        )}
+        {current.isSuccess && note === null && (
+          <p className="text-base text-muted-foreground">No note. The app shows nothing.</p>
+        )}
+        {note && (
+          <>
+            <div className="overflow-hidden rounded-lg border border-border">
+              <StatusNoteView note={note} />
+            </div>
+            <p className="text-sm text-muted-foreground">Set {formatWhen(note.updatedAt)}.</p>
+            {clear.isError && (
+              <ErrorNote
+                error={clear.error}
+                fallback="That didn't work. Try again."
+                className="text-base"
+              />
+            )}
+            <button
+              type="button"
+              className={`${danger} w-fit`}
+              disabled={clear.isPending}
+              onClick={() => clear.mutate()}
+            >
+              Clear the note
+            </button>
+          </>
+        )}
+      </div>
+      <form className={card} onSubmit={onSubmit}>
+        <h2 className="text-base font-semibold">{note ? "Replace the note" : "Set a note"}</h2>
+        <p className="text-sm text-muted-foreground">
+          Everyone signed in sees it at the top of every screen within 5 minutes. Plain text only.
+        </p>
+        <label htmlFor={messageId} className={label}>
+          Message
+        </label>
+        <textarea
+          id={messageId}
+          className={`${input} min-h-24 py-2`}
+          maxLength={STATUS_NOTE_MAX}
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="Email is slow today. We're on it."
+        />
+        <p className="text-sm text-muted-foreground">
+          {message.trim().length} of {STATUS_NOTE_MAX} characters
+        </p>
+        <label htmlFor={levelId} className={label}>
+          Kind
+        </label>
+        <select
+          id={levelId}
+          className={input}
+          value={level}
+          onChange={(event) => setLevel(event.target.value as StatusLevel)}
+        >
+          <option value="info">Information (grey)</option>
+          <option value="warning">Warning (amber)</option>
+        </select>
+        {save.isError && (
+          <ErrorNote
+            error={save.error}
+            fallback="That didn't work. Try again."
+            className="text-base"
+          />
+        )}
+        {save.isSuccess && (
+          <p role="status" className="text-base text-ok">
+            Saved. It shows in the app now.
+          </p>
+        )}
+        <button
+          type="submit"
+          className={`${primary} w-fit`}
+          disabled={save.isPending || message.trim().length === 0}
+        >
+          Save the note
+        </button>
+      </form>
+    </section>
   );
 }
 

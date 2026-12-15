@@ -111,6 +111,9 @@ export const OPERATOR_ACTIONS = [
   "team.suspended",
   "team.unsuspended",
   "waitlist.approved",
+  // Step 5.08: the banner everyone sees.
+  "status.note_set",
+  "status.note_cleared",
 ] as const;
 export type OperatorAction = (typeof OPERATOR_ACTIONS)[number];
 
@@ -142,4 +145,6 @@ export const OPERATOR_ACTION_LABELS: Record<OperatorAction, string> = {
   "team.suspended": "Suspended a team",
   "team.unsuspended": "Restored a team",
   "waitlist.approved": "Approved a waitlist signup",
+  "status.note_set": "Set the status note",
+  "status.note_cleared": "Cleared the status note",
 };

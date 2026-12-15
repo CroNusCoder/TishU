@@ -133,6 +133,9 @@ describe("schema", () => {
       // Step 5.02: kept by address hash, across teams; one bounce stops email to that address everywhere.
       "email_suppressions",
       "join_attempts",
+      // Step 5.08: the monitor's counts and alert states, and the one status note. About the service, not a team.
+      "monitor_alerts",
+      "monitor_counts",
       "oauth_clients",
       // Step 5.07: the operator console's own sign-ins and its log, kept apart from every team's data. A line in the
       // log names the team it was about in subject_team_id, so it isn't exported or deleted with the team.
@@ -141,6 +144,7 @@ describe("schema", () => {
       "setup_grants",
       // Step 5.03: the ways into an account, which belongs to a person, not a team.
       "sign_in_methods",
+      "status_note",
       "users",
       "waitlist",
     ]);

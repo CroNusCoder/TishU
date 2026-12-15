@@ -1,4 +1,3 @@
-import type { HealthResponse } from "@tishu/shared";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -61,6 +60,8 @@ import { deletionGuard } from "./data/guard";
 import { suspensionGuard } from "./lib/suspension";
 import { countRequest } from "./operator/requests";
 import { operator } from "./routes/operator";
+import { health, status } from "./routes/status";
+import { recordServerError } from "./monitor/counts";
 import { handleMcp } from "./connector/mcp";
 import {
   authorizationServerMetadata,
@@ -73,7 +74,7 @@ import {
 import type { AppEnv } from "./types";
 
 // Sign-in itself (/api/auth/*) can't need a session. Everything else under /api does, apart from these.
-const PUBLIC_PATHS = ["/api/health", "/api/waitlist"];
+const PUBLIC_PATHS = ["/api/health", "/api/status", "/api/waitlist"];
 
 // Step 3.01: the OAuth endpoints Claude calls from its servers. They never read a cookie, take form bodies and have
 // their own rate limit (connector/oauth.ts), so the origin, JSON and public-limit checks don't apply.
@@ -95,6 +96,16 @@ app.use("*", async (c, next) => {
     if (res) c.res = res;
   });
   c.header("x-request-id", requestId);
+  // Step 5.08: every server error is counted for the monitor's alert. The health check's own 503 isn't an error of
+  // the app: it's the answer to "is something down?".
+  if (c.res.status >= 500 && c.req.path !== "/api/health") {
+    const counted = recordServerError(getDb(c.env), Date.now());
+    try {
+      c.executionCtx.waitUntil(counted);
+    } catch {
+      // No execution context (a test calling the app directly): the count still runs, just unawaited.
+    }
+  }
 });
 
 /** Error replies say what went wrong in plain words and carry the request id: `{ error, message, requestId }`. */
@@ -181,7 +192,8 @@ app.use("/api/*", (c, next) => (noTeamSession(c.req.path) ? next() : suspensionG
 // Step 3.08: after a successful signed-in write, the team's live room tells every open tab to look again.
 app.use("/api/*", announceChanges);
 
-app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
+app.get("/api/health", health);
+app.get("/api/status", status);
 app.route("/api/clip", quicksend);
 app.route("/api/auth/google", google);
 app.route("/api/auth/microsoft", microsoft);

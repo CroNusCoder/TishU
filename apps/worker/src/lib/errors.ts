@@ -136,6 +136,7 @@ const MESSAGES: Record<string, string> = {
   operator_already_suspended: "This team is already suspended.",
   operator_not_suspended: "This team isn't suspended.",
   operator_already_approved: "This signup was approved already.",
+  operator_no_status_note: "There's no status note to clear.",
   erase_needs_removal:
     "Remove this person from the team first. Only someone who has left can be erased.",
   erase_name_mismatch: "That isn't their name. Type it exactly to confirm.",

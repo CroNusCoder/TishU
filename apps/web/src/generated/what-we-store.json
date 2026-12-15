@@ -914,6 +914,30 @@
     },
     {
       "group": "Running the service",
+      "table": "monitor_alerts",
+      "what": "Whether each of TishU's own alerts is on, since when, and what it measured, in numbers. Nothing about your team.",
+      "kept": "For as long as TishU runs, one row for each kind of alert.",
+      "fields": [
+        "name",
+        "firing",
+        "since",
+        "last_sent_at",
+        "detail"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "monitor_counts",
+      "what": "How many server errors happened in each five minutes, so TishU's operators hear when something breaks. Numbers only.",
+      "kept": "One day.",
+      "fields": [
+        "name",
+        "bucket",
+        "count"
+      ]
+    },
+    {
+      "group": "Running the service",
       "table": "operator_audit",
       "what": "What TishU's operators did and why: a plan granted, a team suspended or restored, a waitlist place approved. It names the team, never its content.",
       "kept": "For as long as TishU runs, as a record of what operators did.",
@@ -936,6 +960,17 @@
         "token_hash",
         "expires_at",
         "created_at"
+      ]
+    },
+    {
+      "group": "Running the service",
+      "table": "status_note",
+      "what": "The note TishU's operators show everyone when something is wrong, such as \"Email is slow today\".",
+      "kept": "Until an operator clears it.",
+      "fields": [
+        "message",
+        "level",
+        "updated_at"
       ]
     },
     {
