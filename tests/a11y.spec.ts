@@ -362,7 +362,8 @@ test("a card can be tapped anywhere, not only on its title", async ({ page, requ
   await page.goto("/tasks");
   await page.getByRole("tab", { name: /In progress/ }).click();
   await card.getByRole("button", { name: "Mark done" }).click();
-  await expect(page).toHaveURL(/\/tasks$/);
+  // The tab is the status filter (step 3.10), so the page stays on it.
+  await expect(page).toHaveURL(/\/tasks\?status=doing$/);
   await expect(card).toHaveCount(0);
 });
 

@@ -165,6 +165,10 @@ test("the tasks screen has tabs on a phone, a board on a laptop, and works in da
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 
   await page.setViewportSize({ width: 1280, height: 860 });
+  // The phone's tab is the status filter (step 3.10): the board shows that column until it's cleared.
+  await expect(page.getByRole("region", { name: "In progress" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Status" }).selectOption("");
   for (const column of ["To do", "In progress", "In review", "Done"]) {
     await expect(page.getByRole("region", { name: column })).toBeVisible();
   }
